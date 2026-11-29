@@ -277,6 +277,14 @@ describe('AboutDialog', () => {
       .toHaveAttribute('href', 'https://www.instagram.com/pixelnul')
   })
 
+  test('links to the donation page', async () => {
+    const screen = await render(AboutDialog, { onwelcome: vi.fn() })
+    screen.component.open()
+    await expect
+      .element(screen.getByRole('link', { name: 'Soutiens pixelnul' }))
+      .toHaveAttribute('href', 'https://ko-fi.com/pixelnul')
+  })
+
   test('links its version to the release notes', async () => {
     const screen = await render(AboutDialog, { onwelcome: vi.fn() })
     screen.component.open()

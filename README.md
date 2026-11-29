@@ -6,6 +6,8 @@
 
 pixelnul is a giant shared canvas, 1280 × 720 pixels, where anyone can drop a pixel and watch everyone else's land live.
 
+It is free, with no ads and no tracking. If you enjoy it, [a coffee on Ko-fi](https://ko-fi.com/pixelnul) helps pay for the server. Thank you!
+
 Everything else (what it does, how to run it, how it works, how it ships) is in the [documentation](docs/README.md).
 
 ## Quality
