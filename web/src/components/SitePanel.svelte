@@ -1,6 +1,6 @@
 <!-- Site panel (top left, above the X / Y panel): brand | site links | account. -->
 <script lang="ts">
-  import Shield from '~icons/mingcute/shield-fill'
+  import Hammer from '~icons/mingcute/hammer-fill'
   import UserIcon from '~icons/mingcute/user-3-fill'
   import type { User } from '../lib/api'
   import { Button } from './ui/button'
@@ -34,7 +34,7 @@
       <Separator orientation="vertical" decorative />
       {#if user?.admin}
         <Button variant="ghost" aria-haspopup="dialog" title="Modération" onclick={onadmin}>
-          <Shield aria-hidden="true" />
+          <Hammer aria-hidden="true" />
           <span class="sr-only">Modération</span>
         </Button>
       {/if}
@@ -57,7 +57,7 @@
   .site {
     position: static;
     /* The panel is zoomed by the interface size setting: divide the screen width by it. */
-    max-width: calc((100vw - 24px) / var(--ui-scale, 1));
+    max-width: calc((100vw - 24px) / var(--panel-zoom, 1));
     display: flex;
     flex-wrap: wrap; /* enlarged interface on a phone: the links go to a second line, never off-screen */
     align-items: center;

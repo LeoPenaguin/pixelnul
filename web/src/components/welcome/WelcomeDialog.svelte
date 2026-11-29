@@ -232,11 +232,11 @@
   </div>
   <div class="flex items-center justify-end gap-2">
     <span class="mr-auto text-muted-foreground tabular-nums">{`${String(i + 1)} / ${String(steps.length)}`}</span>
-    <Button variant="ghost" disabled={i === 0} onclick={() => i--}>Précédent</Button>
+    <Button disabled={i === 0} onclick={() => i--}>Précédent</Button>
     {#if last}
-      <Button onclick={() => modal.close()}>Go !</Button>
+      <Button variant="primary" onclick={() => modal.close()}>Go !</Button>
     {:else}
-      <Button onclick={() => i++}>Suivant</Button>
+      <Button variant="primary" onclick={() => i++}>Suivant</Button>
     {/if}
   </div>
 </Modal>

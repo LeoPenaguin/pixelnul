@@ -1,32 +1,48 @@
-<!-- Bar at the top centre, over the board, while a board tool is on (report, zones, stickers): what to do, the
-     tool's buttons, and what the last action did. -->
+<!-- Bar at the top centre, over the board, while a board tool is on (report, zones, template): what to do,
+     the tool's buttons, what the last action did, and the close cross. While it changes what a click on the board
+     does (`mode`), a frame in the accent colour goes round the whole screen: hard to miss. -->
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import CloseButton from './CloseButton.svelte'
 
   type Props = {
     label: string
     text: string
     live?: boolean // the text changes as the user acts: read it out
-    status?: string // none: no status line
-    children: Snippet
+    status?: string // what the last action did; empty: no line
+    mode?: boolean // a click on the board does something else than painting
+    onclose?: () => void // the close cross; none: the tool's own buttons end it
+    children?: Snippet // the tool's buttons; none: only the cross
   }
-  const { label, text, live = false, status, children }: Props = $props()
+  const { label, text, live = false, status = '', mode = true, onclose, children }: Props = $props()
 </script>
 
+{#if mode}<div class="mode-frame" aria-hidden="true"></div>{/if}
 <div class="panel bar" role="region" aria-label={label}>
-  <p class="mb-2 font-normal" role={live ? 'status' : undefined}>{text}</p>
-  <div class="flex flex-wrap items-center gap-1.5">{@render children()}</div>
-  {#if status !== undefined}<small class="mt-1.5 block min-h-lh text-sm" role="status">{status}</small>{/if}
+  {#if onclose}<CloseButton onclick={onclose} />{/if}
+  <p class="font-normal" role={live ? 'status' : undefined}>{text}</p>
+  {#if children}<div class="mt-2 flex flex-wrap items-center gap-1.5">{@render children()}</div>{/if}
+  {#if status}<small class="mt-2 block text-sm" role="status">{status}</small>{/if}
 </div>
 
 <style>
   .bar {
-    top: 12px;
+    top: 16px;
     left: 50%;
     translate: -50% 0;
-    max-width: calc((100vw - 24px) / var(--ui-scale, 1));
-    padding: 8px 10px;
+    width: max-content; /* left: 50% alone would cap it at half the screen */
+    max-width: calc((100vw - 40px) / var(--panel-zoom, 1));
+    padding: 10px 12px;
     animation: drop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoots a little: hard to miss */
+  }
+  .bar p {
+    padding-right: 20px; /* clear of the close cross */
+  }
+  .mode-frame {
+    position: fixed;
+    inset: 0;
+    border: 5px solid var(--accent);
+    pointer-events: none;
   }
   @keyframes drop {
     from {

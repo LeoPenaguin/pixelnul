@@ -3,15 +3,13 @@
 import { expect, test } from '@playwright/test'
 import { ACCOUNTS, open, signIn, whitePixel, type PixelInfo } from './accounts.js'
 
-/** Every admin route, with a valid body: only the missing right may refuse it. The reset goes last: were the
- *  guard broken, it would wipe the test board, and the other calls would still have been checked. */
+/** Every admin route, with a valid body: only the missing right may refuse it. */
 const ROUTES = (x: number, y: number) =>
   [
     ['POST', '/api/admin/fill', { x0: x, y0: y, x1: x, y1: y, c: 1 }],
     ['POST', '/api/admin/ban', { pseudo: ACCOUNTS.player.pseudo, banned: true }],
     ['GET', '/api/admin/reports', undefined],
     ['DELETE', '/api/admin/reports/unknown', {}],
-    ['POST', '/api/admin/reset', { confirm: 'EFFACER' }],
   ] as const
 
 for (const who of ['anonymous', 'player'] as const) {
@@ -58,9 +56,7 @@ test('an admin reaches every moderation tab', async ({ context, page }, { projec
   await press(page.getByRole('button', { name: 'Modération' }))
   const dialog = page.getByRole('dialog', { name: 'Modération' })
   for (const [tab, control] of [
-    ['Toile', 'Coller des stickers'],
     ['Joueurs', 'Débannir'],
-    ['Effacer', 'Effacer la toile'],
     [/^Signalements/, null],
   ] as const) {
     await press(dialog.getByRole('tab', { name: tab }))

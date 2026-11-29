@@ -1,4 +1,4 @@
-<!-- Top-left panel: coordinates of the targeted pixel, its colour and its history. -->
+<!-- Top-left panel: coordinates of the targeted pixel, its colour, the colour the template wants there, its history. -->
 <script lang="ts">
   import type { PixelInfo } from '../lib/api'
   import { colorName } from '../lib/colors'
@@ -12,8 +12,9 @@
     info: PixelInfo | null // history of `position`, once loaded
     color: string | null // hex colour of that pixel, with `info`
     now: number
+    wanted?: string | null // hex colour the player's template wants on `position`; null: none
   }
-  const { position, info, color, now }: Props = $props()
+  const { position, info, color, now, wanted = null }: Props = $props()
   const name = $derived(color ? colorName(color) : '')
 </script>
 
@@ -23,6 +24,11 @@
     <b>Y</b><span>{position.y}</span>
     {#if color}<Swatch {color} class="ml-auto size-4.5" />{/if}
   </p>
+  {#if wanted}
+    <p class="coords wanted">
+      <b>Modèle</b><Swatch color={wanted} class="ml-auto size-4.5" /><span class="name">{colorName(wanted)}</span>
+    </p>
+  {/if}
   {#if info}
     <div class="info">
       {#if info.lastChange}
@@ -60,6 +66,12 @@
   }
   .coords span {
     min-width: 5ch;
+  }
+  .wanted {
+    margin-top: 6px;
+  }
+  .wanted .name {
+    min-width: 0;
   }
   b {
     font-weight: var(--font-weight-bold);

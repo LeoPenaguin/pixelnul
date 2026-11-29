@@ -81,25 +81,95 @@ describe('rendering', () => {
     await frames(10)
   })
 
-  test('a sticker ghost follows the hover, centred on it, until removed', async () => {
+  test('a template shows as dots in the middle of its pixels, the board around them, until removed', async () => {
     const w = setup()
-    w.setCam({ x: 1, y: 1, zoom: 20 }) // pixel (x, y) spans screen x 200 + (x - 1) × 20 onwards
-    const red = {
-      data: Uint8ClampedArray.from([229, 37, 33, 255, 229, 37, 33, 255, 229, 37, 33, 255]),
-      width: 3,
-      height: 1,
+    w.setCam({ x: 1, y: 1, zoom: 20 }) // pixel (5, 5) spans screen 280-300 × 230-250
+    const picture = { data: Uint8ClampedArray.from([229, 37, 33, 255]), width: 1, height: 1 }
+    w.setTemplate({ picture, x: 5, y: 5, placing: false })
+    await frames()
+    expect(rgbAt(canvas, 290, 240)).toEqual([229, 37, 33]) // the dot, opaque
+    expect(rgbAt(canvas, 282, 232)).toEqual([255, 255, 255]) // the board around it
+    w.setCam({ x: 1, y: 1, zoom: 4 }) // zoomed out: pixel (5, 5) spans screen 216-220 × 166-170
+    await frames()
+    expect(rgbAt(canvas, 218, 168)).toEqual([229, 37, 33]) // a dot half a pixel wide: 217-219
+    expect(rgbAt(canvas, 216, 166)).toEqual([255, 255, 255])
+    w.setCam({ x: 1, y: 1, zoom: 20 })
+    w.setTemplate(null)
+    await frames()
+    expect(rgbAt(canvas, 290, 240)).toEqual([255, 255, 255])
+  })
+
+  test('a template being placed is framed, moved by dragging it, resized by a corner, keeping its proportions', async () => {
+    const w = setup()
+    w.setCam({ x: 1, y: 1, zoom: 20 }) // the 2 × 2 template on (5, 5) spans screen 280-320 × 230-270
+    const red = [229, 37, 33, 255]
+    w.setTemplate({
+      picture: { data: Uint8ClampedArray.from([...red, ...red, ...red, ...red]), width: 2, height: 2 },
+      x: 5,
+      y: 5,
+      placing: true,
+    })
+    const changes: number[][] = []
+    w.onTemplateChange = (x, y, width) => changes.push([x, y, width])
+    const placed: number[][] = []
+    w.onPlace = (x, y) => placed.push([x, y])
+    await frames()
+    expect(rgbAt(canvas, 280, 230)).toEqual([255, 255, 255]) // the top-left handle
+    expect(rgbAt(canvas, 290, 240)).toEqual([229, 37, 33]) // a dot
+    const cursorAt = (x: number, y: number) => {
+      pointer(canvas, 'pointermove', x, y)
+      return canvas.style.cursor
     }
-    w.setGhost(red)
-    await frames()
-    expect(rgbAt(canvas, 270, 240)).toEqual([255, 255, 255]) // no hover, no ghost
-    w.hover = { x: 5, y: 5 }
-    w.redraw()
-    await frames()
-    const [r, g] = rgbAt(canvas, 270, 240) // pixel (4, 5): left of the hover, see-through red
-    expect(r).toBeGreaterThan(g + 100)
-    w.setGhost(null)
-    await frames()
-    expect(rgbAt(canvas, 270, 240)).toEqual([255, 255, 255])
+    expect([cursorAt(300, 250), cursorAt(280, 230), cursorAt(320, 230)]).toEqual(['move', 'nwse-resize', 'nesw-resize'])
+
+    const drag = async (from: [number, number], to: [number, number]) => {
+      pointer(canvas, 'pointerdown', ...from)
+      pointer(canvas, 'pointermove', ...to)
+      await frames()
+      pointer(canvas, 'pointerup', ...to)
+    }
+    await drag([300, 250], [340, 270]) // 2 pixels right, 1 down
+    expect(changes.at(-1)).toEqual([7, 6, 2])
+    await drag([320, 270], [360, 310]) // bottom-right corner, twice as far from the top-left one
+    expect(changes.at(-1)).toEqual([5, 5, 4])
+    await drag([280, 230], [260, 210]) // top-left corner: the bottom-right one stays
+    expect(changes.at(-1)).toEqual([4, 4, 3])
+
+    pointer(canvas, 'pointerdown', 300, 250)
+    pointer(canvas, 'pointerup', 300, 250) // a click on it: nothing
+    pointer(canvas, 'pointerdown', 300, 250, { button: 2 })
+    pointer(canvas, 'pointerup', 300, 250, { button: 2 }) // another button: no grip
+    pointer(canvas, 'pointerdown', 100, 100)
+    pointer(canvas, 'pointerup', 100, 100) // off it: a click, as usual
+    expect(changes).toHaveLength(3)
+    expect(placed).toEqual([[-4, -2]])
+  })
+
+  test('a template drag is dropped by a second finger or a cancelled pointer; laid, it has no grip', () => {
+    const w = setup()
+    w.setCam({ x: 1, y: 1, zoom: 20 })
+    const picture = { data: Uint8ClampedArray.from([229, 37, 33, 255]), width: 1, height: 1 }
+    w.setTemplate({ picture, x: 5, y: 5, placing: true })
+    pointer(canvas, 'pointerdown', 290, 240)
+    pointer(canvas, 'pointermove', 330, 240)
+    pointer(canvas, 'pointerup', 330, 240) // nobody listening yet: harmless
+    const changes: unknown[] = []
+    w.onTemplateChange = (...a) => changes.push(a)
+    pointer(canvas, 'pointerdown', 290, 240)
+    pointer(canvas, 'pointerdown', 100, 100, { pointerId: 2 })
+    pointer(canvas, 'pointerup', 100, 100, { pointerId: 2 })
+    pointer(canvas, 'pointerup', 330, 280)
+    pointer(canvas, 'pointerdown', 290, 240)
+    canvas.dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 }))
+    pointer(canvas, 'pointerup', 330, 280)
+    expect(changes).toEqual([])
+    w.setTemplate({ picture, x: 5, y: 5, placing: false })
+    expect(canvas.style.cursor).not.toBe('move')
+    const placed: unknown[] = []
+    w.onPlace = (...a) => placed.push(a)
+    pointer(canvas, 'pointerdown', 290, 240)
+    pointer(canvas, 'pointerup', 290, 240)
+    expect(placed).toEqual([[5, 5]]) // laid: a click paints
   })
 
   test('zoomed out, the grid keeps a line every 10 and every 100 pixels, darker', async () => {
@@ -184,7 +254,7 @@ describe('camera', () => {
     w.zoomBy(1.5)
     w.zoomBy(1.5) // during the animation: starts from the previous target
     await settle()
-    expect(w.cam.zoom).toBeCloseTo(24)
+    expect(w.cam.zoom).toBeCloseTo(13.5)
   })
 
   test('jumpTo goes to the pixel, highlights it for a few seconds, and a far jump starts nearby', async () => {
@@ -193,7 +263,7 @@ describe('camera', () => {
     w.jumpTo(1e9, -1e9) // clamped to the world; zoom taken from the running animation
     expect(w.cam.x).toBeGreaterThan(300) // teleported near the target
     await settle()
-    expect(w.cam).toEqual({ x: HX - 0.5, y: -HY + 0.5, zoom: 18 })
+    expect(w.cam).toEqual({ x: HX - 0.5, y: -HY + 0.5, zoom: 9 })
     w.jumpTo(3, 4) // replaces the current highlight
     w.zoomBy(1) // keeps the end of the jump (highlight)
     await settle()
@@ -204,8 +274,8 @@ describe('camera', () => {
   test('zoomAt keeps the point under the pointer', () => {
     const w = setup()
     w.zoomAt(2, 0, 0)
-    expect(w.cam.zoom).toBe(24)
-    expect(w.toWorld(0, 0).x).toBeCloseTo(-200 / 12)
+    expect(w.cam.zoom).toBe(12)
+    expect(w.toWorld(0, 0).x).toBeCloseTo(-200 / 6)
   })
 
   test('setCursor targets a clamped pixel and makes the view follow', async () => {
@@ -223,7 +293,7 @@ describe('camera', () => {
     w.recenter()
     expect(w.cam).toEqual(HOME)
     w.jumpTo(10, 10)
-    expect(w.cam).toEqual({ x: 10.5, y: 10.5, zoom: 12 })
+    expect(w.cam).toEqual({ x: 10.5, y: 10.5, zoom: 6 })
   })
 })
 
@@ -283,10 +353,10 @@ describe('mouse', () => {
     pointer(canvas, 'pointermove', 202, 150) // below the threshold: not a drag yet
     expect(w.cam.x).toBe(0)
     pointer(canvas, 'pointermove', 224, 150) // drag: the view follows from the last move
-    expect(w.cam.x).toBe(-22 / 12)
+    expect(w.cam.x).toBe(-22 / 6)
     expect(canvas.style.cursor).toBe('grabbing')
     pointer(canvas, 'pointermove', 236, 150, { pointerId: 2 }) // other pointer: hover only
-    expect(w.cam.x).toBe(-22 / 12)
+    expect(w.cam.x).toBe(-22 / 6)
     canvas.dispatchEvent(new PointerEvent('pointerleave')) // leaving while dragging: kept
     expect(w.hover).not.toBeNull()
     pointer(canvas, 'pointerup', 224, 150)
@@ -307,15 +377,15 @@ describe('mouse', () => {
   test('wheel pans, Ctrl or Cmd + wheel zooms, clamped per notch', () => {
     const w = setup()
     wheel({ deltaX: 120, deltaY: 24 })
-    expect(w.cam).toMatchObject({ x: 10, y: 2 })
+    expect(w.cam).toMatchObject({ x: 20, y: 4 })
     wheel({ deltaY: 3, deltaMode: 1 }) // in lines
-    expect(w.cam.y).toBe(6)
+    expect(w.cam.y).toBe(12)
     wheel({ deltaY: 1, deltaMode: 2 }) // in pages
-    expect(w.cam.y).toBe(31)
+    expect(w.cam.y).toBe(62)
     wheel({ deltaY: -1000, ctrlKey: true, clientX: 200, clientY: 150 })
-    expect(w.cam.zoom).toBeCloseTo(12 * Math.exp(0.4))
+    expect(w.cam.zoom).toBeCloseTo(6 * Math.exp(0.4))
     wheel({ deltaY: 10, metaKey: true })
-    expect(w.cam.zoom).toBeCloseTo(12 * Math.exp(0.3))
+    expect(w.cam.zoom).toBeCloseTo(6 * Math.exp(0.3))
   })
 })
 

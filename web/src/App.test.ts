@@ -280,7 +280,7 @@ describe('accounts', () => {
     const { ws } = await start()
     await page.getByRole('button', { name: 'Modération' }).click()
     await page.getByRole('tab', { name: 'Toile' }).click()
-    await page.getByRole('button', { name: 'Repeindre des zones' }).click()
+    await page.getByRole('button', { name: 'Repeindre ou effacer des zones' }).click()
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument() // keys go to the board again
     await vi.waitFor(() => {
       expect(document.activeElement).toBe(board())
@@ -298,12 +298,12 @@ describe('accounts', () => {
     await expect.element(page.getByText('1 zone · 6 pixels')).toBeVisible()
 
     const r = board().getBoundingClientRect()
-    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2] // pixel x = floor((sx - cx) / 12)
+    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2] // pixel x = floor((sx - cx) / 6)
     const drag = (type: string, sx: number) =>
-      board().dispatchEvent(new PointerEvent(type, { clientX: sx, clientY: cy + 61, pointerId: 1, bubbles: true }))
-    drag('pointerdown', cx + 61)
-    drag('pointermove', cx + 90)
-    drag('pointerup', cx + 90)
+      board().dispatchEvent(new PointerEvent(type, { clientX: sx, clientY: cy + 31, pointerId: 1, bubbles: true }))
+    drag('pointerdown', cx + 31)
+    drag('pointermove', cx + 45)
+    drag('pointerup', cx + 45)
     await expect.element(page.getByText('2 zones · 9 pixels')).toBeVisible()
 
     for (const [status, text] of [
@@ -324,19 +324,26 @@ describe('accounts', () => {
     ])
     expect(ws.sent).toEqual([]) // nothing was painted on the way
 
-    drag('pointerdown', cx + 61)
-    drag('pointerup', cx + 61)
-    drag('pointerdown', cx + 73)
-    drag('pointerup', cx + 73)
+    drag('pointerdown', cx + 31)
+    drag('pointerup', cx + 31)
+    drag('pointerdown', cx + 37)
+    drag('pointerup', cx + 37)
     await expect.element(page.getByText('1 zone · 2 pixels')).toBeVisible()
-    await page.getByRole('button', { name: 'Tout effacer' }).click()
+    await page.getByRole('button', { name: 'Retirer les zones' }).click()
     await expect.element(page.getByText(/Glisse sur la toile/)).toBeVisible()
-    await page.getByRole('button', { name: 'Terminer' }).click()
+    drag('pointerdown', cx + 31)
+    drag('pointerup', cx + 31)
+    drag('pointerdown', cx + 37)
+    drag('pointerup', cx + 37)
+    await page.getByRole('button', { name: 'Effacer', exact: true }).click()
+    await expect.element(page.getByText('Zones effacées')).toBeVisible()
+    expect(adminCalls.at(-1)?.body).toMatchObject({ c: 0 }) // white: never painted
+    await page.getByRole('button', { name: 'Fermer' }).click()
     await expect.element(page.getByRole('region', { name: 'Zones à repeindre' })).not.toBeInTheDocument()
 
     await page.getByRole('button', { name: 'Modération' }).click()
     await page.getByRole('tab', { name: 'Toile' }).click()
-    await page.getByRole('button', { name: 'Repeindre des zones' }).click()
+    await page.getByRole('button', { name: 'Repeindre ou effacer des zones' }).click()
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument() // keys go to the board again
     await vi.waitFor(() => {
       expect(document.activeElement).toBe(board())
@@ -384,7 +391,7 @@ describe('accounts', () => {
     expect(adminCalls.at(-1)).toEqual({ url: '/api/admin/ban', body: { pseudo: 'Kevin', banned: true } })
   })
 
-  test('an admin lays an image centred on a point; a refusal says why', async () => {
+  test('an admin lays the welcome image back on 0, 0; a refusal says why', async () => {
     withAuth()
     me = { id: 'u1', pseudo: 'Modo', admin: true, banned: false, provider: 'google' }
     await start()
@@ -396,76 +403,18 @@ describe('accounts', () => {
     ctx!.fillRect(0, 0, 2, 1)
     ctx!.fillStyle = '#E52521'
     ctx!.fillRect(2, 0, 1, 1)
-    const png = new File([await canvas.convertToBlob()], 'logo.png', { type: 'image/png' })
-    const lay = async (file: File, x: string, text: string) => {
-      await userEvent.upload(page.getByLabelText('Image'), file)
-      await page.getByRole('spinbutton', { name: 'Centre en x' }).fill(x)
-      await page.getByRole('button', { name: 'Poser' }).click()
-      await expect.element(page.getByText(text)).toBeVisible()
-    }
-    await lay(new File(['nope'], 'nope.png', { type: 'image/png' }), '0', 'Image illisible')
-    await lay(png, '639', 'Ça dépasse de la toile')
+    welcomePng = await canvas.convertToBlob()
     adminStatus = 500
-    await lay(png, '-639', 'Impossible pour le moment')
+    await page.getByRole('button', { name: "Poser l'accueil" }).click()
+    await expect.element(page.getByText('Impossible pour le moment')).toBeVisible()
     adminStatus = 204
     adminCalls = []
-    await lay(png, '10', 'Image posée')
-    expect(adminCalls).toEqual([
-      { url: '/api/admin/fill', body: { x0: 9, y0: 0, x1: 10, y1: 0, c: 5 } },
-      { url: '/api/admin/fill', body: { x0: 11, y0: 0, x1: 11, y1: 0, c: 6 } },
-    ])
-    welcomePng = png
-    adminCalls = []
     await page.getByRole('button', { name: "Poser l'accueil" }).click()
-    await vi.waitFor(() => {
-      expect(adminCalls).toHaveLength(2) // the same 3 × 1 picture, centred on 0, 0
-    })
-    expect(adminCalls[0]).toEqual({ url: '/api/admin/fill', body: { x0: -1, y0: 0, x1: 0, y1: 0, c: 5 } })
-  })
-
-  test('an admin pastes stickers with Enter or a click, instead of painting', async () => {
-    withAuth()
-    me = { id: 'u1', pseudo: 'Modo', admin: true, banned: false, provider: 'google' }
-    const { ws } = await start()
-    await page.getByRole('button', { name: 'Modération' }).click()
-    await page.getByRole('tab', { name: 'Toile' }).click()
-    await page.getByRole('button', { name: 'Coller des stickers' }).click()
-    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument() // keys go to the board again
-    await vi.waitFor(() => {
-      expect(document.activeElement).toBe(board())
-    })
-    press('Enter') // shows the cursor on 0, 0
-    press('Enter')
-    await announced('Chat collé en 0, 0')
-    expect(adminCalls[0]).toEqual({ url: '/api/admin/fill', body: { x0: -4, y0: -5, x1: -3, y1: -5, c: 5 } }) // left ear
-    await page.getByRole('button', { name: 'Cœur' }).click()
-    await expect.element(page.getByRole('button', { name: 'Cœur' })).toHaveAttribute('aria-pressed', 'true')
-    adminStatus = 500
-    const r = board().getBoundingClientRect()
-    click(r.left + r.width / 2 + 1, r.top + r.height / 2 + 1)
-    await announced('Impossible pour le moment')
-    expect(ws.sent).toHaveLength(0) // no pixel painted
-    await page.getByRole('button', { name: 'Terminer' }).click()
-    await expect.element(page.getByRole('button', { name: 'Cœur' })).not.toBeInTheDocument()
-  })
-
-  test('an admin empties the board; every client reloads it', async () => {
-    withAuth()
-    me = { id: 'u1', pseudo: 'Modo', admin: true, banned: false, provider: 'google' }
-    const { ws } = await start()
-    await page.getByRole('button', { name: 'Modération' }).click()
-    await page.getByRole('tab', { name: 'Effacer' }).click()
-    await page.getByRole('textbox', { name: 'Tape EFFACER pour confirmer' }).fill('EFFACER')
-    await page.getByRole('button', { name: 'Effacer la toile' }).click()
-    await expect.element(page.getByText('Toile effacée')).toBeVisible()
-    expect(adminCalls.at(-1)).toEqual({ url: '/api/admin/reset', body: { confirm: 'EFFACER' } })
-    adminStatus = 500
-    await page.getByRole('textbox', { name: 'Tape EFFACER pour confirmer' }).fill('EFFACER')
-    await page.getByRole('button', { name: 'Effacer la toile' }).click()
-    await expect.element(page.getByText('Impossible pour le moment')).toBeVisible()
-    await userEvent.keyboard('{Escape}')
-    ws.receive({ t: 'r' })
-    await announced("La toile vient d'être effacée")
+    await expect.element(page.getByText('Accueil posé')).toBeVisible()
+    expect(adminCalls).toEqual([
+      { url: '/api/admin/fill', body: { x0: -1, y0: 0, x1: 0, y1: 0, c: 5 } },
+      { url: '/api/admin/fill', body: { x0: 1, y0: 0, x1: 1, y1: 0, c: 6 } },
+    ])
   })
 
   test('anyone reports a drawing by clicking on it; a refusal says why', async () => {
@@ -475,7 +424,7 @@ describe('accounts', () => {
     await flag.click()
     await announced('Clique sur le dessin à signaler')
     await expect.element(flag).toHaveAttribute('aria-pressed', 'true')
-    await page.getByRole('button', { name: 'Annuler' }).click()
+    await page.getByRole('button', { name: 'Fermer' }).click()
     await expect.element(page.getByText('Clique sur le dessin à signaler.')).not.toBeInTheDocument()
     await flag.click()
     await flag.click() // again: gives up
@@ -535,6 +484,134 @@ describe('accounts', () => {
     await page.getByRole('button', { name: /^Mon compte/ }).click()
     await page.getByRole('button', { name: 'Se déconnecter' }).click()
     await announced('Déconnecté')
+  })
+})
+
+describe('template', () => {
+  /** A 2 × 1 PNG: black, then red. */
+  async function png() {
+    const canvas = new OffscreenCanvas(2, 1)
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#000000'
+    ctx.fillRect(0, 0, 1, 1)
+    ctx.fillStyle = '#E52521'
+    ctx.fillRect(1, 0, 1, 1)
+    return new File([await canvas.convertToBlob()], 'logo.png', { type: 'image/png' })
+  }
+  const saved = () =>
+    JSON.parse(localStorage.getItem('pixels:template') ?? 'null') as { x: number; hidden: boolean } | null
+
+  /** What the live region says, once it matches. */
+  const announcedLike = (re: RegExp) =>
+    vi.waitFor(() => {
+      expect(document.querySelector('[aria-live]')?.textContent).toMatch(re)
+    })
+  const drag = (from: [number, number], to: [number, number]) => {
+    for (const [type, [x, y]] of [
+      ['pointerdown', from],
+      ['pointermove', to],
+      ['pointerup', to],
+    ] as const)
+      board().dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, button: 0, bubbles: true }))
+  }
+
+  test('a new one: placed by hand or Enter instead of painting, resized, cancelled', async () => {
+    const { ws } = await start()
+    await page.getByRole('button', { name: 'Modèle' }).click()
+    await userEvent.upload(page.getByLabelText('Choisir une image'), new File(['nope'], 'nope.png'))
+    await expect.element(page.getByText('Image illisible')).toBeVisible()
+    await userEvent.upload(page.getByLabelText('Choisir une image'), await png())
+    await announced('Modèle ajouté : place-le sur la toile, puis valide')
+    await expect.element(page.getByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument() // new: nothing to delete
+    board().focus()
+    press('Enter') // shows the cursor on 0, 0
+    press('ArrowRight')
+    press('Enter')
+    await announced('Modèle centré en 1, 0') // on pixels 0 and 1
+    const r = board().getBoundingClientRect()
+    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2] // the corner of pixel 0, 0
+    drag([cx + 6, cy + 3], [cx + 106, cy + 3]) // from its middle (6 px a pixel), by hand
+    await vi.waitFor(() => {
+      expect((saved()?.x ?? 0) > 0).toBe(true)
+    })
+    board().dispatchEvent(
+      new PointerEvent('pointerdown', { clientX: cx, clientY: cy + 200, pointerId: 1, button: 0, bubbles: true }),
+    )
+    board().dispatchEvent(
+      new PointerEvent('pointerup', { clientX: cx, clientY: cy + 200, pointerId: 1, button: 0, bubbles: true }),
+    )
+    await announcedLike(/^Modèle centré en -?\d+, \d+$/) // a click off it brings it there
+    expect(ws.sent).toEqual([]) // nothing painted
+    await page.getByRole('button', { name: 'Agrandir' }).click()
+    await announced('Modèle de 3 × 2 pixels')
+    await page.getByRole('button', { name: 'Annuler' }).click()
+    await announced('Modèle retiré')
+    expect(saved()).toBeNull()
+    await page.getByRole('button', { name: 'Modèle' }).click()
+    await page.getByRole('button', { name: 'Modèle' }).click() // no template: the bar just closes
+    await expect.element(page.getByLabelText('Choisir une image')).not.toBeInTheDocument()
+  })
+
+  test('one laid before: edited again, cancelled back, hidden by the eye or M, laid with Escape, deleted', async () => {
+    const { ws } = await start()
+    await page.getByRole('button', { name: 'Modèle' }).click()
+    await userEvent.upload(page.getByLabelText('Choisir une image'), await png())
+    await page.getByRole('button', { name: 'Valider' }).click()
+    await announced('Modèle posé en -1, 0')
+    const r = board().getBoundingClientRect()
+    click(r.left + r.width / 2, r.top + r.height / 2)
+    expect(ws.sent).toHaveLength(1) // laid: clicks paint again
+    const edit = () => page.getByRole('button', { name: 'Modèle' }).click()
+    await edit()
+    await page.getByRole('button', { name: 'Agrandir' }).click()
+    await expect.element(page.getByText('3 × 2')).toBeVisible()
+    await page.getByRole('button', { name: 'Annuler' }).click()
+    await announced('Modifications annulées')
+    await edit()
+    await expect.element(page.getByText('2 × 1')).toBeVisible() // as it was
+    await expect.element(page.getByRole('button', { name: 'Masquer le modèle' })).toBeDisabled() // editing shows it
+    await page.getByRole('button', { name: 'Valider' }).click()
+    await page.getByRole('button', { name: 'Masquer le modèle' }).click()
+    await announced('Modèle masqué')
+    expect(saved()).toMatchObject({ hidden: true })
+    board().focus()
+    press('m')
+    await announced('Modèle affiché')
+    expect(saved()).toMatchObject({ hidden: false })
+    press('m')
+    expect(saved()).toMatchObject({ hidden: true })
+    await edit() // shown again
+    expect(saved()).toMatchObject({ hidden: false })
+    board().focus()
+    press('Escape')
+    await announced('Modèle posé en -1, 0')
+    await edit()
+    board().focus()
+    press('m') // editing: M does nothing
+    expect(saved()).toMatchObject({ hidden: false })
+    await page.getByRole('button', { name: 'Supprimer' }).click()
+    await announced('Modèle supprimé')
+    expect(saved()).toBeNull()
+    board().focus()
+    press('m') // nothing to hide
+    expect(saved()).toBeNull()
+  })
+
+  test('remembered in this browser across visits', async () => {
+    const first = await start()
+    await page.getByRole('button', { name: 'Modèle' }).click()
+    await userEvent.upload(page.getByLabelText('Choisir une image'), await png())
+    await page.getByRole('button', { name: 'Modèle' }).click() // closing while placing lays it
+    await announced('Modèle posé en -1, 0')
+    expect(saved()?.x).toBe(-1)
+    await first.screen.unmount()
+    await start()
+    board().focus()
+    press('Enter') // the cursor on 0, 0: the template's red pixel
+    await announced('0, 0 : Blanc, modèle : Rouge')
+    await expect.element(page.getByText('Rouge', { exact: true })).toBeVisible() // in the pixel panel
+    // The real mouse stays where it clicked: off the board, or the next test's board would get its hover.
+    await userEvent.hover(page.getByRole('button', { name: 'Stats' }))
   })
 })
 
@@ -629,14 +706,7 @@ describe('keyboard', () => {
     await start()
     await page.getByRole('button', { name: 'Grille' }).click()
     await expect.element(page.getByRole('button', { name: 'Grille' })).toHaveAttribute('aria-pressed', 'false')
-    await page.getByRole('button', { name: 'Accessibilité' }).click()
-    await page.getByRole('radio', { name: '150 %' }).click()
-    expect(document.documentElement.style.getPropertyValue('--ui-scale')).toBe('1.5')
-    await userEvent.keyboard('{Escape}')
-    expect(JSON.parse(localStorage.getItem('pixels:settings') ?? '')).toEqual({
-      grid: false,
-      scale: 1.5,
-    })
+    expect(JSON.parse(localStorage.getItem('pixels:settings') ?? '')).toEqual({ grid: false })
   })
 
   test('the statistics lead to the most disputed pixel', async () => {

@@ -14,7 +14,7 @@ server/                     Go module github.com/LeoPenaguin/pixelnul/server
 web/                        Svelte 5 + Vite + TypeScript, pnpm
   src/App.svelte            wiring only: engine, live connection, keyboard, panels
   src/components/           presentational Svelte components (PascalCase.svelte); standalone panels and dialogs at the root
-  src/components/admin/     moderation: dialog and its tabs, the zone and sticker bars on the board
+  src/components/admin/     moderation: dialog and its tabs, the zone bar on the board
   src/components/paint/     painting: toolbar, palette, quota gauge, colour swatch
   src/components/report/    reporting a drawing or a bug
   src/components/welcome/   the welcome tour (dialog and animated scene)
@@ -97,6 +97,14 @@ Claude may edit files and create a local branch on its own. Everything below nee
 - Any command on the VPS or on production data (SSH, Redis).
 - Change CI or hooks: `.github/workflows/`, `web/.husky/`, linter configs.
 - Hand-written tooling or generic logic (CI steps, scripts, helpers): first look for a well-known existing tool (GitHub Action, installed library, CLI), propose the options, and wait for the owner's choice before writing code.
+
+## UI conventions
+
+- Text buttons always have the ink border and hard shadow (`default` variant). A bar or dialog has at most one main action, in `variant="primary"` (accent fill); destructive actions use `destructive`.
+- `ghost` is only for icon buttons sitting flat in a panel (toolbar, navigation, palette) and the site panel's links. Never for a text action: without a border it does not read as a button.
+- Closing is the round cross in the corner (`CloseButton`), on dialogs and on board bars alike, plus Escape. No « Fermer » / « Terminer » / « Annuler » text button just to close.
+- Board tools use `TopBar`: what to do, the tool's buttons, a status line only when there is a message, the cross. While the tool changes what a click on the board does (`mode`), an accent frame goes round the screen.
+- Picking a file goes through `FilePicker` (a real button, French text), never the browser's native file control.
 
 ## Principles
 

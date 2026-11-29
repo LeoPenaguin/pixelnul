@@ -11,7 +11,6 @@ import HelpDialog from './HelpDialog.svelte'
 import NavControls from './NavControls.svelte'
 import PixelPanel from './PixelPanel.svelte'
 import ServerDown from './ServerDown.svelte'
-import SettingsDialog from './SettingsDialog.svelte'
 import SitePanel from './SitePanel.svelte'
 import StatsDialog from './StatsDialog.svelte'
 import { VERSION } from '$lib/version'
@@ -24,7 +23,6 @@ describe('NavControls', () => {
       onrecenter: vi.fn(),
       ongrid: vi.fn(),
       ondownload: vi.fn(),
-      onsettings: vi.fn(),
       onhelp: vi.fn(),
       onreport: vi.fn(),
       onbug: vi.fn(),
@@ -36,7 +34,6 @@ describe('NavControls', () => {
     await screen.getByRole('button', { name: 'Dézoomer' }).click()
     await screen.getByRole('button', { name: 'Recentrer sur 0, 0' }).click()
     await screen.getByRole('button', { name: "Télécharger l'image" }).click()
-    await screen.getByRole('button', { name: 'Accessibilité' }).click()
     await screen.getByRole('button', { name: 'Raccourcis clavier' }).click()
     await screen.getByRole('button', { name: 'Signaler un dessin' }).click()
     await screen.getByRole('button', { name: 'Signaler un bug' }).click()
@@ -51,7 +48,6 @@ describe('NavControls', () => {
       grid: false,
       ongrid: vi.fn(),
       ondownload: vi.fn(),
-      onsettings: vi.fn(),
       onhelp: vi.fn(),
       onreport: vi.fn(),
       onbug: vi.fn(),
@@ -62,7 +58,6 @@ describe('NavControls', () => {
       Dézoomer: 'Dézoomer moins',
       'Recentrer sur 0, 0': 'Recentrer sur 0, 0 0',
       Grille: 'Grille G',
-      Accessibilité: 'Accessibilité', // no shortcut
       'Signaler un dessin': 'Signaler un dessin',
       'Signaler un bug': 'Signaler un bug',
       'Raccourcis clavier': 'Raccourcis clavier ?',
@@ -127,6 +122,14 @@ describe('PixelPanel', () => {
     await expect.element(screen.getByText('Peint avant le suivi des changements')).toBeVisible()
     await screen.rerender({ color: '#FFFFFF', info: { x: 3, y: -4, c: 0, changes: 0, lastChange: null, by: null } })
     await expect.element(screen.getByText('Jamais peint')).toBeVisible()
+  })
+
+  test('shows the colour the template wants there', async () => {
+    const screen = await render(PixelPanel, { ...base, wanted: '#E52521' })
+    await expect.element(screen.getByText('Modèle')).toBeVisible()
+    await expect.element(screen.getByText('Rouge')).toBeVisible()
+    await screen.rerender({ wanted: null })
+    await expect.element(screen.getByText('Modèle')).not.toBeInTheDocument()
   })
 })
 
@@ -281,35 +284,6 @@ describe('AboutDialog', () => {
     await screen.getByRole('button', { name: 'Revoir la présentation' }).click()
     await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
     expect(onwelcome).toHaveBeenCalledOnce()
-  })
-})
-
-describe('SettingsDialog', () => {
-  test('changes the settings it is bound to', async () => {
-    const settings = { grid: true, scale: 1 }
-    const screen = await render(SettingsDialog, { settings })
-    screen.component.open()
-    await expect.element(screen.getByRole('checkbox', { name: 'Grille' })).not.toBeInTheDocument() // in the controls now
-    const size = screen.getByRole('radio', { name: '125 %' })
-    await size.click()
-    await size.click() // the chosen size again: ignored, it stays chosen
-    expect(settings).toEqual({ grid: true, scale: 1.25 })
-  })
-
-  test('tabs to the chosen size and changes it with the arrows', async () => {
-    const settings = { grid: true, scale: 1.25 }
-    const screen = await render(SettingsDialog, { settings })
-    screen.component.open()
-    await expect.element(screen.getByRole('radiogroup', { name: "Taille de l'interface" })).toBeVisible()
-    const chosen = screen.getByRole('radio', { name: '125 %' })
-    await expect.element(chosen).toHaveFocus() // the first focusable on open
-    await userEvent.tab()
-    await expect.element(chosen).not.toHaveFocus() // the close cross
-    await userEvent.tab()
-    await expect.element(chosen).toHaveFocus() // back from the cross: the chosen size, not the first one
-    await userEvent.keyboard('{ArrowRight}')
-    await expect.element(screen.getByRole('radio', { name: '150 %' })).toBeChecked()
-    expect(settings.scale).toBe(1.5)
   })
 })
 

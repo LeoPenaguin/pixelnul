@@ -1,4 +1,4 @@
-<!-- Bottom-right controls: zoom, recenter, download, report a drawing or a bug (sign-in on), grid, accessibility settings, keyboard help. -->
+<!-- Bottom-right controls: zoom, recenter, download, report a drawing or a bug (sign-in on), grid, keyboard help. -->
 <script lang="ts">
   import type { Component } from 'svelte'
   import Plus from '~icons/mingcute/add-fill'
@@ -8,7 +8,6 @@
   import Flag from '~icons/mingcute/flag-1-fill'
   import Keyboard from '~icons/mingcute/keyboard-fill'
   import Minus from '~icons/mingcute/minimize-fill'
-  import Gear from '~icons/mingcute/settings-1-fill'
   import KeyCap, { type Key } from './shared/KeyCap.svelte'
   import { Button } from './ui/button'
   import { Kbd } from './ui/kbd'
@@ -22,7 +21,6 @@
     grid: boolean // grid shown: the button is pressed
     ongrid: () => void
     ondownload: () => void
-    onsettings: () => void
     onhelp: () => void
     onreport?: () => void // none: reports are off (no sign-in, so no moderator to read them)
     aiming?: boolean // picking the drawing to report: the flag is pressed
@@ -35,7 +33,6 @@
     grid,
     ongrid,
     ondownload,
-    onsettings,
     onhelp,
     onreport,
     onbug,
@@ -84,7 +81,7 @@
   </Tooltip.Root>
 {/snippet}
 
-<!-- ponytail: provider local to the only tooltip user; move it to App when other panels get tooltips. -->
+<!-- ponytail: one provider per panel with tooltips (here and the toolbar); one in App if more panels get them. -->
 <Tooltip.Provider delayDuration={300}>
   <div class="panel controls" role="group" aria-label="Navigation">
     {@render tool('Zoomer', { icon: Plus, name: 'plus' }, '+', onzoomin, Plus)}
@@ -96,7 +93,6 @@
     {#if onreport}{@render tool('Signaler un dessin', '', '', onreport, Flag, false, aiming)}{/if}
     {#if onbug}{@render tool('Signaler un bug', '', '', onbug, Bug, true)}{/if}
     {@render tool('Grille', 'G', 'G', ongrid, Grid, false, grid)}
-    {@render tool('Accessibilité', '', '', onsettings, Gear, true)}
     <!-- No keyboard on small touch screens: the shortcut list is useless there. -->
     <Separator class="pointer-coarse:max-sm:hidden" />
     <span class="contents pointer-coarse:max-sm:hidden"

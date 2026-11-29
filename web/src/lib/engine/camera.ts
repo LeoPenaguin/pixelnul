@@ -9,7 +9,7 @@ export type Rect = { x0: number; y0: number; x1: number; y1: number }
 
 export const MIN_ZOOM = 0.5 // max zoom out: the whole 1280 × 720 world fits in 640 × 360 screen px
 export const MAX_ZOOM = 24 // max zoom in: enough to aim, more adds nothing
-export const HOME: Cam = { x: 0, y: 0, zoom: 12 }
+export const HOME: Cam = { x: 0, y: 0, zoom: 6 }
 const MAX_FLIGHT_SCREENS = 3 // beyond that, "teleport" near the target then animate the rest
 const FOLLOW_MARGIN = 80 // px: the keyboard cursor stays at least this far from the edge
 

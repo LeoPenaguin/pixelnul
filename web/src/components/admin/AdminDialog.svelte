@@ -1,12 +1,11 @@
-<!-- Moderation (admins only), in tabs: pending reports; tools on the board (zones to paint over, stickers, an
-     image); ban or unban a player; empty the board. The tabs' own state starts afresh each time it opens (the
+<!-- Moderation (admins only), in tabs: pending reports; tools on the board (zones to paint over or erase, the
+     welcome image); ban or unban a player. The tabs' own state starts afresh each time it opens (the
      dialog's content only exists while open). -->
 <script lang="ts">
   import { LATER, type Report } from '../../lib/api'
   import AdminBoard from './AdminBoard.svelte'
   import AdminPlayers from './AdminPlayers.svelte'
   import AdminReports from './AdminReports.svelte'
-  import AdminReset from './AdminReset.svelte'
   import Modal from '../shared/Modal.svelte'
   import * as Tabs from '../ui/tabs'
 
@@ -17,13 +16,9 @@
     onjump: (x: number, y: number) => void
     onselect: () => void // starts drawing the zones to paint over, on the board
     onban: (pseudo: string, banned: boolean) => Promise<string | null> // resolves to a refusal
-    onstamp: (file: File, x: number, y: number) => Promise<string | null> // lays an image centred on x, y
-    onstickers: () => void // starts pasting stickers, on the board
-    onreset: () => Promise<string | null> // empties the board; resolves to a refusal
     onwelcome: () => Promise<string | null> // lays the welcome image back on 0, 0; resolves to a refusal
   }
-  const { now, onreports, ondismiss, onjump, onselect, onban, onstamp, onstickers, onreset, onwelcome }: Props =
-    $props()
+  const { now, onreports, ondismiss, onjump, onselect, onban, onwelcome }: Props = $props()
 
   let modal: { open: () => void; close: () => void }
   let tab = $state('reports')
@@ -74,7 +69,6 @@
       >
       <Tabs.Trigger value="board">Toile</Tabs.Trigger>
       <Tabs.Trigger value="players">Joueurs</Tabs.Trigger>
-      <Tabs.Trigger class="text-destructive" value="reset">Effacer</Tabs.Trigger>
     </Tabs.List>
     <!-- However many reports: they scroll inside, the dialog keeps its height. -->
     <Tabs.Content value="reports" class="col-start-1 row-start-2 overflow-y-auto contain-[size]">
@@ -93,15 +87,10 @@
         onselect={() => {
           onboard(onselect)
         }}
-        onstickers={() => {
-          onboard(onstickers)
-        }}
-        {onstamp}
         {onwelcome}
       />
     </Tabs.Content>
     <Tabs.Content value="players" class="col-start-1 row-start-2"><AdminPlayers {onban} /></Tabs.Content>
-    <Tabs.Content value="reset" class="col-start-1 row-start-2"><AdminReset {onreset} /></Tabs.Content>
   </Tabs.Root>
 </Modal>
 

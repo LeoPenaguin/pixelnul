@@ -23,9 +23,26 @@ import { context2d } from './canvas'
 import { Chunks } from './chunks'
 import { MINIMAP_SPAN, smoothSpan, stepSpan } from './minimap'
 import type { Picture } from '../stamp'
+import { dots, type Template } from '../template'
 
 const DRAG_THRESHOLD = 4 // px: below this, it is a click
-const GHOST_ALPHA = 0.7 // the sticker about to be pasted, over the board
+// A template's dots: a third of a pixel, half a pixel once zoomed out below FAR_ZOOM (CSS px per board pixel), where a
+// third would be under 2 px. Never the whole pixel: it would look painted.
+const NEAR_CELLS = 3
+const FAR_CELLS = 2
+const FAR_ZOOM = 6
+const HANDLE_PX = 10 // CSS px: the corner handles of a template being placed
+const HANDLE_HIT_PX = 8 // CSS px from a handle's centre that still grab it
+const CORNERS = [
+  [0, 0],
+  [1, 0],
+  [1, 1],
+  [0, 1],
+] as const // top left, then clockwise: a corner's index is its handle
+
+type Box = { x: number; y: number; w: number; h: number }
+/** What a press on a template being placed grabs: a corner (index in CORNERS) resizes it, its inside moves it. */
+type Grip = number | 'move'
 // Lines every pixel, every 10 and every 100, darker as they get rarer: once the pixel lines are too dense,
 // the others still tell where you are. Only the two finest that fit are drawn: three is too busy.
 // min: CSS px between two lines, below which the level is not drawn (landmarks need more room than pixels).
@@ -52,6 +69,12 @@ function outline(ctx: CanvasRenderingContext2D, x: number, y: number, w: number,
   ctx.stroke()
 }
 
+function offscreen(p: Picture) {
+  const c = new OffscreenCanvas(p.width, p.height)
+  context2d(c).putImageData(new ImageData(p.data, p.width, p.height), 0, 0)
+  return c
+}
+
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export class World {
@@ -66,7 +89,19 @@ export class World {
   /** Moderation: a drag or two clicks (or Enter on two pixels) draw zones, instead of panning and painting. */
   selecting = false
   rects: Rect[] = []
-  private ghost: OffscreenCanvas | null = null
+  private template: {
+    near: OffscreenCanvas
+    far: OffscreenCanvas
+    x: number
+    y: number
+    width: number
+    height: number
+    editing: boolean // being placed: framed, with handles; dragging it moves or resizes it
+  } | null = null
+  private edit: { id: number; grip: Grip; from: Point; orig: Box; box: Box } | null = null // template being dragged
+  private overGrip: Grip | null = null // under the pointer, for the cursor
+  /** The template was moved or resized by hand: its new top-left pixel and width. */
+  onTemplateChange: (x: number, y: number, width: number) => void = () => undefined
   corner: Point | null = null // first corner of a zone drawn by clicks
   /** The zones or the pending corner changed. */
   onSelect: () => void = () => undefined
@@ -201,13 +236,19 @@ export class World {
     this.redraw()
   }
 
-  /** Moderation: the sticker a click pastes, drawn centred on the targeted pixel; null: none. */
-  setGhost(p: Picture | null) {
-    this.ghost = null
-    if (p) {
-      const c = new OffscreenCanvas(p.width, p.height)
-      context2d(c).putImageData(new ImageData(p.data, p.width, p.height), 0, 0)
-      this.ghost = c
+  /** The player's template over the board, top-left on x, y, as dots at any zoom; null: none. `placing`: framed,
+   *  with corner handles, moved and resized by hand. */
+  setTemplate(t: Pick<Template, 'picture' | 'x' | 'y' | 'placing'> | null) {
+    this.edit = null
+    this.overGrip = null
+    this.template = t && {
+      near: offscreen(dots(t.picture, NEAR_CELLS)),
+      far: offscreen(dots(t.picture, FAR_CELLS)),
+      x: t.x,
+      y: t.y,
+      width: t.picture.width,
+      height: t.picture.height,
+      editing: t.placing,
     }
     this.redraw()
   }
@@ -327,6 +368,14 @@ export class World {
     const tl = this.toWorld(0, 0)
     const br = this.toWorld(w, h)
     this.drawChunks(ctx, tl, br)
+    const t = this.template
+    // While dragged, it is drawn stretched to where it goes; the app sizes it for real on release.
+    const box = t && (this.edit?.box ?? { x: t.x, y: t.y, w: t.width, h: t.height })
+    if (t && box) {
+      const [img, cells] = cam.zoom < FAR_ZOOM ? [t.far, FAR_CELLS] : [t.near, NEAR_CELLS]
+      const shift = ((1 - 1 / cells) / 2) * (box.w / t.width)
+      ctx.drawImage(img, box.x + shift, box.y + shift, box.w, box.h)
+    }
 
     if (this.showGrid) {
       ctx.lineWidth = 1 / cam.zoom
@@ -348,6 +397,17 @@ export class World {
         ctx.stroke()
       }
     }
+    if (t?.editing && box) {
+      outline(ctx, box.x, box.y, box.w, box.h, 2 / cam.zoom)
+      const s = HANDLE_PX / cam.zoom
+      for (const [fx, fy] of CORNERS) {
+        ctx.fillStyle = '#fff'
+        ctx.fillRect(box.x + fx * box.w - s / 2, box.y + fy * box.h - s / 2, s, s)
+        ctx.lineWidth = 2 / cam.zoom
+        ctx.strokeStyle = '#000'
+        ctx.strokeRect(box.x + fx * box.w - s / 2, box.y + fy * box.h - s / 2, s, s)
+      }
+    }
     for (const r of this.sketch ? [...this.rects, this.sketch] : this.rects) {
       const [rw, rh] = [r.x1 - r.x0 + 1, r.y1 - r.y0 + 1]
       ctx.fillStyle = SELECTION
@@ -355,11 +415,6 @@ export class World {
       outline(ctx, r.x0, r.y0, rw, rh, 2 / cam.zoom)
     }
     if (this.corner) outline(ctx, this.corner.x, this.corner.y, 1, 1, 4 / cam.zoom)
-    if (this.hover && this.ghost) {
-      ctx.globalAlpha = GHOST_ALPHA
-      ctx.drawImage(this.ghost, this.hover.x - (this.ghost.width >> 1), this.hover.y - (this.ghost.height >> 1))
-      ctx.globalAlpha = 1
-    }
     if (this.hover) outline(ctx, this.hover.x, this.hover.y, 1, 1, 2 / cam.zoom)
     // Rounded like the panels (8 CSS px), at most a circle when zoomed out.
     if (this.target)
@@ -435,6 +490,33 @@ export class World {
     this.redraw()
   }
 
+  /** What a press at world point p would grab on the template being placed, and where it is; null: nothing. */
+  private gripAt(p: Point): { grip: Grip; box: Box } | null {
+    const t = this.template
+    if (!t?.editing) return null
+    const box = { x: t.x, y: t.y, w: t.width, h: t.height }
+    // A small template (or zoomed out) would be all corners: they get a third of its side at most, the middle moves.
+    const r = Math.min(HANDLE_HIT_PX / this.cam.zoom, Math.min(box.w, box.h) / 3)
+    const corner = CORNERS.findIndex(
+      ([fx, fy]) => Math.abs(p.x - (box.x + fx * box.w)) <= r && Math.abs(p.y - (box.y + fy * box.h)) <= r,
+    )
+    if (corner >= 0) return { grip: corner, box }
+    return p.x >= box.x && p.x < box.x + box.w && p.y >= box.y && p.y < box.y + box.h ? { grip: 'move', box } : null
+  }
+
+  /** Where the dragged template goes with the pointer at p: moved by whole pixels, or resized from a corner with
+   *  the opposite one fixed, keeping its proportions (at least 1 pixel wide, at most the world's width). */
+  private dragBox(ed: { grip: Grip; from: Point; orig: Box }, p: Point): Box {
+    const o = ed.orig
+    if (ed.grip === 'move') return { ...o, x: Math.round(o.x + p.x - ed.from.x), y: Math.round(o.y + p.y - ed.from.y) }
+    const [fx, fy] = CORNERS[ed.grip]
+    const [ax, ay] = [o.x + (1 - fx) * o.w, o.y + (1 - fy) * o.h]
+    const scale = Math.max(Math.abs(p.x - ax) / o.w, Math.abs(p.y - ay) / o.h)
+    const w = Math.min(Math.max(1, Math.round(o.w * scale)), this.cfg.worldWidth)
+    const h = (o.h * w) / o.w
+    return { x: fx ? ax : ax - w, y: fy ? ay : Math.round(ay - h), w, h }
+  }
+
   /** Distance and midpoint of the two fingers. */
   private measurePinch() {
     const [a, b] = [...this.fingers.values()] as [Point, Point]
@@ -448,12 +530,20 @@ export class World {
       this.canvas.setPointerCapture(e.pointerId)
       this.drag = null
       this.sketch = null
+      this.edit = null
       this.pinch = this.measurePinch()
       this.redraw()
       return
     }
-    if (this.drag || this.pinch) return
+    if (this.drag || this.edit || this.pinch) return
     this.canvas.setPointerCapture(e.pointerId)
+    const at = this.toWorld(e.offsetX, e.offsetY)
+    const hit = e.button === 0 ? this.gripAt(at) : null
+    if (hit) {
+      this.edit = { id: e.pointerId, grip: hit.grip, from: at, orig: hit.box, box: hit.box }
+      this.updateCursor()
+      return
+    }
     // Selecting: the main button draws, the others still pan.
     const from = this.selecting && e.button === 0 ? clampPixel(this.cellAt(e), this.half) : null
     this.drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, ly: e.clientY, moved: false, from }
@@ -469,6 +559,12 @@ export class World {
       const { x, y, zoom } = this.cam
       this.cam = clampCam({ x: x - (next.mx - last.mx) / zoom, y: y - (next.my - last.my) / zoom, zoom }, this.half)
       this.pinch = next
+      return
+    }
+    const ed = this.edit
+    if (ed?.id === e.pointerId) {
+      ed.box = this.dragBox(ed, this.toWorld(e.offsetX, e.offsetY))
+      this.redraw()
       return
     }
     const d = this.drag
@@ -488,15 +584,19 @@ export class World {
       d.ly = e.clientY
     }
     this.updateHover(e)
+    this.overGrip = this.gripAt(this.toWorld(e.offsetX, e.offsetY))?.grip ?? null
     this.updateCursor()
   }
 
   // The cursor says what the pointer would do: crosshair (CSS) = a click paints, grab = outside
-  // the world (dragging is all there is), not-allowed = a click paints nothing.
+  // the world (dragging is all there is), not-allowed = a click paints nothing; on a template being placed, move
+  // or resize.
   private updateCursor() {
     const { style } = this.canvas
+    const grip = this.edit ? this.edit.grip : this.overGrip
     if (this.selecting)
       style.cursor = '' // crosshair: a drag draws a zone
+    else if (grip !== null) style.cursor = grip === 'move' ? 'move' : grip % 2 ? 'nesw-resize' : 'nwse-resize'
     else if (this.drag?.moved) style.cursor = 'grabbing'
     else if (!this.hover) style.cursor = 'grab'
     else style.cursor = this.canPaint ? '' : 'not-allowed'
@@ -507,6 +607,14 @@ export class World {
     if (this.pinch) {
       // Lifting a finger ends the pinch; the one left does nothing until it is lifted too.
       if (!this.fingers.size) this.pinch = null
+      return
+    }
+    const ed = this.edit
+    if (ed?.id === e.pointerId) {
+      this.edit = null
+      this.updateCursor()
+      const b = ed.box
+      if (b !== ed.orig) this.onTemplateChange(b.x, b.y, b.w)
       return
     }
     const d = this.drag
@@ -530,6 +638,7 @@ export class World {
     this.fingers.delete(e.pointerId)
     if (!this.fingers.size) this.pinch = null
     if (this.drag?.id === e.pointerId) this.drag = null
+    if (this.edit?.id === e.pointerId) this.edit = null
     this.sketch = null
     this.updateCursor()
     this.redraw()

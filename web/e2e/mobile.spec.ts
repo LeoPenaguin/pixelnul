@@ -56,7 +56,7 @@ test('a tap on the board paints the colour picked with a tap', async ({ page }) 
 
 test('every dialog of the controls can be used with a finger', async ({ page }) => {
   await open(page)
-  for (const name of ["Télécharger l'image", 'Signaler un bug', 'Accessibilité', 'Stats', 'À propos', /^Mon compte/]) {
+  for (const name of ["Télécharger l'image", 'Signaler un bug', 'Stats', 'À propos', /^Mon compte/]) {
     await page.getByRole('button', { name }).tap()
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()

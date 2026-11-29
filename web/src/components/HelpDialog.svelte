@@ -41,6 +41,7 @@
     [['0'], '', 'Revenir en 0, 0'],
     [['C'], '', 'Ouvrir ou fermer les couleurs (flèches pour choisir)'],
     [['G'], '', 'Afficher ou cacher la grille'],
+    [['M'], '', 'Afficher ou masquer le modèle'],
     [['Tab'], '', "Passer d'un bouton à l'autre ; les champs X / Y permettent de sauter à un pixel"],
     [['Échap'], '', 'Fermer la palette ou cette aide'],
     [['?'], '', 'Afficher cette aide'],

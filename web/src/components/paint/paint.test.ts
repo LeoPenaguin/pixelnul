@@ -5,6 +5,7 @@ import { config } from '../../test/fakes'
 import '../../app.css' // the dialog overlay needs its size to be clicked
 import Palette from './Palette.svelte'
 import Quota from './Quota.svelte'
+import TemplateBar from './TemplateBar.svelte'
 import Toolbar from './Toolbar.svelte'
 
 describe('Palette', () => {
@@ -78,6 +79,8 @@ describe('Toolbar', () => {
     quota: { burst: 2, refillMs: 1000 },
     snapshot: { n: 2, at: 0 },
     now: 0,
+    template: false,
+    ontemplate: vi.fn(),
   }
 
   test('opens the palette with focus inside, closes it handing focus back', async () => {
@@ -130,9 +133,101 @@ describe('Toolbar', () => {
     await expect.element(screen.getByRole('button', { name: /^Couleurs/ })).toHaveTextContent('Noir')
   })
 
+  test('the template button toggles its bar, pressed while open', async () => {
+    const ontemplate = vi.fn()
+    const screen = await render(Toolbar, { ...props, template: true, ontemplate })
+    await expect.element(screen.getByRole('button', { name: 'Modèle' })).toHaveAttribute('aria-pressed', 'true')
+    const button = screen.getByRole('button', { name: 'Modèle' })
+    button.element().focus() // a focused button shows its tooltip, read as its description
+    await expect.element(button).toHaveAccessibleDescription('Modèle : une image à reproduire, vue de toi seul')
+    await screen.getByRole('button', { name: 'Modèle' }).click()
+    expect(ontemplate).toHaveBeenCalledOnce()
+    await expect.element(screen.getByRole('button', { name: 'Masquer le modèle' })).not.toBeInTheDocument()
+  })
+
+  test('the eye hides or shows the template, pressed while hidden', async () => {
+    const onhide = vi.fn()
+    const screen = await render(Toolbar, { ...props, onhide })
+    const eye = screen.getByRole('button', { name: 'Masquer le modèle' })
+    await expect.element(eye).toHaveAttribute('aria-pressed', 'false')
+    eye.element().focus()
+    await expect.element(eye).toHaveAccessibleDescription('Masquer le modèle (M)')
+    await eye.click()
+    expect(onhide).toHaveBeenCalledOnce()
+    await screen.rerender({ hidden: true })
+    await expect.element(eye).toHaveAttribute('aria-pressed', 'true')
+    ;(document.activeElement as HTMLElement).blur() // the click closed the tooltip: focus again to reopen it
+    eye.element().focus()
+    await expect.element(eye).toHaveAccessibleDescription('Afficher le modèle (M)')
+    await screen.rerender({ template: true })
+    await expect.element(eye).toBeDisabled() // the bar is open: editing shows it
+  })
+
   test('without a limit, no gauge', async () => {
     const screen = await render(Toolbar, { ...props, quota: null })
     await expect.element(screen.getByRole('button', { name: /^Couleurs/ })).toBeVisible()
     await expect.element(screen.getByText(/disponible/)).not.toBeInTheDocument()
+  })
+})
+
+describe('TemplateBar', () => {
+  const picture = { data: new Uint8ClampedArray(4 * 6 * 4), width: 4, height: 6 }
+  const callbacks = () => ({
+    onimport: vi.fn(() => Promise.resolve<string | null>('Image illisible')),
+    onresize: vi.fn(),
+    oncancel: vi.fn(),
+    onvalidate: vi.fn(),
+    onremove: vi.fn(),
+    onclose: vi.fn(),
+  })
+
+  test('without a template, picks an image; a refusal says why', async () => {
+    const cb = callbacks()
+    const screen = await render(TemplateBar, { template: null, existing: false, ...cb })
+    expect(document.querySelector('.mode-frame')).toBeNull() // clicks still paint
+    const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
+    await screen.getByText('Choisir une image', { exact: true }).click() // the button opens the hidden field
+    expect(click).toHaveBeenCalledOnce()
+    click.mockRestore()
+    await expect.element(screen.getByText('Choisis une image à reproduire. Toi seul la vois.')).toBeVisible()
+    const file = new File(['x'], 'cat.png', { type: 'image/png' })
+    await userEvent.upload(screen.getByLabelText('Choisir une image'), file)
+    expect(cb.onimport).toHaveBeenCalledWith(file)
+    await expect.element(screen.getByText('Image illisible')).toBeVisible()
+    await expect.element(screen.getByText('cat.png')).toBeVisible()
+    cb.onimport.mockResolvedValueOnce(null)
+    await userEvent.upload(screen.getByLabelText('Choisir une image'), file)
+    await expect.element(screen.getByText('Image illisible')).not.toBeInTheDocument()
+    await userEvent.upload(screen.getByLabelText('Choisir une image'), []) // no file: nothing
+    expect(cb.onimport).toHaveBeenCalledTimes(2)
+    await screen.getByRole('button', { name: 'Fermer' }).click()
+    expect(cb.onclose).toHaveBeenCalledOnce()
+  })
+
+  test('a new one: resized by steps, cancelled or validated; nothing to hide or delete yet', async () => {
+    const cb = callbacks()
+    const template = { picture, x: 1, y: 2, placing: true, hidden: false }
+    const screen = await render(TemplateBar, { template, existing: false, ...cb })
+    expect(document.querySelector('.mode-frame')).not.toBeNull() // a click moves it: the screen says so
+    await expect.element(screen.getByText('4 × 6')).toBeVisible()
+    await screen.getByRole('button', { name: 'Réduire' }).click()
+    await screen.getByRole('button', { name: 'Agrandir' }).click()
+    expect(cb.onresize.mock.calls).toEqual([[3], [5]]) // at least a pixel a step
+    await screen.getByRole('button', { name: 'Annuler' }).click()
+    await screen.getByRole('button', { name: 'Valider' }).click()
+    expect(cb.oncancel).toHaveBeenCalledOnce()
+    expect(cb.onvalidate).toHaveBeenCalledOnce()
+    await expect.element(screen.getByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument()
+    await screen.rerender({ template: { ...template, picture: { ...picture, width: 1 } } })
+    await screen.getByRole('button', { name: 'Réduire' }).click()
+    expect(cb.onresize).toHaveBeenLastCalledWith(1) // never under a pixel
+  })
+
+  test('one laid before: deleted', async () => {
+    const cb = callbacks()
+    const template = { picture, x: 1, y: 2, placing: true, hidden: false }
+    const screen = await render(TemplateBar, { template, existing: true, ...cb })
+    await screen.getByRole('button', { name: 'Supprimer' }).click()
+    expect(cb.onremove).toHaveBeenCalledOnce()
   })
 })
