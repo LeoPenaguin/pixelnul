@@ -10,6 +10,8 @@
   const { key, size = 14 }: Props = $props()
 </script>
 
-{#if typeof key === 'string'}{key}{:else}<key.icon width={size} height={size} aria-hidden="true" /><span class="sr-only"
-    >{key.name}</span
-  >{/if}
+{#if typeof key === 'string'}{key}{:else}<key.icon width={size} height={size} aria-hidden="true" /><span
+    class="sr-only"
+  >
+    {key.name}
+  </span>{/if}

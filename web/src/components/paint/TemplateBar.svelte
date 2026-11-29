@@ -43,20 +43,24 @@
         variant="ghost"
         size="icon"
         aria-label="Réduire"
-        onclick={() => onresize(Math.max(1, Math.min(w - 1, Math.round(w / 1.1))))}><Minus aria-hidden="true" /></Button
+        onclick={() => onresize(Math.max(1, Math.min(w - 1, Math.round(w / 1.1))))}
       >
+        <Minus aria-hidden="true" />
+      </Button>
       <span class="min-w-[8ch] text-center tabular-nums">{`${String(w)} × ${String(template.picture.height)}`}</span>
       <Button
         variant="ghost"
         size="icon"
         aria-label="Agrandir"
-        onclick={() => onresize(Math.max(w + 1, Math.round(w * 1.1)))}><Plus aria-hidden="true" /></Button
+        onclick={() => onresize(Math.max(w + 1, Math.round(w * 1.1)))}
       >
+        <Plus aria-hidden="true" />
+      </Button>
     </div>
     {#if existing}
-      <Button variant="ghost" size="icon" aria-label="Supprimer" title="Supprimer" onclick={onremove}
-        ><Trash aria-hidden="true" /></Button
-      >
+      <Button variant="ghost" size="icon" aria-label="Supprimer" title="Supprimer" onclick={onremove}>
+        <Trash aria-hidden="true" />
+      </Button>
     {/if}
     <Button class="ml-auto" onclick={oncancel}>Annuler</Button>
     <Button variant="primary" onclick={onvalidate}>Valider</Button>

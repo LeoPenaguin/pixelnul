@@ -128,9 +128,9 @@
               </Button>
             {/snippet}
           </Tooltip.Trigger>
-          <Tooltip.Content side="top" sideOffset={8}
-            >{hidden ? 'Afficher le modèle (M)' : 'Masquer le modèle (M)'}</Tooltip.Content
-          >
+          <Tooltip.Content side="top" sideOffset={8}>
+            {hidden ? 'Afficher le modèle (M)' : 'Masquer le modèle (M)'}
+          </Tooltip.Content>
         </Tooltip.Root>
       {/if}
     </Tooltip.Provider>

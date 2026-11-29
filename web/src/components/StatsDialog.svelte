@@ -97,9 +97,9 @@
         {#each top as { c, share } (c)}
           <li>
             <span class="name">{colorName(colors[c])}</span>
-            <span class="track"
-              ><span class="share" style:width={`${String(share * 100)}%`} style:background={colors[c]}></span></span
-            >
+            <span class="track">
+              <span class="share" style:width={`${String(share * 100)}%`} style:background={colors[c]}></span>
+            </span>
             <span class="pct">{`${String(Math.round(share * 100))} %`}</span>
           </li>
         {/each}
@@ -132,8 +132,10 @@
           onclick={() => {
             modal.close()
             onjump(h.x, h.y)
-          }}>Y aller</Button
+          }}
         >
+          Y aller
+        </Button>
       </div>
     {/if}
   {/if}

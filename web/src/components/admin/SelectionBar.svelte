@@ -38,13 +38,15 @@
 </script>
 
 <TopBar label="Zones à repeindre" text={summary} live {status} onclose={ondone}>
-  <Button variant="primary" onclick={() => void run(onfill, 'Zones repeintes')} disabled={busy || rects.length === 0}
-    >{`Remplir en ${colorName}`}</Button
-  >
+  <Button variant="primary" onclick={() => void run(onfill, 'Zones repeintes')} disabled={busy || rects.length === 0}>
+    {`Remplir en ${colorName}`}
+  </Button>
   <Button
     variant="destructive"
     onclick={() => void run(onerase, 'Zones effacées')}
-    disabled={busy || rects.length === 0}>Effacer</Button
+    disabled={busy || rects.length === 0}
   >
+    Effacer
+  </Button>
   <Button onclick={onclear} disabled={rects.length === 0}>Retirer les zones</Button>
 </TopBar>

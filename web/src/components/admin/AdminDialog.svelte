@@ -64,9 +64,9 @@
        ones still taking room (see the style), so the tallest sets the height. -->
   <Tabs.Root class="admin-tabs grid w-[min(420px,100%)] grid-rows-[auto_1fr]" bind:value={tab}>
     <Tabs.List aria-label="Parties de la modération">
-      <Tabs.Trigger value="reports"
-        >{reports.length ? `Signalements (${String(reports.length)})` : 'Signalements'}</Tabs.Trigger
-      >
+      <Tabs.Trigger value="reports">
+        {reports.length ? `Signalements (${String(reports.length)})` : 'Signalements'}
+      </Tabs.Trigger>
       <Tabs.Trigger value="board">Toile</Tabs.Trigger>
       <Tabs.Trigger value="players">Joueurs</Tabs.Trigger>
     </Tabs.List>

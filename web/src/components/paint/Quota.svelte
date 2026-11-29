@@ -29,9 +29,9 @@
   <!-- ponytail: 5 blocks per row fits the toolbar up to a burst of ~10-15; switch to a bar for bigger bursts. -->
   <span class="blocks" aria-hidden="true">
     {#each blocks as fill, i (i)}
-      <span class="block" class:full={fill === 1}
-        ><span class="fill" class:rising={rising[i]} style:height={`${String(fill * 100)}%`}></span></span
-      >
+      <span class="block" class:full={fill === 1}>
+        <span class="fill" class:rising={rising[i]} style:height={`${String(fill * 100)}%`}></span>
+      </span>
     {/each}
   </span>
   <span class="num" aria-hidden="true">{q.available}</span>

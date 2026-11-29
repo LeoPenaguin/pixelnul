@@ -75,9 +75,9 @@
         </Button>
       {/snippet}
     </Tooltip.Trigger>
-    <Tooltip.Content side="left" sideOffset={8}
-      ><span>{label}</span>{#if key}<Kbd><KeyCap {key} size={12} /></Kbd>{/if}</Tooltip.Content
-    >
+    <Tooltip.Content side="left" sideOffset={8}>
+      <span>{label}</span>{#if key}<Kbd><KeyCap {key} size={12} /></Kbd>{/if}
+    </Tooltip.Content>
   </Tooltip.Root>
 {/snippet}
 
@@ -95,9 +95,9 @@
     {@render tool('Grille', 'G', 'G', ongrid, Grid, false, grid)}
     <!-- No keyboard on small touch screens: the shortcut list is useless there. -->
     <Separator class="pointer-coarse:max-sm:hidden" />
-    <span class="contents pointer-coarse:max-sm:hidden"
-      >{@render tool('Raccourcis clavier', '?', 'Shift+?', onhelp, Keyboard, true)}</span
-    >
+    <span class="contents pointer-coarse:max-sm:hidden">
+      {@render tool('Raccourcis clavier', '?', 'Shift+?', onhelp, Keyboard, true)}
+    </span>
   </div>
 </Tooltip.Provider>
 
