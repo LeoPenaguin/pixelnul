@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.10.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.9.0...v0.10.0) (2026-11-29)
+
+
+### Features
+
+* **web:** link to Instagram and the code from À propos, and license the code ([#47](https://github.com/LeoPenaguin/pixelnul/issues/47)) ([7c17fff](https://github.com/LeoPenaguin/pixelnul/commit/7c17fff36ea881949a36cc3d01de0f4903d2b95f))
+* **web:** put the board cat on red for Instagram and the iOS home screen ([#45](https://github.com/LeoPenaguin/pixelnul/issues/45)) ([4364340](https://github.com/LeoPenaguin/pixelnul/commit/4364340fcaabe4b3054169eb87f1193a75df5116))
+
 ## [0.9.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.8.0...v0.9.0) (2026-11-29)
 
 
