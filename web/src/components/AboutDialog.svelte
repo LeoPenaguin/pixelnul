@@ -1,6 +1,6 @@
 <!-- What the site is, its rules, where the code lives, its version, and the welcome tour to replay. -->
 <script lang="ts">
-  import Modal from './Modal.svelte'
+  import Modal from './shared/Modal.svelte'
   import { Button } from './ui/button'
   import { VERSION } from '$lib/version'
 
@@ -37,7 +37,7 @@
     >
   </p>
   <!-- Bottom right, like the welcome tour's own buttons. -->
-  <div class="actions">
+  <div class="mt-4 flex justify-end">
     <Button
       onclick={() => {
         modal.close()
@@ -48,24 +48,10 @@
 </Modal>
 
 <style>
-  p {
-    margin: 0 0 10px;
-    font-weight: var(--font-weight-normal);
-  }
-  .actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-top: 16px;
-  }
   a {
     color: var(--active);
     font-weight: var(--font-weight-bold);
     text-decoration: underline;
     text-underline-offset: 2px;
-  }
-  a:focus-visible {
-    outline: var(--stroke) solid var(--focus);
-    outline-offset: 2px;
-    border-radius: 2px;
   }
 </style>

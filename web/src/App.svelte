@@ -3,21 +3,21 @@
   import { onMount } from 'svelte'
   import AboutDialog from './components/AboutDialog.svelte'
   import AccountDialog from './components/AccountDialog.svelte'
-  import AdminDialog from './components/AdminDialog.svelte'
+  import AdminDialog from './components/admin/AdminDialog.svelte'
   import DownloadDialog from './components/DownloadDialog.svelte'
   import HelpDialog from './components/HelpDialog.svelte'
   import PixelPanel from './components/PixelPanel.svelte'
   import NavControls from './components/NavControls.svelte'
-  import ReportBar from './components/ReportBar.svelte'
-  import ReportDialog from './components/ReportDialog.svelte'
-  import SelectionBar from './components/SelectionBar.svelte'
+  import ReportBar from './components/report/ReportBar.svelte'
+  import ReportDialog from './components/report/ReportDialog.svelte'
+  import SelectionBar from './components/admin/SelectionBar.svelte'
   import ServerDown from './components/ServerDown.svelte'
   import SettingsDialog from './components/SettingsDialog.svelte'
   import SitePanel from './components/SitePanel.svelte'
   import StatsDialog from './components/StatsDialog.svelte'
-  import StickerBar from './components/StickerBar.svelte'
-  import Toolbar from './components/Toolbar.svelte'
-  import WelcomeDialog from './components/WelcomeDialog.svelte'
+  import StickerBar from './components/admin/StickerBar.svelte'
+  import Toolbar from './components/paint/Toolbar.svelte'
+  import WelcomeDialog from './components/welcome/WelcomeDialog.svelte'
   import {
     deleteAccount,
     dismissReport,
@@ -25,7 +25,6 @@
     fetchMe,
     fetchPixelInfo,
     fetchReports,
-    fillRect,
     resetBoard,
     savePseudo,
     sendReport,
@@ -45,7 +44,7 @@
   import { quotaAt } from './lib/quota'
   import { loadSettings, saveSettings } from './lib/settings'
   import welcomeUrl from './assets/welcome.png' // tools/pixeltext.py, see docs/technical.md
-  import { readImage, toBlocks, type Picture } from './lib/stamp'
+  import { fillZones, layPicture, readImage } from './lib/stamp'
   import { STICKERS, stickerPicture } from './lib/stickers'
 
   const RETRY_MS = 2000 // server unreachable on load: retry
@@ -213,31 +212,6 @@
     world?.setSelecting(false)
   }
 
-  /** Fills the zones one by one; a filled zone leaves the selection, a refusal stops there. */
-  async function fillSelection(rects: Rect[]) {
-    let left = rects
-    for (const r of rects) {
-      const refusal = await fillRect(r.x0, r.y0, r.x1, r.y1, color)
-      if (refusal) return refusal
-      left = left.slice(1)
-      world?.setRects(left)
-    }
-    return null
-  }
-
-  /** Moderation: lays a picture centred on x, y, one fill per block; a refusal stops there. */
-  async function lay(img: Picture, x: number, y: number) {
-    const left = x - Math.floor(img.width / 2)
-    const top = y - Math.floor(img.height / 2)
-    if (left < -half.w || top < -half.h || left + img.width > half.w || top + img.height > half.h)
-      return 'Ça dépasse de la toile'
-    for (const b of toBlocks(img, colors)) {
-      const refusal = await fillRect(left + b.x0, top + b.y0, left + b.x1, top + b.y1, b.c)
-      if (refusal) return refusal
-    }
-    return null
-  }
-
   async function stamp(file: Blob, x: number, y: number) {
     let img
     try {
@@ -245,7 +219,7 @@
     } catch {
       return 'Image illisible'
     }
-    const refusal = await lay(img, x, y)
+    const refusal = await layPicture(img, x, y, half, colors)
     if (!refusal) world?.jumpTo(x, y)
     return refusal
   }
@@ -270,7 +244,8 @@
 
   async function paste(i: number, x: number, y: number) {
     const s = STICKERS[i]
-    stickerStatus = (await lay(stickerPicture(s), x, y)) ?? `${s.name} collé en ${String(x)}, ${String(y)}`
+    stickerStatus =
+      (await layPicture(stickerPicture(s), x, y, half, colors)) ?? `${s.name} collé en ${String(x)}, ${String(y)}`
     announce(stickerStatus)
   }
 
@@ -503,7 +478,7 @@
         rects={sel.rects}
         corner={sel.corner}
         colorName={colorName(conf.palette.flat()[color])}
-        onfill={() => fillSelection(sel.rects)}
+        onfill={() => fillZones(sel.rects, color, (left) => world?.setRects(left))}
         onclear={() => world?.setRects([])}
         ondone={stopSelecting}
       />

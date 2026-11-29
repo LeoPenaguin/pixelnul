@@ -654,7 +654,7 @@ describe('keyboard', () => {
     await page.getByRole('button', { name: "Télécharger l'image" }).click()
     await expect.element(page.getByRole('heading', { name: "Télécharger l'image" })).toBeVisible()
     const save = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
-    await page.getByText('×2').click()
+    await page.getByRole('radio', { name: '×2' }).click()
     await page.getByRole('button', { name: 'Télécharger', exact: true }).click()
     await vi.waitFor(() => {
       expect(save).toHaveBeenCalledOnce()
@@ -688,7 +688,7 @@ describe('keyboard', () => {
     await page.getByRole('button', { name: 'À propos' }).click()
     await page.getByRole('button', { name: 'Revoir la présentation' }).click()
     await expect.element(page.getByRole('heading', { name: 'Choisis ta couleur' })).toBeVisible()
-    expect(document.querySelector('.shot .toolbar')).not.toBeNull() // the palette is loaded
+    expect(document.querySelector('.scene .tool')).not.toBeNull() // the palette is loaded: the toolbar shows
     await userEvent.keyboard('{Escape}')
   })
 

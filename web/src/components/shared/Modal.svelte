@@ -2,7 +2,7 @@
      in the panels' look. The content only exists while open. -->
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import * as Dialog from './ui/dialog'
+  import * as Dialog from '../ui/dialog'
 
   // initialFocus: element to focus on open (default: the first focusable one, the close button).
   type Props = { title: string; children: Snippet; initialFocus?: () => HTMLElement | undefined }

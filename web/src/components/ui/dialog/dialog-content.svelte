@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Dialog as DialogPrimitive } from 'bits-ui'
-  import CloseButton from '$components/CloseButton.svelte'
+  import CloseButton from '$components/shared/CloseButton.svelte'
   import { cn, type WithoutChildrenOrChild } from '$lib/utils.js'
   import DialogOverlay from './dialog-overlay.svelte'
   import DialogPortal from './dialog-portal.svelte'

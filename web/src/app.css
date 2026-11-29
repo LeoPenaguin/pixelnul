@@ -97,19 +97,26 @@ canvas.panel {
   color: var(--muted-foreground);
 }
 
-/* Visible to screen readers only. */
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+/* Separators inside a panel (not a dialog) join its border: they cancel the panel's 4 px padding. */
+.panel:not(.modal) [data-slot='separator'][data-orientation='vertical'] {
+  margin: -4px 4px;
+}
+.panel:not(.modal) [data-slot='separator'][data-orientation='horizontal'] {
+  width: auto;
+  margin: 2px -4px;
 }
 
-/* The button whose dialog is open (set by Modal): same "on" look as a pressed toggle. */
-[aria-haspopup='dialog'][aria-expanded='true'] {
-  background: var(--active);
+@layer base {
+  /* Keyboard focus, on every control: the red outline. In the base layer, so a component's own rule wins. */
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 1px;
+  }
+  /* Dialog text; the dialogs set their own spacing where it differs. */
+  .modal p {
+    margin: 0 0 12px;
+    font-weight: var(--font-weight-normal);
+  }
 }
 
 /* Pinching zooms the board only (its canvas says touch-action: none and handles it): on the interface, the

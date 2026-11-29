@@ -1,5 +1,5 @@
 // Whole-board image, built in the browser from the chunks, and saved as a file.
-import type { Config } from './api'
+import { fetchChunk, type Config } from './api'
 import { packColors } from './colors'
 import { chunkRange } from './engine/camera'
 import { context2d } from './engine/canvas'
@@ -21,10 +21,9 @@ export async function boardImage(cfg: Config, scale = 1): Promise<Blob> {
   }
   const jobs = range(H / 2).flatMap((cy) =>
     range(W / 2).map(async (cx) => {
-      const res = await fetch(`/api/chunks/${String(cx)}/${String(cy)}`)
-      if (!res.ok) throw new Error(`chunk ${String(cx)}:${String(cy)} : ${String(res.status)}`)
+      const bytes = await fetchChunk(cx, cy)
       // putImageData clips the border chunks to the world.
-      ctx.putImageData(decodeChunk(new Uint8Array(await res.arrayBuffer()), palette, S), cx * S + W / 2, cy * S + H / 2)
+      ctx.putImageData(decodeChunk(bytes, palette, S), cx * S + W / 2, cy * S + H / 2)
     }),
   )
   await Promise.all(jobs)

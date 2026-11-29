@@ -35,7 +35,7 @@ test('the image is the whole world, border chunks clipped, enlarged without blur
 
 test('no image when a chunk cannot be loaded', async () => {
   stubFetch({ '/api/chunks/0/0': () => new Response('', { status: 500 }), '/api/chunks/': () => new Response() })
-  await expect(boardImage(config)).rejects.toThrow('chunk 0:0 : 500')
+  await expect(boardImage(config)).rejects.toThrow('/api/chunks/0/0 : 500')
 })
 
 test('saves the image named after the date', async () => {

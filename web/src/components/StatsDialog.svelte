@@ -3,7 +3,7 @@
   import { fetchStats, type Stats } from '../lib/api'
   import { colorName } from '../lib/colors'
   import { fmt, plural } from '../lib/format'
-  import Modal from './Modal.svelte'
+  import Modal from './shared/Modal.svelte'
   import { Button } from './ui/button'
 
   type Props = { colors: string[]; onjump: (x: number, y: number) => void }

@@ -1,7 +1,7 @@
 <!-- Quota gauge: one block per pixel of the burst, the refilling one filling up, and the count. -->
 <script lang="ts">
-  import { plural } from '../lib/format'
-  import { quotaAt, type QuotaRules, type QuotaSnapshot } from '../lib/quota'
+  import { plural } from '../../lib/format'
+  import { quotaAt, type QuotaRules, type QuotaSnapshot } from '../../lib/quota'
 
   type Props = { rules: QuotaRules; snapshot: QuotaSnapshot; now: number }
   const { rules, snapshot, now }: Props = $props()

@@ -5,6 +5,7 @@
   import type { Point } from '../lib/engine/camera'
   import { plural } from '../lib/format'
   import { ago } from '../lib/time'
+  import Swatch from './paint/Swatch.svelte'
 
   type Props = {
     position: Point // targeted pixel, or view centre
@@ -20,7 +21,7 @@
   <p class="coords">
     <b>X</b><span>{position.x}</span>
     <b>Y</b><span>{position.y}</span>
-    {#if color}<i class="swatch" style:background={color}></i>{/if}
+    {#if color}<Swatch {color} class="ml-auto size-4.5" />{/if}
   </p>
   {#if info}
     <div class="info">
@@ -62,13 +63,6 @@
   }
   b {
     font-weight: var(--font-weight-bold);
-  }
-  .swatch {
-    width: 18px;
-    height: 18px;
-    margin-left: auto;
-    border: 2px solid var(--ink);
-    border-radius: 3px;
   }
   .info {
     display: flex;

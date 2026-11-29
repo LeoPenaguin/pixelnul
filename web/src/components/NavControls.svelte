@@ -9,7 +9,7 @@
   import Keyboard from '~icons/mingcute/keyboard-fill'
   import Minus from '~icons/mingcute/minimize-fill'
   import Gear from '~icons/mingcute/settings-1-fill'
-  import KeyCap, { type Key } from './KeyCap.svelte'
+  import KeyCap, { type Key } from './shared/KeyCap.svelte'
   import { Button } from './ui/button'
   import { Kbd } from './ui/kbd'
   import { Separator } from './ui/separator'
@@ -66,8 +66,9 @@
           aria-pressed={pressed}
           {onclick}
         >
+          <!-- A text face ("0,0"): clearer than any icon for "back to the origin". -->
           {#if typeof Icon === 'string'}
-            <span class="text" aria-hidden="true">{Icon}</span>
+            <span class="font-bold tracking-tight" aria-hidden="true">{Icon}</span>
           {:else}
             <!-- size-* class: the shadcn button shrinks unsized icons to 16 px --><Icon
               class="size-5.5"
@@ -88,16 +89,19 @@
   <div class="panel controls" role="group" aria-label="Navigation">
     {@render tool('Zoomer', { icon: Plus, name: 'plus' }, '+', onzoomin, Plus)}
     {@render tool('Dézoomer', { icon: Minus, name: 'moins' }, '-', onzoomout, Minus)}
-    <Separator class="sep" />
+    <Separator />
     {@render tool('Recentrer sur 0, 0', '0', '0', onrecenter, '0,0')}
-    <Separator class="sep" />
+    <Separator />
     {@render tool("Télécharger l'image", '', '', ondownload, Download, true)}
     {#if onreport}{@render tool('Signaler un dessin', '', '', onreport, Flag, false, aiming)}{/if}
     {#if onbug}{@render tool('Signaler un bug', '', '', onbug, Bug, true)}{/if}
     {@render tool('Grille', 'G', 'G', ongrid, Grid, false, grid)}
     {@render tool('Accessibilité', '', '', onsettings, Gear, true)}
-    <Separator class="sep help" />
-    <span class="help">{@render tool('Raccourcis clavier', '?', 'Shift+?', onhelp, Keyboard, true)}</span>
+    <!-- No keyboard on small touch screens: the shortcut list is useless there. -->
+    <Separator class="pointer-coarse:max-sm:hidden" />
+    <span class="contents pointer-coarse:max-sm:hidden"
+      >{@render tool('Raccourcis clavier', '?', 'Shift+?', onhelp, Keyboard, true)}</span
+    >
   </div>
 </Tooltip.Provider>
 
@@ -110,33 +114,10 @@
     flex-direction: column;
     gap: 2px;
   }
-  /* Grid shown: same "on" look as the open palette's button. */
-  .controls :global([aria-pressed='true']) {
-    background: var(--active);
-  }
-  span.help {
-    display: contents;
-  }
   /* Phones: above the toolbar, which takes the width. Zoomed with the panel, so it scales with the toolbar. */
   @media (max-width: 480px) {
     .controls {
       bottom: 76px;
     }
-  }
-  /* No keyboard on small touch screens: the shortcut list is useless there. */
-  @media (pointer: coarse) and (max-width: 640px) {
-    .controls :global(.help) {
-      display: none;
-    }
-  }
-  /* Same look as the toolbar separator: 2 px, joining the panel border (cancels the 4 px padding). */
-  .controls :global(.sep) {
-    width: auto;
-    margin: 2px -4px;
-  }
-  /* Text face ("0,0"): clearer than any icon for "back to the origin". */
-  .text {
-    font-weight: var(--font-weight-bold);
-    letter-spacing: var(--tracking-tight);
   }
 </style>

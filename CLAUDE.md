@@ -13,7 +13,12 @@ server/                     Go module github.com/LeoPenaguin/pixelnul/server
   internal/server/          HTTP routes, sign-in (Google, Discord), WebSocket, moderation (fill, ban), quotas and connection limits, batched broadcast hub, Run
 web/                        Svelte 5 + Vite + TypeScript, pnpm
   src/App.svelte            wiring only: engine, live connection, keyboard, panels
-  src/components/           presentational Svelte components (PascalCase.svelte)
+  src/components/           presentational Svelte components (PascalCase.svelte); standalone panels and dialogs at the root
+  src/components/admin/     moderation: dialog and its tabs, the zone and sticker bars on the board
+  src/components/paint/     painting: toolbar, palette, quota gauge, colour swatch
+  src/components/report/    reporting a drawing or a bug
+  src/components/welcome/   the welcome tour (dialog and animated scene)
+  src/components/shared/    building blocks used across folders: Modal, CloseButton, TopBar, Segmented, KeyCap
   src/components/ui/        shadcn-svelte components (copied by its CLI, then owned and restyled here)
   src/lib/                  framework-free logic: api, live (WebSocket), keyboard, quota, colors, format, settings, download, time
   src/lib/engine/           canvas engine: camera (pure maths), chunks (cache), minimap, world (rendering + input)

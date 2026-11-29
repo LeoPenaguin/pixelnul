@@ -8,13 +8,14 @@
     base: "rounded-md border-2 border-transparent text-sm font-medium inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-all outline-none select-none cursor-pointer focus-visible:outline-[3px] focus-visible:outline-solid focus-visible:outline-ring focus-visible:outline-offset-1 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
     variants: {
       // Text buttons are neo-brutal, like the panels: ink border and a hard shadow that a press pushes in.
-      // `ghost` is for icon buttons and links sitting flat inside a panel.
+      // `ghost` is for icon buttons and links sitting flat inside a panel; pressed, or with its palette or dialog
+      // open (Modal sets aria-expanded on the opener), it takes the accent.
       variant: {
         default:
           'border-foreground bg-background text-foreground shadow-[2px_2px_0_var(--ink)] hover:bg-secondary active:translate-0.5 active:shadow-none motion-reduce:active:translate-none',
         destructive:
           'border-foreground bg-destructive text-white shadow-[2px_2px_0_var(--ink)] hover:bg-[color-mix(in_oklch,var(--destructive),var(--ink)_20%)] active:translate-0.5 active:shadow-none motion-reduce:active:translate-none',
-        ghost: 'hover:bg-secondary',
+        ghost: 'hover:bg-secondary aria-expanded:bg-accent aria-pressed:bg-accent',
       },
       size: {
         default: 'h-8 gap-1.5 px-2.5',

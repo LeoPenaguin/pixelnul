@@ -1,5 +1,5 @@
 // Chunk cache: loading from the server, decoding to images, live pixels.
-import type { Config } from '../api'
+import { fetchChunk, type Config } from '../api'
 import { packColors } from '../colors'
 import { context2d } from './canvas'
 
@@ -72,9 +72,7 @@ export class Chunks {
     const entry = { pending: [] as Pending }
     this.entries.set(k, entry)
     try {
-      const res = await fetch(`/api/chunks/${String(cx)}/${String(cy)}`)
-      if (!res.ok) throw new Error(res.statusText)
-      const bytes = new Uint8Array(await res.arrayBuffer())
+      const bytes = await fetchChunk(cx, cy)
       if (this.entries.get(k) !== entry) return // cleared meanwhile
       const S = this.cfg.chunkSize
       const canvas = new OffscreenCanvas(S, S)
