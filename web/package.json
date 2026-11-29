@@ -27,7 +27,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tsconfig/svelte": "^5.0.8",
-    "@types/node": "^24.19.2",
+    "@types/node": "^26.6.11",
     "@vitest/browser-playwright": "^5.1.0",
     "@vitest/coverage-v8": "^5.1.0",
     "bits-ui": "^2.21.0",
