@@ -588,14 +588,13 @@ export class World {
     this.updateCursor()
   }
 
-  // The cursor says what the pointer would do: crosshair (CSS) = a click paints, grab = outside
-  // the world (dragging is all there is), not-allowed = a click paints nothing; on a template being placed, move
-  // or resize.
+  // The cursor says what the pointer would do: pointing hand (CSS) = a click paints, crosshair = a drag draws a
+  // zone, grab = outside the world (dragging is all there is), not-allowed = a click paints nothing; on a template
+  // being placed, move or resize.
   private updateCursor() {
     const { style } = this.canvas
     const grip = this.edit ? this.edit.grip : this.overGrip
-    if (this.selecting)
-      style.cursor = '' // crosshair: a drag draws a zone
+    if (this.selecting) style.cursor = 'crosshair'
     else if (grip !== null) style.cursor = grip === 'move' ? 'move' : grip % 2 ? 'nesw-resize' : 'nwse-resize'
     else if (this.drag?.moved) style.cursor = 'grabbing'
     else if (!this.hover) style.cursor = 'grab'

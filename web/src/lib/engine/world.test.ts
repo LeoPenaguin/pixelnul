@@ -470,7 +470,7 @@ describe('selection', () => {
     w.setCam({ x: 0, y: 0, zoom: 20 }) // pixel x = floor((sx - 200) / 20), y = floor((sy - 150) / 20)
     w.setSelecting(true)
     pointer(canvas, 'pointermove', 400, 150) // over the board: the crosshair, even outside the world
-    expect(canvas.style.cursor).toBe('')
+    expect(canvas.style.cursor).toBe('crosshair')
 
     pointer(canvas, 'pointerdown', 210, 150)
     pointer(canvas, 'pointermove', 270, 190)
