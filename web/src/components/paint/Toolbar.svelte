@@ -21,7 +21,7 @@
     snapshot: QuotaSnapshot
     now: number
     template?: boolean // the template bar is open: the button is pressed
-    ontemplate?: () => void // none: no template button (the welcome tour's copy)
+    ontemplate: () => void
     hidden?: boolean // the template is hidden: the eye is pressed
     onhide?: () => void // none: no eye (no template); greyed while the bar is open, since editing shows it
   }
@@ -88,9 +88,26 @@
       <Separator orientation="vertical" />
       <Quota rules={quota} {snapshot} {now} />
     {/if}
-    {#if ontemplate}
-      <Separator orientation="vertical" />
-      <Tooltip.Provider delayDuration={300}>
+    <Separator orientation="vertical" />
+    <Tooltip.Provider delayDuration={300}>
+      <Tooltip.Root>
+        <Tooltip.Trigger>
+          {#snippet child({ props })}
+            <Button
+              {...props}
+              variant="ghost"
+              size="icon-lg"
+              aria-label="Modèle"
+              aria-pressed={template}
+              onclick={ontemplate}
+            >
+              <Layers class="size-5.5" aria-hidden="true" />
+            </Button>
+          {/snippet}
+        </Tooltip.Trigger>
+        <Tooltip.Content side="top" sideOffset={8}>Modèle : une image à reproduire, vue de toi seul</Tooltip.Content>
+      </Tooltip.Root>
+      {#if onhide}
         <Tooltip.Root>
           <Tooltip.Trigger>
             {#snippet child({ props })}
@@ -98,44 +115,25 @@
                 {...props}
                 variant="ghost"
                 size="icon-lg"
-                aria-label="Modèle"
-                aria-pressed={template}
-                onclick={ontemplate}
+                aria-label="Masquer le modèle"
+                aria-keyshortcuts="M"
+                aria-pressed={hidden}
+                disabled={template}
+                onclick={onhide}
               >
-                <Layers class="size-5.5" aria-hidden="true" />
+                {#if hidden}<EyeOff class="size-5.5" aria-hidden="true" />{:else}<Eye
+                    class="size-5.5"
+                    aria-hidden="true"
+                  />{/if}
               </Button>
             {/snippet}
           </Tooltip.Trigger>
-          <Tooltip.Content side="top" sideOffset={8}>Modèle : une image à reproduire, vue de toi seul</Tooltip.Content>
+          <Tooltip.Content side="top" sideOffset={8}
+            >{hidden ? 'Afficher le modèle (M)' : 'Masquer le modèle (M)'}</Tooltip.Content
+          >
         </Tooltip.Root>
-        {#if onhide}
-          <Tooltip.Root>
-            <Tooltip.Trigger>
-              {#snippet child({ props })}
-                <Button
-                  {...props}
-                  variant="ghost"
-                  size="icon-lg"
-                  aria-label="Masquer le modèle"
-                  aria-keyshortcuts="M"
-                  aria-pressed={hidden}
-                  disabled={template}
-                  onclick={onhide}
-                >
-                  {#if hidden}<EyeOff class="size-5.5" aria-hidden="true" />{:else}<Eye
-                      class="size-5.5"
-                      aria-hidden="true"
-                    />{/if}
-                </Button>
-              {/snippet}
-            </Tooltip.Trigger>
-            <Tooltip.Content side="top" sideOffset={8}
-              >{hidden ? 'Afficher le modèle (M)' : 'Masquer le modèle (M)'}</Tooltip.Content
-            >
-          </Tooltip.Root>
-        {/if}
-      </Tooltip.Provider>
-    {/if}
+      {/if}
+    </Tooltip.Provider>
   </div>
 </div>
 

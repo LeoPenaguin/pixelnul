@@ -7,11 +7,11 @@
   const props: Record<string, unknown> = $props()
 </script>
 
-<!-- `close-x`: a hook for the welcome scene, which hides it. Pressed, the button sinks onto its shadow. -->
+<!-- Pressed, the button sinks onto its shadow. -->
 <Button
   variant="ghost"
   size="icon"
-  class="close-x absolute -top-3.5 -right-3.5 z-1 rounded-full border-3 border-foreground bg-background shadow-[2px_2px_0_var(--ink)] active:translate-0.5 active:shadow-none motion-reduce:active:translate-none"
+  class="absolute -top-3.5 -right-3.5 z-1 rounded-full border-3 border-foreground bg-background shadow-[2px_2px_0_var(--ink)] active:translate-0.5 active:shadow-none motion-reduce:active:translate-none"
   title="Fermer (Échap)"
   {...props}
 >

@@ -85,13 +85,6 @@ body {
   box-shadow: var(--shadow);
   font: var(--font-weight-medium) var(--text-sm) / 1 var(--font);
   color: var(--ink);
-  zoom: var(
-    --panel-zoom,
-    1
-  ); /* the welcome scene shrinks its copy of the interface; the minimap canvas keeps its size */
-}
-canvas.panel {
-  zoom: 1;
 }
 
 /* Secondary text: hints, notes, statuses. */

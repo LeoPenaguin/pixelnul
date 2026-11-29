@@ -46,14 +46,13 @@
 </Dialog.Root>
 
 <style>
-  /* Always inside the screen, 16 px from its edges, scrolling when taller. The panel is zoomed by the
-     interface size setting: the screen size is divided by it. */
+  /* Always inside the screen, 16 px from its edges, scrolling when taller. */
   :global(.modal) {
-    max-width: min(440px, calc((100vw - 32px) / var(--panel-zoom, 1)));
+    max-width: min(440px, calc(100vw - 32px));
     line-height: 1.4;
   }
   .body {
-    max-height: calc((100dvh - 32px) / var(--panel-zoom, 1));
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 16px 18px;
