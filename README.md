@@ -4,45 +4,20 @@
 
 **One canvas. 921,600 pixels. Everyone paints at once.**
 
-pixelnul is a giant shared canvas, 1280 × 720 pixels, where anyone can drop a pixel and watch everyone else's land live. Draw something alone and it lasts a minute. Draw it with friends and it might survive the night.
+pixelnul is a giant shared canvas, 1280 × 720 pixels, where anyone can drop a pixel and watch everyone else's land live.
 
-It is named after Pixel, a tabby cat with a white blaze and a short temper. He is the logo. He does not care about your drawing.
+Everything else (what it does, how to run it, how it works, how it ships) is in the [documentation](docs/README.md).
 
-## How it works
+## Quality
 
-1. **Pick a colour.** The palette sits at the bottom of the screen (or press `C`).
-2. **Click.** Your pixel appears for everyone, instantly.
-3. **Wait a little.** You get a small stock of pixels that refills over time, so nobody can flood the board alone: big drawings need a team.
-4. **Wander around.** Drag to move, pinch or Ctrl + scroll to zoom, like a Figma board. The minimap shows where the action is.
+| | |
+| --- | --- |
+| Eco-design | [![EcoIndex](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fbff.ecoindex.fr%2Fapi%2Fresults%2F%3Furl%3Dhttps%3A%2F%2Fpixelnul.com%2F&query=%24%5B%27latest-result%27%5D.grade&label=EcoIndex&color=brightgreen)](https://bff.ecoindex.fr/redirect/?url=https://pixelnul.com/) [![Website Carbon: A+](https://img.shields.io/badge/Website_Carbon-A%2B-brightgreen)](https://www.websitecarbon.com/website/pixelnul-com/) [![Green hosting](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fapi.thegreenwebfoundation.org%2Fapi%2Fv3%2Fgreencheck%2Fpixelnul.com&query=%24.hosted_by&label=green%20hosting&color=brightgreen)](https://www.thegreenwebfoundation.org/green-web-check/?url=pixelnul.com) |
+| Security | [![Mozilla Observatory](https://img.shields.io/mozilla-observatory/grade/pixelnul.com?label=Observatory)](https://developer.mozilla.org/en-US/observatory/analyze?host=pixelnul.com) [![SSL Labs: A+](https://img.shields.io/badge/SSL_Labs-A%2B-brightgreen)](https://www.ssllabs.com/ssltest/analyze.html?d=pixelnul.com) |
+| Speed and accessibility | [![Lighthouse: 99, 100, 100, 91](https://img.shields.io/badge/Lighthouse-99_·_100_·_100_·_91-brightgreen)](https://pagespeed.web.dev/analysis?url=https://pixelnul.com/) [![WCAG 2.2 AA: tested with axe](https://img.shields.io/badge/WCAG_2.2_AA-tested_with_axe-brightgreen)](web/e2e/a11y.spec.ts) |
+| Code | [![CI](https://img.shields.io/github/actions/workflow/status/LeoPenaguin/pixelnul/ci.yml?branch=main&label=CI)](https://github.com/LeoPenaguin/pixelnul/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/LeoPenaguin/pixelnul?label=release&color=brightgreen)](https://github.com/LeoPenaguin/pixelnul/releases/latest) |
 
-Watching is free. To paint, sign in with Google or Discord and choose a pseudo.
-
-## What else is in there
-
-- **Every pixel has a story.** Hover one to see how many times it was repainted, when, and by whom.
-- **Stats.** The day's best painters, the most fought-over pixel, the colours on the board, the activity hour by hour.
-- **Take it home.** Download the whole canvas as a crisp PNG, up to four times its size.
-- **For everyone.** Fully usable with a keyboard and a screen reader, colours have names, animations calm down when your system asks.
-- **Kept friendly.** A flag button reports hateful content (or a bug), and moderators can wipe a zone in a few clicks.
-- **No ads, no tracking, no paid pixels.** Same rules for everyone.
-
-## Run it locally
-
-To try it out or prepare a contribution (see [Licence](#licence)), you need Go, Node, pnpm and Redis.
-
-```bash
-redis-server --daemonize yes
-cd server && go run .            # keeps running: open a second terminal
-cd web && pnpm install && pnpm dev
-```
-
-Then open <http://localhost:5173>.
-
-## Under the hood
-
-A Go server keeps the canvas in Redis and broadcasts every pixel over WebSockets; the front is Svelte 5, drawing on one full-screen `<canvas>`. The interface is in French.
-
-Curious about the details (protocol, storage, protections, configuration, tests)? It is all in [docs/technical.md](docs/technical.md). Conventions for contributors are in [CLAUDE.md](CLAUDE.md).
+EcoIndex, green hosting, Observatory, CI and release are live. Website Carbon, SSL Labs and Lighthouse (performance, accessibility, best practices, SEO; mobile) offer no badge image, so theirs are the results of 2026-11-29 and the links run the test again. The WCAG badge means axe-core finds no violation on every push (see [3.2](docs/03-development.md#32-tests)), not an audit: the canvas itself is beyond automated tools.
 
 ## Licence
 
