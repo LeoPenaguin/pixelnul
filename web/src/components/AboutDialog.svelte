@@ -1,5 +1,7 @@
-<!-- What the site is, its rules, where the code lives, its version, and the welcome tour to replay. -->
+<!-- What the site is, its rules, where to follow it and find the code, its version, and the welcome tour to replay. -->
 <script lang="ts">
+  import GitHub from '~icons/mingcute/github-line'
+  import Instagram from '~icons/mingcute/instagram-line'
   import Modal from './shared/Modal.svelte'
   import { Button } from './ui/button'
   import { VERSION } from '$lib/version'
@@ -24,11 +26,14 @@
     recharge avec le temps. Pour peindre, on se connecte (Google ou Discord) et on choisit un pseudo ; regarder reste
     libre.
   </p>
-  <p>
-    Le code source est sur <a href="https://github.com/LeoPenaguin/pixelnul" target="_blank" rel="noopener noreferrer"
-      >GitHub</a
-    >.
-  </p>
+  <div class="my-3 flex flex-wrap gap-2">
+    <Button href="https://www.instagram.com/pixelnul" target="_blank" rel="noopener noreferrer"
+      ><Instagram aria-hidden="true" />Suis-nous sur Instagram</Button
+    >
+    <Button href="https://github.com/LeoPenaguin/pixelnul" target="_blank" rel="noopener noreferrer"
+      ><GitHub aria-hidden="true" />Le code source</Button
+    >
+  </div>
   <p>
     <a
       href={`https://github.com/LeoPenaguin/pixelnul/releases/tag/v${VERSION}`}

@@ -265,8 +265,16 @@ describe('AboutDialog', () => {
     screen.component.open()
     await expect.element(screen.getByRole('heading', { name: 'À propos' })).toBeVisible()
     await expect
-      .element(screen.getByRole('link', { name: 'GitHub' }))
+      .element(screen.getByRole('link', { name: 'Le code source' }))
       .toHaveAttribute('href', 'https://github.com/LeoPenaguin/pixelnul')
+  })
+
+  test('links to the Instagram account', async () => {
+    const screen = await render(AboutDialog, { onwelcome: vi.fn() })
+    screen.component.open()
+    await expect
+      .element(screen.getByRole('link', { name: 'Suis-nous sur Instagram' }))
+      .toHaveAttribute('href', 'https://www.instagram.com/pixelnul')
   })
 
   test('links its version to the release notes', async () => {
