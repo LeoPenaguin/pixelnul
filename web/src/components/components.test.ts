@@ -273,7 +273,7 @@ describe('AboutDialog', () => {
     const screen = await render(AboutDialog, { onwelcome: vi.fn() })
     screen.component.open()
     await expect
-      .element(screen.getByRole('link', { name: 'Suis-nous sur Instagram' }))
+      .element(screen.getByRole('link', { name: 'pixelnul sur Instagram' }))
       .toHaveAttribute('href', 'https://www.instagram.com/pixelnul')
   })
 
@@ -281,7 +281,7 @@ describe('AboutDialog', () => {
     const screen = await render(AboutDialog, { onwelcome: vi.fn() })
     screen.component.open()
     await expect
-      .element(screen.getByRole('link', { name: 'Soutiens pixelnul' }))
+      .element(screen.getByRole('link', { name: 'Soutenir pixelnul' }))
       .toHaveAttribute('href', 'https://ko-fi.com/pixelnul')
   })
 
