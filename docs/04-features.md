@@ -1,0 +1,69 @@
+# 4. Features and controls
+
+[Contents](README.md) · Previous: [3. Development](03-development.md) · Next: [5. Storage](05-storage.md)
+
+## 4.1 Navigation
+
+- Drag, wheel or two fingers: pan. Ctrl + wheel, pinch or `+` / `-`: zoom. A pinch on the interface does nothing (`touch-action: pan-x pan-y`, and `gesturestart` stopped for Safari): only the board zooms.
+- On load, the view opens on 0, 0. Recenter (`0`), button / keyboard zoom and jumps are animated; a far jump starts a few screens before the target.
+- Minimap (top right, hidden on small touch screens): drag to pan, click to fly there.
+- The coordinates (top left) follow the pointer or the keyboard cursor, with the history of that pixel.
+- Phones (small touch screens): no X / Y panel and no minimap, the board is navigated by hand.
+- Bottom-right buttons: zoom in / out, back to 0, 0 (`0`), download, report a drawing (flag) and a bug (bug icon) (sign-in on), grid (`G`, pressed when shown; remembered in the browser: a line every pixel once zoomed in, darker ones every 10 and every 100 pixels at any zoom where they stay 16 px apart; two levels at most at a time), shortcut list (`?`, hidden on small touch screens).
+
+## 4.2 Painting
+
+- Click (without dragging): paint a pixel with the selected colour. Outside the 1280 × 720 world (grey area), nothing is painted.
+- The cursor shows what a click would do: pointing hand = paint, open hand = outside the world (pan only), forbidden = no pixel left or offline, closed hand while dragging, crosshair = drawing a moderation zone, move / resize arrows on a template being placed.
+- Keyboard: arrows move a cursor (Shift: 10 pixels, the view follows), Enter or Space paints.
+- Bottom toolbar: palette button (`C`), showing the current colour and its name (never colour alone). Clicking a colour picks it and closes the palette; arrow keys browse it, Escape closes it. Quota gauge, then the template button.
+- Quota: 10 pixels in a row, then one more every second (see [7. Protections](07-protections.md)).
+- Board tools (report, zones, template being placed) show a bar at the top centre and an accent frame round the whole screen while a click on the board does something else than painting; the bar's close cross or Escape ends them.
+
+## 4.3 Template
+
+The « Modèle » button (layers icon, right of the quota gauge) lays any image over the board as a guide to paint by.
+
+- The image is shrunk to 100 pixels wide at most and turned into palette colours. Blown-up pixel art, such as a 64 × 64 sprite saved at 2000 × 2000, is first brought back to its own pixels and kept at that size, up to the board's width: the cell grid, possibly fractional, is read from the colour changes and each cell takes its dominant colour, after [unfake.js](https://github.com/jenissimo/unfake.js); announced « Pixel art de 64 × 64 pixels retrouvé ».
+- Only in this browser: nothing is sent, other players do not see it. Remembered in `localStorage` (`pixels:template`, the shrunk image as a PNG, so a resize after a reload starts from it, not from the original).
+- Each of its pixels is a small opaque dot in the middle of the board pixel (a third of its width, half once zoomed out below 6 px per pixel), so the board shows around it; never drawn whole or see-through, at any zoom, since it would look painted.
+- Placing (right after picking the image, or whenever the button is pressed again with one laid): it is framed with a handle on each corner. Dragging it moves it, dragging a corner resizes it with the opposite corner fixed and its proportions kept (up to the board's width); a click (or Enter) off it centres it there instead of painting; « − » / « + » in the bar resize it by a tenth.
+- « Valider » (or Escape, or the button again) lays it: clicks paint again. « Annuler » puts it back as it was before this edit, or drops a new one; a laid one can also be deleted (bin icon).
+- Once laid, an eye button next to « Modèle » (or `M`) hides or shows it, pressed while hidden (remembered; the next edit shows it again, the eye greyed meanwhile).
+- Over a pixel it covers, the pixel panel (top left) shows « Modèle » with the colour it wants there, and the keyboard cursor's announcement ends with « modèle : » and its name.
+
+## 4.4 Pixel history, stats and download
+
+- Hovering a pixel shows how many times it was painted, when it was last painted and by whom (pseudo).
+- Stats (site panel): paints in total, share of the board painted, connected visitors (an account or an IP counts once, whatever its tabs), visitors today (UTC day), paints per hour over the last 24 h, colours on the board, the day's 10 best painters (UTC day), the most disputed pixel.
+- Download: an image of the whole board, ×1 to ×4 (pixels stay square), in PNG (lossless: pixels stay sharp). Built in the browser from the chunks.
+- No heatmap view in the front any more, but the server still counts every pixel's paints and serves them (`GET /api/heat/{cx}/{cy}`): the view can come back (it was removed after commit `1c6208e`).
+
+## 4.5 Accounts
+
+When a sign-in provider is configured (Google, Discord): watching is free, painting needs a sign-in and a pseudo chosen at the first one. The account menu changes the pseudo, signs out, or deletes the account (its past pixels stay, anonymous). Without any provider configured, anyone can paint, counted by IP.
+
+Pseudo rules are in [6.2](06-api.md#62-sign-in-and-account).
+
+## 4.6 Reports
+
+With sign-in on, anyone, signed in or not, can report:
+
+- **a drawing**: the flag turns the next click (or Enter) on the board into picking the drawing to report, then asks why (the close cross or Escape gives up);
+- **a bug**: the bug button asks for a description only, and sends the view centre.
+
+## 4.7 Moderation
+
+Accounts listed in `ADMIN_IDS` see a « Modération » button, opening a dialog in tabs:
+
+- « Signalements » lists the pending reports, newest first (« Voir » flies there, a report can be dismissed).
+- « Toile » holds the board tools:
+  - « Repeindre ou effacer des zones » turns the board into a selection tool: drag, or pick two corners (click or Enter), to draw as many zones as needed, then fill them all in the chosen colour, or « Effacer » them (white, colour 0: never painted, and with no history left), one `fill` per zone. The other mouse buttons, the wheel and the arrows still move the view; the close cross or Escape goes back to painting.
+  - « Poser l'accueil » lays `web/src/assets/welcome.png` (the cat and « Salut ! », made with `tools/pixeltext.py`) back on 0, 0. The browser lays it as rectangles (runs of one colour along a row, stacked when the next rows repeat them), one `fill` each; its transparent pixels leave the board as it is.
+- « Joueurs » bans an account by pseudo, or lifts the ban.
+
+There is no per-paint history: moderation paints over, and a fill erases the history of the pixels it covers. Routes: [6.5](06-api.md#65-moderation).
+
+## 4.8 Accessibility
+
+Every control has a name (colours have French names), the board announces the targeted and painted pixels to screen readers, and animations are disabled when the system asks for reduced motion.

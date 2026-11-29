@@ -41,8 +41,9 @@
   import { Live } from './lib/live'
   import { quotaAt } from './lib/quota'
   import { loadSettings, saveSettings } from './lib/settings'
-  import welcomeUrl from './assets/welcome.png' // tools/pixeltext.py, see docs/technical.md
+  import welcomeUrl from './assets/welcome.png' // tools/pixeltext.py, see docs/04-features.md
   import { fillZones, layPicture, readImage, type Picture } from './lib/stamp'
+  import { unscale } from './lib/unscale'
   import {
     loadTemplate,
     pixelate,
@@ -235,18 +236,26 @@
     saveTemplate(t)
   }
 
-  /** A new template, from any image: sized down, in palette colours, centred on the view, to be placed. */
+  /** A new template, from any image: in palette colours, centred on the view, to be placed. Blown-up pixel art is
+   *  brought back to its own pixels and kept at that size (up to the board's width); anything else is sized down. */
   async function importTemplate(file: File) {
-    let source
+    let image
     try {
-      source = await readImage(file)
+      image = await readImage(file)
     } catch {
       return 'Image illisible'
     }
-    const picture = pixelate(source, Math.min(source.width, TEMPLATE_WIDTH), colors)
+    const unscaled = unscale(image)
+    const source = unscaled ?? image
+    const picture = pixelate(source, Math.min(source.width, unscaled ? 2 * half.w : TEMPLATE_WIDTH), colors)
     const [x, y] = [center.x - (picture.width >> 1), center.y - (picture.height >> 1)]
     setTemplate({ source, picture, x, y, placing: true, hidden: false })
-    announce('Modèle ajouté : place-le sur la toile, puis valide')
+    const size = `${String(picture.width)} × ${String(picture.height)}`
+    announce(
+      unscaled
+        ? `Pixel art de ${size} pixels retrouvé : place-le sur la toile, puis valide`
+        : 'Modèle ajouté : place-le sur la toile, puis valide',
+    )
     return null
   }
 
