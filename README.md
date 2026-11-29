@@ -26,9 +26,9 @@ Watching is free. To paint, sign in with Google or Discord and choose a pseudo.
 - **Kept friendly.** A flag button reports hateful content (or a bug), and moderators can wipe a zone in a few clicks.
 - **No ads, no tracking, no paid pixels.** Same rules for everyone.
 
-## Run it yourself
+## Run it locally
 
-You need Go, Node, pnpm and Redis.
+To try it out or prepare a contribution (see [Licence](#licence)), you need Go, Node, pnpm and Redis.
 
 ```bash
 redis-server --daemonize yes
@@ -43,3 +43,7 @@ Then open <http://localhost:5173>.
 A Go server keeps the canvas in Redis and broadcasts every pixel over WebSockets; the front is Svelte 5, drawing on one full-screen `<canvas>`. The interface is in French.
 
 Curious about the details (protocol, storage, protections, configuration, tests)? It is all in [docs/technical.md](docs/technical.md). Conventions for contributors are in [CLAUDE.md](CLAUDE.md).
+
+## Licence
+
+The code is public to read, learn from and contribute to, but it is **not open source**: deploying it, hosting a copy or reusing it elsewhere needs the author's permission. The name pixelnul and Pixel the cat are not licensed at all. Details in [LICENSE](LICENSE).

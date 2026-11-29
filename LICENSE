@@ -1,0 +1,27 @@
+Copyright (c) 2023-2026 Léo Penaguin. All rights reserved.
+
+The source code in this repository is published so that people can read it, learn from it and contribute to it.
+It is not open source.
+
+You may:
+
+- view the code and fork this repository on GitHub, as GitHub's Terms of Service allow;
+- run it on your own machine to evaluate it or to prepare a contribution to this repository.
+
+You may not, without prior written permission from the copyright holder:
+
+- deploy, host or operate the software, or any substantial part of it, as a service reachable by others;
+- copy, modify, distribute, sublicense or sell the software or any substantial part of it;
+- use it for any commercial purpose.
+
+The name "pixelnul", the cat logo and the other brand assets (the brand/ directory, web/public/favicon.svg,
+web/public/apple-touch-icon.png) are not licensed under any terms and may not be used without permission.
+
+By submitting a contribution (pull request, patch), you agree that it may be used, modified and distributed by the
+copyright holder under these or any other terms.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE SOFTWARE OR ITS USE.
+
+Earlier versions of this repository that shipped with an MIT licence (removed in 2023) remain available under that
+licence; it does not extend to any later code.
