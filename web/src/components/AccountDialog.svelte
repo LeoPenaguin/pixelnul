@@ -94,8 +94,9 @@
         id={`${id}-hint`}
         class={['mt-1.5 block text-sm', error ? 'font-medium text-destructive' : 'hint']}
         role={error ? 'alert' : undefined}
-        >{error || '3 à 20 lettres, chiffres, points, tirets ou soulignés, en commençant par une lettre'}</small
       >
+        {error || '3 à 20 lettres, chiffres, points, tirets ou soulignés, en commençant par une lettre'}
+      </small>
     </form>
     {#if user.pseudo}
       <Separator class="my-4" />

@@ -54,15 +54,15 @@
         <fieldset class="mb-3">
           <legend class="mb-1.5">Qu'est-ce qui ne va pas ?</legend>
           {#each drawing as [value, label] (value)}
-            <label class="flex items-center gap-2 py-0.5 font-normal"
-              ><input
+            <label class="flex items-center gap-2 py-0.5 font-normal">
+              <input
                 class="accent-foreground"
                 type="radio"
                 name={`${id}-reason`}
                 checked={reason === value}
                 onchange={() => (reason = value)}
-              /><span>{label}</span></label
-            >
+              /><span>{label}</span>
+            </label>
           {/each}
         </fieldset>
       {/if}

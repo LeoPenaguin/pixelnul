@@ -36,29 +36,33 @@
   <h3>Soutenir et suivre</h3>
   <p>Le site tourne sur un serveur que je paie moi-même : chaque café aide à garder la toile allumée. Merci !</p>
   <div class="my-3 flex flex-wrap gap-2">
-    <Button class="kofi" href="https://ko-fi.com/pixelnul" target="_blank" rel="noopener noreferrer"
-      ><Heart aria-hidden="true" />Soutenir pixelnul</Button
-    >
-    <Button class="instagram" href="https://www.instagram.com/pixelnul" target="_blank" rel="noopener noreferrer"
-      ><Instagram aria-hidden="true" />pixelnul sur Instagram</Button
-    >
-    <Button class="code" href="https://github.com/LeoPenaguin/pixelnul" target="_blank" rel="noopener noreferrer"
-      ><GitHub aria-hidden="true" />Le code source</Button
-    >
+    <Button class="kofi" href="https://ko-fi.com/pixelnul" target="_blank" rel="noopener noreferrer">
+      <Heart aria-hidden="true" />Soutenir pixelnul
+    </Button>
+    <Button class="instagram" href="https://www.instagram.com/pixelnul" target="_blank" rel="noopener noreferrer">
+      <Instagram aria-hidden="true" />pixelnul sur Instagram
+    </Button>
+    <Button class="code" href="https://github.com/LeoPenaguin/pixelnul" target="_blank" rel="noopener noreferrer">
+      <GitHub aria-hidden="true" />Le code source
+    </Button>
   </div>
 
   <div class="footer">
     <a
       href={`https://github.com/LeoPenaguin/pixelnul/releases/tag/v${VERSION}`}
       target="_blank"
-      rel="noopener noreferrer">{`Version ${VERSION}`}</a
+      rel="noopener noreferrer"
     >
+      {`Version ${VERSION}`}
+    </a>
     <Button
       onclick={() => {
         modal.close()
         onwelcome()
-      }}>Revoir la présentation</Button
+      }}
     >
+      Revoir la présentation
+    </Button>
   </div>
 </Modal>
 
@@ -83,9 +87,6 @@
   p {
     font-size: 14px;
     line-height: 1.5;
-  }
-  p + p {
-    margin-top: 8px;
   }
   /* Each link in a strong colour with white text (contrast at least 4.5:1: the palette's red is 4.55), darker on
      hover so it never drops below. */

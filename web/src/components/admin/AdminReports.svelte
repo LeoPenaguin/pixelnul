@@ -22,9 +22,9 @@
     {#each reports as r (r.id)}
       <li class="border-b-2 border-foreground pb-2.5">
         <strong class="block font-bold">{REASONS[r.reason]}</strong>
-        <span class="text-xs text-muted-foreground"
-          >{`${String(r.x)}, ${String(r.y)} · ${ago(r.at, now)} · ${r.by || 'anonyme'}`}</span
-        >
+        <span class="text-xs text-muted-foreground">
+          {`${String(r.x)}, ${String(r.y)} · ${ago(r.at, now)} · ${r.by || 'anonyme'}`}
+        </span>
         {#if r.comment}<p class="mt-1 mb-0 wrap-anywhere whitespace-pre-line">{r.comment}</p>{/if}
         <div class="mt-2 flex flex-wrap items-center gap-2">
           <Button size="sm" aria-label={`Voir ${String(r.x)}, ${String(r.y)}`} onclick={() => onjump(r)}>Voir</Button>
@@ -32,8 +32,10 @@
             size="sm"
             variant="ghost"
             aria-label={`Classer le signalement en ${String(r.x)}, ${String(r.y)}`}
-            onclick={() => ondismiss(r)}>Classer</Button
+            onclick={() => ondismiss(r)}
           >
+            Classer
+          </Button>
         </div>
       </li>
     {/each}
