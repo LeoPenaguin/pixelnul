@@ -1,10 +1,11 @@
 <!-- Colour palette: a radio group, one row of shades per line. Arrow keys change the colour
      (selection follows focus). -->
 <script lang="ts">
-  import { colorName } from '../lib/colors'
-  import { paletteMove } from '../lib/keyboard'
-  import CloseButton from './CloseButton.svelte'
-  import { Button } from './ui/button'
+  import { colorName } from '../../lib/colors'
+  import { paletteMove } from '../../lib/keyboard'
+  import CloseButton from '../shared/CloseButton.svelte'
+  import Swatch from './Swatch.svelte'
+  import { Button } from '../ui/button'
 
   // onpick: a colour was clicked (the arrow keys only change it, the palette stays open to keep browsing).
   type Props = { rows: string[][]; color: number; onpick: () => void; onclose: () => void }
@@ -52,7 +53,7 @@
         {@const index = starts[r] + i}
         <Button
           variant="ghost"
-          class={['swatch', { selected: index === color }]}
+          class="size-6.5 rounded-md border-2 border-foreground p-0 hover:scale-110 aria-checked:outline-3 aria-checked:outline-offset-1 aria-checked:outline-ring aria-checked:outline-solid motion-reduce:hover:scale-100"
           style={`background: ${hex}; grid-row: ${String(lines.indexOf(r) + 1)}`}
           role="radio"
           aria-label={colorName(hex)}
@@ -71,7 +72,7 @@
   </div>
   <!-- The radios already carry the names for screen readers: this one is for the eyes. -->
   <p class="caption" aria-hidden="true">
-    <i class="preview" style:background={shown}></i>{colorName(shown)}
+    <Swatch color={shown} />{colorName(shown)}
   </p>
   <CloseButton onclick={onclose} />
 </div>
@@ -100,33 +101,5 @@
     align-items: center;
     justify-content: center;
     margin: 10px 0 0;
-  }
-  .preview {
-    width: 14px;
-    height: 14px;
-    border: 2px solid var(--ink);
-    border-radius: 3px;
-  }
-  /* Unlayered, so these win over the button's utilities: the swatch is all colour. */
-  .swatches :global(.swatch) {
-    width: 26px;
-    height: 26px;
-    border-radius: 6px;
-    border: 2px solid var(--ink);
-    cursor: pointer;
-    padding: 0;
-  }
-  .swatches :global(.swatch:hover) {
-    transform: scale(1.1);
-  }
-  .swatches :global(.swatch:focus-visible),
-  .swatches :global(.swatch.selected) {
-    outline: var(--stroke) solid var(--focus);
-    outline-offset: 1px;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .swatches :global(.swatch:hover) {
-      transform: none;
-    }
   }
 </style>

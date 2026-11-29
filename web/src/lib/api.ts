@@ -44,6 +44,14 @@ export type Stats = {
   top: { pseudo: string; n: number }[] // most paints today (UTC day), best first
 }
 
+/** A chunk's bytes: one per pixel, its colour index. */
+export async function fetchChunk(cx: number, cy: number): Promise<Uint8Array> {
+  const url = `/api/chunks/${String(cx)}/${String(cy)}`
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(`${url} : ${String(r.status)}`)
+  return new Uint8Array(await r.arrayBuffer())
+}
+
 export const fetchConfig = () => getJSON<Config>('/api/config')
 
 export const fetchStats = () => getJSON<Stats>('/api/stats')
@@ -57,7 +65,8 @@ export const fetchMe = () => getJSON<User | null>('/api/me')
 const postJSON = (url: string, body: unknown) =>
   fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
 
-const LATER = 'Impossible pour le moment'
+/** The refusal for a failure that is not the user's: the server is down, or answered something unexpected. */
+export const LATER = 'Impossible pour le moment'
 
 /** Chooses or changes the pseudo. Resolves to the reason of a refusal, or null once saved. */
 export async function savePseudo(pseudo: string): Promise<string | null> {

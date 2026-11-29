@@ -6,8 +6,8 @@
   import ArrowRight from '~icons/mingcute/arrow-right-fill'
   import ArrowUp from '~icons/mingcute/arrow-up-fill'
   import Minus from '~icons/mingcute/minimize-fill'
-  import KeyCap, { type Key } from './KeyCap.svelte'
-  import Modal from './Modal.svelte'
+  import KeyCap, { type Key } from './shared/KeyCap.svelte'
+  import Modal from './shared/Modal.svelte'
   import { Kbd } from './ui/kbd'
 
   let modal: { open: () => void }

@@ -1,6 +1,8 @@
-// Moderation: an image laid on the board, as rectangles for the admin fill.
+// Moderation: images and zones laid on the board with the admin fill, one rectangle at a time.
 
+import { fillRect } from './api'
 import { hexToRgb } from './colors'
+import type { Rect } from './engine/camera'
 import { context2d } from './engine/canvas'
 
 export type Picture = { data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number }
@@ -51,4 +53,35 @@ export function toBlocks(img: Picture, palette: string[]): Block[] {
     open = next
   }
   return blocks
+}
+
+/** Lays a picture centred on x, y, one fill per block. `half`: half the world's size. Resolves to a refusal (the
+ *  first one stops there), or null once laid. */
+export async function layPicture(
+  img: Picture,
+  x: number,
+  y: number,
+  half: { w: number; h: number },
+  palette: string[],
+): Promise<string | null> {
+  const left = x - Math.floor(img.width / 2)
+  const top = y - Math.floor(img.height / 2)
+  if (left < -half.w || top < -half.h || left + img.width > half.w || top + img.height > half.h)
+    return 'Ça dépasse de la toile'
+  for (const b of toBlocks(img, palette)) {
+    const refusal = await fillRect(left + b.x0, top + b.y0, left + b.x1, top + b.y1, b.c)
+    if (refusal) return refusal
+  }
+  return null
+}
+
+/** Fills the zones one by one in colour c; `onleft` gets the zones still to fill after each one. Resolves to a
+ *  refusal (the first one stops there), or null once all are filled. */
+export async function fillZones(rects: Rect[], c: number, onleft: (left: Rect[]) => void): Promise<string | null> {
+  for (const [i, r] of rects.entries()) {
+    const refusal = await fillRect(r.x0, r.y0, r.x1, r.y1, c)
+    if (refusal) return refusal
+    onleft(rects.slice(i + 1))
+  }
+  return null
 }

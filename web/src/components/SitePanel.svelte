@@ -25,13 +25,13 @@
     <img class="max-[480px]:size-5" src="/favicon.svg" alt="" width="30" height="30" />
     <span class="max-[480px]:sr-only">pixelnul</span>
   </span>
-  <Separator orientation="vertical" decorative class="sep" />
+  <Separator orientation="vertical" decorative />
   <nav aria-label="Site">
     <Button variant="ghost" aria-haspopup="dialog" onclick={onstats}>Stats</Button>
     <Button variant="ghost" aria-haspopup="dialog" onclick={onabout}>À propos</Button>
     <!-- ponytail: no donate button until a donation page exists (git history has the heart button). -->
     {#if auth}
-      <Separator orientation="vertical" decorative class="sep" />
+      <Separator orientation="vertical" decorative />
       {#if user?.admin}
         <Button variant="ghost" aria-haspopup="dialog" title="Modération" onclick={onadmin}>
           <Shield aria-hidden="true" />
@@ -74,9 +74,5 @@
     display: flex;
     align-items: center;
     gap: 4px;
-  }
-  /* Like the toolbar separator: joins the panel border (cancels the 4 px padding). */
-  .site :global(.sep) {
-    margin: -4px 4px;
   }
 </style>

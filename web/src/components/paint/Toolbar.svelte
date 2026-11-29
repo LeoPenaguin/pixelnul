@@ -1,12 +1,13 @@
 <!-- Bottom toolbar, for painting only: the current colour (opens the palette above), then the quota. -->
 <script lang="ts">
   import { tick } from 'svelte'
-  import { colorName } from '../lib/colors'
-  import type { QuotaRules, QuotaSnapshot } from '../lib/quota'
+  import { colorName } from '../../lib/colors'
+  import type { QuotaRules, QuotaSnapshot } from '../../lib/quota'
   import Palette from './Palette.svelte'
   import Quota from './Quota.svelte'
-  import { Button } from './ui/button'
-  import { Separator } from './ui/separator'
+  import Swatch from './Swatch.svelte'
+  import { Button } from '../ui/button'
+  import { Separator } from '../ui/separator'
 
   type Props = {
     rows: string[][]
@@ -49,9 +50,9 @@
   <div class="panel toolbar" role="group" aria-label="Outils">
     <Button
       variant="ghost"
-      size="icon-lg"
+      size="lg"
       bind:ref={button}
-      class="tool"
+      class="tool h-10 gap-2 px-2"
       title="Couleurs (C)"
       aria-label={`Couleurs, couleur actuelle : ${colorName(hex)}`}
       aria-keyshortcuts="C"
@@ -59,12 +60,13 @@
       aria-controls="palette-panel"
       onclick={toggle}
     >
-      <span class="current" style:background={hex}></span>
+      <!-- The current colour is the main state while painting: a large swatch, no extra icon. -->
+      <Swatch color={hex} class="size-6.5 rounded-md" />
       <!-- Written out, so the colour never depends on sight of the swatch alone. -->
       <span aria-hidden="true">{colorName(hex)}</span>
     </Button>
     {#if quota}
-      <Separator orientation="vertical" class="sep" />
+      <Separator orientation="vertical" />
       <Quota rules={quota} {snapshot} {now} />
     {/if}
   </div>
@@ -87,24 +89,5 @@
     display: flex;
     align-items: center;
     gap: 4px;
-  }
-  .toolbar :global(.tool) {
-    gap: 8px;
-    height: 40px;
-    width: auto;
-    padding: 0 10px 0 7px;
-  }
-  .toolbar :global(.tool[aria-expanded='true']) {
-    background: var(--active);
-  }
-  /* The current colour is the main state while painting: a large swatch, no extra icon. */
-  .current {
-    width: 26px;
-    height: 26px;
-    border-radius: var(--radius);
-    border: 2px solid var(--ink);
-  }
-  .toolbar :global(.sep) {
-    margin: -4px 4px; /* joins the panel border, like the NavControls separators */
   }
 </style>

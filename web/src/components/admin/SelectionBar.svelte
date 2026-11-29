@@ -1,8 +1,9 @@
 <!-- Moderation, while zones are drawn on the board: what is selected, fill it in the chosen colour, start over, stop. -->
 <script lang="ts">
-  import { area, type Point, type Rect } from '../lib/engine/camera'
-  import { plural } from '../lib/format'
-  import { Button } from './ui/button'
+  import { area, type Point, type Rect } from '../../lib/engine/camera'
+  import { plural } from '../../lib/format'
+  import TopBar from '../shared/TopBar.svelte'
+  import { Button } from '../ui/button'
 
   type Props = {
     rects: Rect[]
@@ -34,36 +35,8 @@
   }
 </script>
 
-<div class="panel selection" role="region" aria-label="Zones à repeindre">
-  <p role="status">{summary}</p>
-  <div class="row">
-    <Button onclick={() => void fill()} disabled={busy || rects.length === 0}>{`Remplir en ${colorName}`}</Button>
-    <Button variant="ghost" onclick={onclear} disabled={rects.length === 0}>Tout effacer</Button>
-    <Button variant="ghost" onclick={ondone}>Terminer</Button>
-  </div>
-  {#if status}<small role="status">{status}</small>{/if}
-</div>
-
-<style>
-  .selection {
-    top: 12px;
-    left: 50%;
-    translate: -50% 0;
-    max-width: calc((100vw - 24px) / var(--ui-scale, 1));
-    padding: 8px 10px;
-  }
-  p {
-    margin: 0 0 8px;
-    font-weight: var(--font-weight-normal);
-  }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  small {
-    display: block;
-    margin-top: 6px;
-    font-size: var(--text-sm);
-  }
-</style>
+<TopBar label="Zones à repeindre" text={summary} live status={status || undefined}>
+  <Button onclick={() => void fill()} disabled={busy || rects.length === 0}>{`Remplir en ${colorName}`}</Button>
+  <Button variant="ghost" onclick={onclear} disabled={rects.length === 0}>Tout effacer</Button>
+  <Button variant="ghost" onclick={ondone}>Terminer</Button>
+</TopBar>

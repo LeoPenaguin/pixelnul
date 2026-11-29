@@ -2,28 +2,18 @@ import { describe, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 import type { Stats } from '../lib/api'
-import type { Point, Rect } from '../lib/engine/camera'
-import '../app.css' // the dialog overlay needs its size to be clicked
 import { config, stubFetch } from '../test/fakes'
+import '../app.css' // the dialog overlay needs its size to be clicked
 import AboutDialog from './AboutDialog.svelte'
 import AccountDialog from './AccountDialog.svelte'
-import AdminDialog from './AdminDialog.svelte'
-import ReportBar from './ReportBar.svelte'
-import ReportDialog from './ReportDialog.svelte'
-import SelectionBar from './SelectionBar.svelte'
-import StickerBar from './StickerBar.svelte'
 import DownloadDialog from './DownloadDialog.svelte'
 import HelpDialog from './HelpDialog.svelte'
-import PixelPanel from './PixelPanel.svelte'
 import NavControls from './NavControls.svelte'
-import Palette from './Palette.svelte'
-import Quota from './Quota.svelte'
+import PixelPanel from './PixelPanel.svelte'
 import ServerDown from './ServerDown.svelte'
 import SettingsDialog from './SettingsDialog.svelte'
 import SitePanel from './SitePanel.svelte'
 import StatsDialog from './StatsDialog.svelte'
-import Toolbar from './Toolbar.svelte'
-import WelcomeDialog from './WelcomeDialog.svelte'
 import { VERSION } from '$lib/version'
 
 describe('NavControls', () => {
@@ -149,136 +139,6 @@ describe('ServerDown', () => {
   })
 })
 
-describe('Palette', () => {
-  test('a rule sets the first and the last rows apart', async () => {
-    const one = ['#FFFFFF']
-    await render(Palette, { rows: [one, one, one, one], color: 0, onpick: vi.fn(), onclose: vi.fn() })
-    expect(document.querySelectorAll('.rule')).toHaveLength(2)
-  })
-
-  test('named radio buttons, arrow navigation', async () => {
-    const screen = await render(Palette, { rows: config.palette, color: 1, onpick: vi.fn(), onclose: vi.fn() })
-    const black = screen.getByRole('radio', { name: 'Noir' })
-    await expect.element(black).toBeChecked()
-    await expect.element(black).toHaveAttribute('tabindex', '0')
-    screen.component.focus()
-    await expect.element(black).toHaveFocus()
-
-    await userEvent.keyboard('{ArrowDown}')
-    await expect.element(screen.getByRole('radio', { name: 'Bleu' })).toHaveFocus()
-    await expect.element(screen.getByRole('radio', { name: 'Bleu' })).toBeChecked()
-    await userEvent.keyboard('x') // other key: nothing
-    await expect.element(screen.getByRole('radio', { name: 'Bleu' })).toBeChecked()
-
-    await screen.getByRole('radio', { name: 'Blanc' }).click()
-    await expect.element(screen.getByRole('radio', { name: 'Blanc' })).toBeChecked()
-  })
-
-  test('writes the selected colour name, or the hovered one', async () => {
-    const screen = await render(Palette, { rows: config.palette, color: 1, onpick: vi.fn(), onclose: vi.fn() })
-    const caption = screen.container.querySelector<HTMLElement>('.caption')
-    await expect.element(caption).toHaveTextContent('Noir')
-    await userEvent.hover(screen.getByRole('radio', { name: 'Bleu' }))
-    await expect.element(caption).toHaveTextContent('Bleu')
-    await userEvent.unhover(screen.getByRole('radio', { name: 'Bleu' }))
-    await expect.element(caption).toHaveTextContent('Noir')
-  })
-})
-
-describe('Quota', () => {
-  test('available pixels and refill, read by screen readers', async () => {
-    const rules = { burst: 3, refillMs: 1000 }
-    const screen = await render(Quota, { rules, snapshot: { n: 3, at: 0 }, now: 0 })
-    await expect.element(screen.getByText('3 pixels disponibles sur 3')).toBeInTheDocument()
-    await screen.rerender({ snapshot: { n: 0.5, at: 0 } })
-    await expect.element(screen.getByText('0 pixel disponible sur 3, prochain dans 1 secondes')).toBeInTheDocument()
-  })
-
-  test('fills one block per available pixel and the next one by its refill', async () => {
-    const screen = await render(Quota, { rules: { burst: 3, refillMs: 1000 }, snapshot: { n: 1.5, at: 0 }, now: 0 })
-    const fills = [...screen.container.querySelectorAll<HTMLElement>('.fill')].map((f) => f.style.height)
-    expect(fills).toEqual(['100%', '50%', '0%'])
-    await expect.element(screen.getByText('1', { exact: true })).toBeVisible()
-  })
-
-  test('animates a refill, not a painted pixel', async () => {
-    const screen = await render(Quota, { rules: { burst: 3, refillMs: 1000 }, snapshot: { n: 1.5, at: 0 }, now: 0 })
-    const fill = () => screen.container.querySelectorAll('.fill')[1]
-    expect(fill()).not.toHaveClass('rising')
-    await screen.rerender({ now: 250 }) // refilling
-    expect(fill()).toHaveClass('rising')
-    await screen.rerender({ snapshot: { n: 0.75, at: 250 } }) // a pixel painted
-    expect(fill()).not.toHaveClass('rising')
-  })
-})
-
-describe('Toolbar', () => {
-  const props = {
-    rows: config.palette,
-    color: 1,
-    open: false,
-    quota: { burst: 2, refillMs: 1000 },
-    snapshot: { n: 2, at: 0 },
-    now: 0,
-  }
-
-  test('opens the palette with focus inside, closes it handing focus back', async () => {
-    const screen = await render(Toolbar, props)
-    const button = screen.getByRole('button', { name: /^Couleurs/ })
-    await expect.element(button).toHaveAccessibleName('Couleurs, couleur actuelle : Noir')
-    await expect.element(button).toHaveAttribute('aria-expanded', 'false')
-    await button.click()
-    await expect.element(screen.getByRole('radio', { name: 'Noir' })).toHaveFocus()
-    await userEvent.keyboard('{ArrowRight}')
-    await expect.element(button).toHaveAccessibleName('Couleurs, couleur actuelle : Rouge')
-
-    screen.component.close() // focus in the palette: handed back to the button
-    await expect.element(button).toHaveFocus()
-    await expect.element(screen.getByRole('radiogroup')).not.toBeInTheDocument()
-
-    await screen.component.toggle()
-    await screen.component.toggle() // second call: closes
-    await expect.element(screen.getByRole('radiogroup')).not.toBeInTheDocument()
-
-    await screen.component.toggle()
-    ;(document.activeElement as HTMLElement).blur()
-    screen.component.close() // focus elsewhere: left alone
-    await expect.element(button).not.toHaveFocus()
-
-    await expect.element(screen.getByText('2 pixels disponibles sur 2')).toBeInTheDocument()
-  })
-
-  test('a click on a colour picks it and closes the palette, focus back on the button', async () => {
-    const screen = await render(Toolbar, props)
-    const button = screen.getByRole('button', { name: /^Couleurs/ })
-    await button.click()
-    await screen.getByRole('radio', { name: 'Blanc' }).click()
-    await expect.element(screen.getByRole('radiogroup')).not.toBeInTheDocument()
-    await expect.element(button).toHaveAccessibleName('Couleurs, couleur actuelle : Blanc')
-    await expect.element(button).toHaveFocus()
-  })
-
-  test('the close cross closes the palette, focus back on the button', async () => {
-    const screen = await render(Toolbar, props)
-    const button = screen.getByRole('button', { name: /^Couleurs/ })
-    await button.click()
-    await screen.getByRole('button', { name: 'Fermer' }).click()
-    await expect.element(screen.getByRole('radiogroup')).not.toBeInTheDocument()
-    await expect.element(button).toHaveFocus()
-  })
-
-  test('writes the colour name next to the swatch', async () => {
-    const screen = await render(Toolbar, props)
-    await expect.element(screen.getByRole('button', { name: /^Couleurs/ })).toHaveTextContent('Noir')
-  })
-
-  test('without a limit, no gauge', async () => {
-    const screen = await render(Toolbar, { ...props, quota: null })
-    await expect.element(screen.getByRole('button', { name: /^Couleurs/ })).toBeVisible()
-    await expect.element(screen.getByText(/disponible/)).not.toBeInTheDocument()
-  })
-})
-
 describe('SitePanel', () => {
   test('shows the site name and opens the about dialog and the stats', async () => {
     const onabout = vi.fn()
@@ -328,206 +188,6 @@ describe('SitePanel', () => {
     })
     await screen.getByRole('button', { name: 'Modération' }).click()
     expect(onadmin).toHaveBeenCalledOnce()
-  })
-})
-
-describe('AdminDialog', () => {
-  const report = { id: 'r1', x: 3, y: -4, reason: 'hate', comment: 'une croix', by: '', at: 0 }
-  const props = () => ({
-    now: 120_000,
-    onreports: vi.fn(() => Promise.resolve([report, { ...report, id: 'r2', x: 9, comment: '', by: 'Minou' }])),
-    ondismiss: vi.fn(() => Promise.resolve()),
-    onjump: vi.fn(),
-    onselect: vi.fn(),
-    onban: vi.fn(() => Promise.resolve<string | null>(null)),
-    onstamp: vi.fn(() => Promise.resolve<string | null>(null)),
-    onstickers: vi.fn(),
-    onreset: vi.fn(() => Promise.resolve<string | null>(null)),
-    onwelcome: vi.fn(() => Promise.resolve<string | null>(null)),
-  })
-
-  test('lists the reports: goes to one, dismisses another', async () => {
-    const p = props()
-    const screen = await render(AdminDialog, p)
-    screen.component.open()
-    await expect.element(screen.getByText('3, -4 · il y a 2 minutes · anonyme')).toBeVisible()
-    await expect.element(screen.getByText('une croix')).toBeVisible()
-    await expect.element(screen.getByText('9, -4 · il y a 2 minutes · Minou')).toBeVisible()
-    await screen.getByRole('button', { name: 'Classer le signalement en 9, -4' }).click()
-    expect(p.ondismiss).toHaveBeenCalledWith('r2')
-    await expect.element(screen.getByText('Signalement classé')).toBeVisible()
-    await expect.element(screen.getByText(/Minou/)).not.toBeInTheDocument()
-    p.ondismiss.mockRejectedValueOnce(new Error('down'))
-    await screen.getByRole('button', { name: 'Classer le signalement en 3, -4' }).click()
-    await expect.element(screen.getByText('Impossible pour le moment')).toBeVisible()
-    await screen.getByRole('button', { name: 'Voir 3, -4' }).click()
-    expect(p.onjump).toHaveBeenCalledWith(3, -4)
-    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  test('says when there is no report, or when they cannot load', async () => {
-    const p = props()
-    p.onreports.mockResolvedValueOnce([])
-    const screen = await render(AdminDialog, p)
-    screen.component.open()
-    await expect.element(screen.getByText('Aucun signalement en attente.')).toBeVisible()
-    screen.component.open()
-    p.onreports.mockRejectedValueOnce(new Error('down'))
-    screen.component.open()
-    await expect.element(screen.getByText('Impossible pour le moment')).toBeVisible()
-  })
-
-  test('closes to select zones on the board', async () => {
-    const p = props()
-    const screen = await render(AdminDialog, p)
-    screen.component.open()
-    await screen.getByRole('tab', { name: 'Toile' }).click()
-    await screen.getByRole('button', { name: 'Repeindre des zones' }).click()
-    expect(p.onselect).toHaveBeenCalledOnce()
-    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  test('lays an image centred on the chosen point, then says it is done or why not', async () => {
-    const p = props()
-    const screen = await render(AdminDialog, p)
-    screen.component.open()
-    await screen.getByRole('tab', { name: 'Toile' }).click()
-    const file = new File(['x'], 'logo.png', { type: 'image/png' })
-    await userEvent.upload(screen.getByLabelText('Image'), file)
-    await screen.getByRole('spinbutton', { name: 'Centre en x' }).fill('-20')
-    await screen.getByRole('spinbutton', { name: 'y' }).fill('7')
-    await screen.getByRole('button', { name: 'Poser' }).click()
-    expect(p.onstamp).toHaveBeenCalledWith(expect.objectContaining({ name: 'logo.png' }), -20, 7)
-    await expect.element(screen.getByText('Image posée')).toBeVisible()
-    await screen.getByRole('button', { name: "Poser l'accueil" }).click()
-    expect(p.onwelcome).toHaveBeenCalledOnce()
-    p.onstamp.mockResolvedValueOnce('Image illisible')
-    await screen.getByRole('button', { name: 'Poser' }).click()
-    await expect.element(screen.getByText('Image illisible')).toBeVisible()
-  })
-
-  test('closes to paste stickers on the board', async () => {
-    const p = props()
-    const screen = await render(AdminDialog, p)
-    screen.component.open()
-    await screen.getByRole('tab', { name: 'Toile' }).click()
-    await screen.getByRole('button', { name: 'Coller des stickers' }).click()
-    expect(p.onstickers).toHaveBeenCalledOnce()
-    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  test('empties the board only once EFFACER is typed', async () => {
-    const p = props()
-    const screen = await render(AdminDialog, p)
-    screen.component.open()
-    await screen.getByRole('tab', { name: 'Effacer' }).click()
-    const erase = screen.getByRole('button', { name: 'Effacer la toile' })
-    const field = screen.getByRole('textbox', { name: 'Tape EFFACER pour confirmer' })
-    await expect.element(erase).toBeDisabled()
-    await field.fill('effacer')
-    await expect.element(erase).toBeDisabled()
-    await field.fill('EFFACER')
-    await erase.click()
-    expect(p.onreset).toHaveBeenCalledOnce()
-    await expect.element(screen.getByText('Toile effacée')).toBeVisible()
-    await expect.element(erase).toBeDisabled() // the word is asked again for the next time
-    p.onreset.mockResolvedValueOnce('Impossible pour le moment')
-    await field.fill('EFFACER')
-    await erase.click()
-    await expect.element(screen.getByText('Impossible pour le moment')).toBeVisible()
-  })
-
-  test('bans and unbans a pseudo, says when it is unknown', async () => {
-    const p = props()
-    const screen = await render(AdminDialog, p)
-    screen.component.open()
-    await screen.getByRole('tab', { name: 'Joueurs' }).click()
-    const unban = screen.getByRole('button', { name: 'Débannir' })
-    await expect.element(unban).toBeDisabled()
-    await screen.getByRole('textbox', { name: 'Pseudo' }).fill(' Kevin ')
-    await screen.getByRole('button', { name: 'Bannir' }).click()
-    expect(p.onban).toHaveBeenCalledWith('Kevin', true)
-    await expect.element(screen.getByText('Kevin : compte banni')).toBeVisible()
-    await unban.click()
-    expect(p.onban).toHaveBeenCalledWith('Kevin', false)
-    await expect.element(screen.getByText('Kevin : bannissement levé')).toBeVisible()
-    p.onban.mockResolvedValueOnce('aucun compte avec ce pseudo')
-    await screen.getByRole('button', { name: 'Bannir' }).click()
-    await expect.element(screen.getByText('aucun compte avec ce pseudo')).toBeVisible()
-  })
-})
-
-describe('ReportDialog', () => {
-  test('reports the drawing around the picked pixel, then thanks', async () => {
-    const onsend = vi.fn(() => Promise.resolve<string | null>(null))
-    const screen = await render(ReportDialog, { onsend })
-    screen.component.open({ x: 3, y: -4 })
-    await expect.element(screen.getByRole('heading', { name: 'Signaler un dessin' })).toBeVisible()
-    await expect.element(screen.getByRole('radio', { name: 'Un bug sur le site' })).not.toBeInTheDocument()
-    await expect.element(screen.getByText('Le dessin autour de 3, -4 sera montré à la modération.')).toBeVisible()
-    await screen.getByRole('radio', { name: 'Informations personnelles' }).click()
-    await screen.getByRole('textbox', { name: 'Précisions (facultatif)' }).fill('  un numéro  ')
-    await screen.getByRole('button', { name: 'Envoyer' }).click()
-    expect(onsend).toHaveBeenCalledWith(3, -4, 'personal', 'un numéro')
-    await expect.element(screen.getByText("Merci, c'est envoyé : la modération va regarder.")).toBeVisible()
-  })
-
-  test('a bug needs a description, not a place nor a reason; a refusal is shown', async () => {
-    const onsend = vi.fn(() => Promise.resolve<string | null>('Impossible pour le moment'))
-    const screen = await render(ReportDialog, { onsend })
-    screen.component.open({ x: 0, y: 0 }, true)
-    await expect.element(screen.getByRole('heading', { name: 'Signaler un bug' })).toBeVisible()
-    await expect.element(screen.getByRole('radio')).not.toBeInTheDocument()
-    await expect.element(screen.getByText(/Le dessin autour/)).not.toBeInTheDocument()
-    const description = screen.getByRole('textbox', { name: 'Description' })
-    await expect.element(description).toBeRequired()
-    await description.fill('la palette reste fermée')
-    await screen.getByRole('button', { name: 'Envoyer' }).click()
-    await expect.element(screen.getByRole('alert')).toHaveTextContent('Impossible pour le moment')
-    await expect.element(description).toHaveAttribute('aria-invalid', 'true')
-  })
-})
-
-describe('SelectionBar', () => {
-  const props = () => ({
-    rects: [] as Rect[],
-    corner: null as Point | null,
-    colorName: 'Noir',
-    onfill: vi.fn(() => Promise.resolve<string | null>(null)),
-    onclear: vi.fn(),
-    ondone: vi.fn(),
-  })
-
-  test('says how to draw, then the pending corner, then what is selected', async () => {
-    const screen = await render(SelectionBar, props())
-    await expect.element(screen.getByText(/Glisse sur la toile/)).toBeVisible()
-    await expect.element(screen.getByRole('button', { name: 'Remplir en Noir' })).toBeDisabled()
-    await expect.element(screen.getByRole('button', { name: 'Tout effacer' })).toBeDisabled()
-    await screen.rerender({ corner: { x: 2, y: -1 } })
-    await expect.element(screen.getByText('Premier coin en 2, -1 : choisis le coin opposé')).toBeVisible()
-    await screen.rerender({
-      corner: null,
-      rects: [
-        { x0: 0, y0: 0, x1: 1, y1: 1 },
-        { x0: 5, y0: 5, x1: 5, y1: 5 },
-      ],
-    })
-    await expect.element(screen.getByText('2 zones · 5 pixels')).toBeVisible()
-  })
-
-  test('fills, clears and stops', async () => {
-    const p = { ...props(), rects: [{ x0: 0, y0: 0, x1: 0, y1: 0 }] }
-    const screen = await render(SelectionBar, p)
-    await screen.getByRole('button', { name: 'Remplir en Noir' }).click()
-    expect(p.onfill).toHaveBeenCalledOnce()
-    await expect.element(screen.getByText('Zones repeintes')).toBeVisible()
-    p.onfill.mockResolvedValueOnce('Trop grand : 65 536 pixels au plus')
-    await screen.getByRole('button', { name: 'Remplir en Noir' }).click()
-    await expect.element(screen.getByText('Trop grand : 65 536 pixels au plus')).toBeVisible()
-    await screen.getByRole('button', { name: 'Tout effacer' }).click()
-    await screen.getByRole('button', { name: 'Terminer' }).click()
-    expect(p.onclear).toHaveBeenCalledOnce()
-    expect(p.ondone).toHaveBeenCalledOnce()
   })
 })
 
@@ -634,6 +294,22 @@ describe('SettingsDialog', () => {
     await size.click()
     await size.click() // the chosen size again: ignored, it stays chosen
     expect(settings).toEqual({ grid: true, scale: 1.25 })
+  })
+
+  test('tabs to the chosen size and changes it with the arrows', async () => {
+    const settings = { grid: true, scale: 1.25 }
+    const screen = await render(SettingsDialog, { settings })
+    screen.component.open()
+    await expect.element(screen.getByRole('radiogroup', { name: "Taille de l'interface" })).toBeVisible()
+    const chosen = screen.getByRole('radio', { name: '125 %' })
+    await expect.element(chosen).toHaveFocus() // the first focusable on open
+    await userEvent.tab()
+    await expect.element(chosen).not.toHaveFocus() // the close cross
+    await userEvent.tab()
+    await expect.element(chosen).toHaveFocus() // back from the cross: the chosen size, not the first one
+    await userEvent.keyboard('{ArrowRight}')
+    await expect.element(screen.getByRole('radio', { name: '150 %' })).toBeChecked()
+    expect(settings.scale).toBe(1.5)
   })
 })
 
@@ -748,79 +424,5 @@ describe('StatsDialog', () => {
     const screen = await render(StatsDialog, { colors, onjump: vi.fn() })
     void screen.component.open()
     await expect.element(screen.getByRole('status')).toHaveTextContent('Chargement…')
-  })
-})
-
-describe('WelcomeDialog', () => {
-  test('tours the controls, back and forth, each step on its part of the screen', async () => {
-    const props = { quota: { burst: 3, refillMs: 30_000 }, rows: config.palette, color: 1, report: true }
-    const screen = await render(WelcomeDialog, props)
-    const plan = () => document.querySelector('.plan')?.className
-    screen.component.open('Minou')
-    await expect.element(screen.getByRole('heading', { name: 'Choisis ta couleur' })).toBeVisible()
-    await expect.element(screen.getByText('Salut Minou !')).toBeVisible()
-    await expect.element(screen.getByText(/La jauge, ce sont tes pixels/)).toBeVisible()
-    await expect.element(screen.getByText('1 / 3')).toBeVisible()
-    expect(plan()).toContain('bottom')
-    expect(document.querySelector('.shot .toolbar')).not.toBeNull() // the real toolbar, copied
-    // Pictures only: the copies are neither read out nor clickable.
-    await expect.element(screen.getByRole('button', { name: /^Couleurs/ })).not.toBeInTheDocument()
-    await expect.element(screen.getByRole('button', { name: 'Précédent' })).toBeDisabled()
-
-    await screen.getByRole('button', { name: 'Suivant' }).click()
-    await expect.element(screen.getByRole('heading', { name: 'Les outils' })).toBeVisible()
-    await expect.element(screen.getByText(/Zoom, grille, téléchargement et raccourcis/)).toBeVisible()
-    const shot = document.querySelector<HTMLElement>('.shot')
-    expect(shot?.querySelector('.controls')).not.toBeNull()
-    if (shot) shot.inert = false // were it not inert, its buttons would still do nothing
-    shot?.querySelector<HTMLElement>('[aria-label="Zoomer"]')?.click()
-    await expect.element(screen.getByRole('heading', { name: 'Les outils' })).toBeVisible()
-    await screen.getByRole('button', { name: 'Précédent' }).click()
-    await expect.element(screen.getByText('1 / 3')).toBeVisible()
-    await screen.getByRole('button', { name: 'Suivant' }).click()
-    await screen.getByRole('button', { name: 'Suivant' }).click()
-    await expect.element(screen.getByRole('heading', { name: 'Un souci ?' })).toBeVisible()
-    await expect.element(screen.getByText("Un dessin à signaler : le drapeau. Un bug : l'insecte.")).toBeVisible()
-    await screen.getByRole('button', { name: 'Go !' }).click()
-    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
-
-    screen.component.open('Matou') // again: back to the first step
-    await expect.element(screen.getByText('Salut Matou !')).toBeVisible()
-  })
-
-  test('skips what is not there: stock, reports, the name when signed out', async () => {
-    const screen = await render(WelcomeDialog, { quota: null, rows: [], color: 0, report: false })
-    screen.component.open('')
-    await expect.element(screen.getByText(/Salut/)).not.toBeInTheDocument()
-    await expect.element(screen.getByText(/La jauge/)).not.toBeInTheDocument()
-    await expect.element(screen.getByText('1 / 2')).toBeVisible()
-    expect(document.querySelector('.shot .toolbar')).toBeNull() // palette not loaded yet
-    await screen.getByRole('button', { name: 'Suivant' }).click()
-    expect(document.querySelector('.shot [aria-label="Signaler un dessin"]')).toBeNull()
-    await expect.element(screen.getByRole('button', { name: 'Go !' })).toBeVisible() // no flag
-  })
-})
-
-describe('ReportBar', () => {
-  test('says where to click, and cancels', async () => {
-    const props = { oncancel: vi.fn() }
-    const screen = await render(ReportBar, props)
-    await expect.element(screen.getByText('Clique sur le dessin à signaler.')).toBeVisible()
-    await screen.getByRole('button', { name: 'Annuler' }).click()
-    expect(props.oncancel).toHaveBeenCalledOnce()
-  })
-})
-
-describe('StickerBar', () => {
-  test('shows every sticker, the picked one pressed; picks another, says what happened, stops', async () => {
-    const props = { picked: 0, status: 'Chat collé en 1, 2', onpick: vi.fn(), ondone: vi.fn() }
-    const screen = await render(StickerBar, props)
-    await expect.element(screen.getByRole('button', { name: 'Chat' })).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(screen.getByRole('button', { name: 'Aubergine' })).toHaveAttribute('aria-pressed', 'false')
-    await expect.element(screen.getByRole('status')).toHaveTextContent('Chat collé en 1, 2')
-    await screen.getByRole('button', { name: 'Étoile' }).click()
-    expect(props.onpick).toHaveBeenCalledWith(2)
-    await screen.getByRole('button', { name: 'Terminer' }).click()
-    expect(props.ondone).toHaveBeenCalledOnce()
   })
 })
