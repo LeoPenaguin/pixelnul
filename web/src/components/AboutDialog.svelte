@@ -88,9 +88,6 @@
     font-size: 14px;
     line-height: 1.5;
   }
-  p + p {
-    margin-top: 8px;
-  }
   /* Each link in a strong colour with white text (contrast at least 4.5:1: the palette's red is 4.55), darker on
      hover so it never drops below. */
   .my-3 :global(a) {
