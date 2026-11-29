@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.11.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.10.0...v0.11.0) (2026-11-29)
+
+
+### Features
+
+* **web:** make À propos livelier, with the story behind pixelnul and coloured links ([#55](https://github.com/LeoPenaguin/pixelnul/issues/55)) ([decf5d4](https://github.com/LeoPenaguin/pixelnul/commit/decf5d4132102d1e2bff121f2aa11de66ac8b762))
+* **web:** recover pixel art templates, add link previews and SEO, split the docs ([#48](https://github.com/LeoPenaguin/pixelnul/issues/48)) ([e1e846d](https://github.com/LeoPenaguin/pixelnul/commit/e1e846d29aa10ae84c764b977c851c4e68cb90d0))
+
 ## [0.10.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.9.0...v0.10.0) (2026-11-29)
 
 
