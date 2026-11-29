@@ -1,0 +1,41 @@
+name: Bug
+description: Quelque chose ne marche pas comme prévu.
+title: 'Bug : '
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Que se passe-t-il ?
+      description: Ce que tu as vu, et ce que tu attendais à la place.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Comment le reproduire ?
+      placeholder: |
+        1. Ouvre la palette
+        2. Clique sur …
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Appareil
+      options: [Ordinateur, Téléphone, Tablette]
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Navigateur
+      placeholder: Chrome, Firefox, Safari, Brave…
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Autre chose ?
+      description: Capture d'écran, coordonnées du pixel, heure… Tout ce qui peut aider.

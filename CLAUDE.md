@@ -85,7 +85,8 @@ No need to memorise them: run the linters. Things they will push you towards:
 
 - Branches: `<type>/<kebab-case>`, e.g. `feat/minimap-drag`, `fix/quota-refill`, `refactor/go-svelte`. Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `ci`, `build`. Enforced on push.
 - Commits: [Conventional Commits](https://www.conventionalcommits.org), English, imperative subject starting with a lower-case letter, no trailing period: `type(scope): subject`. Scopes (optional): `web`, `server`, `e2e`, `deps`, `repo`. Example: `feat(web): announce painted pixels to screen readers`. Breaking change: `feat(server)!: …`.
-- Work on a branch; pull requests are squash-merged into `main`.
+- Work on a branch; pull requests are squash-merged into `main`, so the PR title is the commit release-please reads (`feat` → minor, `fix` → patch).
+- PR descriptions follow [`.github/pull_request_template.md`](.github/pull_request_template.md), also when written with `gh pr create --body`: same headings, checks ticked only when true.
 - Update a branch by rebasing it, never by merging `main` into it: `git fetch origin && git rebase origin/main`, then `git push --force-with-lease`. Commits already squash-merged into `main` are dropped by the rebase on their own.
 
 ## Ask first

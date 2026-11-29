@@ -1,0 +1,17 @@
+name: Idée
+description: Une fonctionnalité ou une amélioration à proposer.
+title: 'Idée : '
+labels: [enhancement]
+body:
+  - type: textarea
+    id: why
+    attributes:
+      label: Qu'est-ce qui te manque ?
+      description: Le problème ou l'envie, avant la solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Ton idée
+      description: Comment tu l'imagines. Un dessin ou une capture aide beaucoup.

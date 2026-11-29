@@ -1,0 +1,9 @@
+# French: players read these forms. Blank issues stay off so every report has the fields below.
+blank_issues_enabled: false
+contact_links:
+  - name: Signaler un dessin
+    url: https://pixelnul.com
+    about: Un dessin haineux ou choquant ? Utilise le drapeau sur la toile, les modérateurs le voient tout de suite.
+  - name: Signaler une faille de sécurité
+    url: https://github.com/LeoPenaguin/pixelnul/security/advisories/new
+    about: En privé, jamais dans une issue publique.
