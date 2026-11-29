@@ -88,3 +88,33 @@ test('the navigation buttons recenter on 0, 0', async ({ page }) => {
   await page.getByRole('button', { name: 'Recentrer sur 0, 0' }).click()
   await expect(coords).toHaveText(/^X\s*0\s*Y\s*0\s*$/)
 })
+
+test('a template is moved by hand, laid, and still there after a reload; nothing is painted', async ({ page }) => {
+  // 2 × 1 PNG: black, then red.
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGNgYGD4/1RV8T8ACkgDKiFv14AAAAAASUVORK5CYII='
+  await open(page)
+  await page.getByRole('button', { name: 'Modèle', exact: true }).click()
+  await page
+    .getByLabel('Choisir une image')
+    .setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  const live = page.locator('.sr-only[aria-live]')
+  await expect(live).toHaveText('Modèle ajouté : place-le sur la toile, puis valide')
+  const before: unknown = await (await page.request.get('/api/pixels/0/0')).json()
+  // Centred on the view: pixels -1 and 0, 6 px each, the view centre on their top edge.
+  const box = await page.getByRole('application', { name: 'Board de pixels' }).boundingBox()
+  const [cx, cy] = [(box?.width ?? 0) / 2, (box?.height ?? 0) / 2]
+  await page.mouse.move(cx, cy + 3)
+  await page.mouse.down()
+  await page.mouse.move(cx + 60, cy + 3, { steps: 4 }) // 10 pixels right
+  await page.mouse.up()
+  await page.getByRole('button', { name: 'Valider' }).click()
+  await expect(live).toHaveText('Modèle posé en 9, 0')
+  expect(await (await page.request.get('/api/pixels/0/0')).json()).toEqual(before)
+
+  await page.reload()
+  await open(page)
+  await page.getByRole('button', { name: 'Modèle', exact: true }).click()
+  await expect(page.getByText('2 × 1')).toBeVisible()
+  await page.getByRole('button', { name: 'Valider' }).click()
+  await expect(live).toHaveText('Modèle posé en 9, 0')
+})

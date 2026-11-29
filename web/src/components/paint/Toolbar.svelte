@@ -1,6 +1,9 @@
-<!-- Bottom toolbar, for painting only: the current colour (opens the palette above), then the quota. -->
+<!-- Bottom toolbar, for painting only: the current colour (opens the palette above), the quota, then the template and its eye. -->
 <script lang="ts">
   import { tick } from 'svelte'
+  import Eye from '~icons/mingcute/eye-2-fill'
+  import EyeOff from '~icons/mingcute/eye-close-fill'
+  import Layers from '~icons/mingcute/layers-2-fill'
   import { colorName } from '../../lib/colors'
   import type { QuotaRules, QuotaSnapshot } from '../../lib/quota'
   import Palette from './Palette.svelte'
@@ -8,6 +11,7 @@
   import Swatch from './Swatch.svelte'
   import { Button } from '../ui/button'
   import { Separator } from '../ui/separator'
+  import * as Tooltip from '../ui/tooltip'
 
   type Props = {
     rows: string[][]
@@ -16,8 +20,23 @@
     quota: QuotaRules | null // null: no limit
     snapshot: QuotaSnapshot
     now: number
+    template?: boolean // the template bar is open: the button is pressed
+    ontemplate?: () => void // none: no template button (the welcome tour's copy)
+    hidden?: boolean // the template is hidden: the eye is pressed
+    onhide?: () => void // none: no eye (no template); greyed while the bar is open, since editing shows it
   }
-  let { rows, color = $bindable(), open = $bindable(), quota, snapshot, now }: Props = $props()
+  let {
+    rows,
+    color = $bindable(),
+    open = $bindable(),
+    quota,
+    snapshot,
+    now,
+    template = false,
+    ontemplate,
+    hidden = false,
+    onhide,
+  }: Props = $props()
 
   let button = $state<HTMLElement | null>(null)
   let palette = $state<{ focus: () => void }>()
@@ -68,6 +87,54 @@
     {#if quota}
       <Separator orientation="vertical" />
       <Quota rules={quota} {snapshot} {now} />
+    {/if}
+    {#if ontemplate}
+      <Separator orientation="vertical" />
+      <Tooltip.Provider delayDuration={300}>
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <Button
+                {...props}
+                variant="ghost"
+                size="icon-lg"
+                aria-label="Modèle"
+                aria-pressed={template}
+                onclick={ontemplate}
+              >
+                <Layers class="size-5.5" aria-hidden="true" />
+              </Button>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content side="top" sideOffset={8}>Modèle : une image à reproduire, vue de toi seul</Tooltip.Content>
+        </Tooltip.Root>
+        {#if onhide}
+          <Tooltip.Root>
+            <Tooltip.Trigger>
+              {#snippet child({ props })}
+                <Button
+                  {...props}
+                  variant="ghost"
+                  size="icon-lg"
+                  aria-label="Masquer le modèle"
+                  aria-keyshortcuts="M"
+                  aria-pressed={hidden}
+                  disabled={template}
+                  onclick={onhide}
+                >
+                  {#if hidden}<EyeOff class="size-5.5" aria-hidden="true" />{:else}<Eye
+                      class="size-5.5"
+                      aria-hidden="true"
+                    />{/if}
+                </Button>
+              {/snippet}
+            </Tooltip.Trigger>
+            <Tooltip.Content side="top" sideOffset={8}
+              >{hidden ? 'Afficher le modèle (M)' : 'Masquer le modèle (M)'}</Tooltip.Content
+            >
+          </Tooltip.Root>
+        {/if}
+      </Tooltip.Provider>
     {/if}
   </div>
 </div>

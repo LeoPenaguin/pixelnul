@@ -1,7 +1,7 @@
 // Moderation: images and zones laid on the board with the admin fill, one rectangle at a time.
 
 import { fillRect } from './api'
-import { hexToRgb } from './colors'
+import { hexToRgb, type Rgb } from './colors'
 import type { Rect } from './engine/camera'
 import { context2d } from './engine/canvas'
 
@@ -16,20 +16,22 @@ export async function readImage(file: Blob): Promise<Picture> {
   return ctx.getImageData(0, 0, bitmap.width, bitmap.height)
 }
 
+/** Index of the palette colour closest to r, g, b. */
+export function nearestColor(pal: Rgb[], r: number, g: number, b: number) {
+  let best = 0
+  let dist = Infinity
+  pal.forEach(([pr, pg, pb], c) => {
+    const d = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2
+    if (d < dist) [best, dist] = [c, d]
+  })
+  return best
+}
+
 /** The image's opaque pixels, relative to its top-left corner, in the nearest palette colour, grouped into
  *  rectangles: runs of one colour along a row, stacked when the next row repeats them. Transparent pixels are
  *  left out: the board shows through. */
 export function toBlocks(img: Picture, palette: string[]): Block[] {
   const pal = palette.map(hexToRgb)
-  const nearest = (i: number) => {
-    let best = 0
-    let dist = Infinity
-    pal.forEach(([r, g, b], c) => {
-      const d = (img.data[i] - r) ** 2 + (img.data[i + 1] - g) ** 2 + (img.data[i + 2] - b) ** 2
-      if (d < dist) [best, dist] = [c, d]
-    })
-    return best
-  }
   const blocks: Block[] = []
   let open = new Map<string, Block>() // the previous row's runs, by x0, x1, c: the next row may extend them
   for (let y = 0; y < img.height; y++) {
@@ -37,7 +39,7 @@ export function toBlocks(img: Picture, palette: string[]): Block[] {
     for (let x = 0; x < img.width; x++) {
       const i = (y * img.width + x) * 4
       if (img.data[i + 3] < 128) continue
-      const c = nearest(i)
+      const c = nearestColor(pal, img.data[i], img.data[i + 1], img.data[i + 2])
       const last = row.at(-1)
       if (last?.x1 === x - 1 && last.c === c) last.x1 = x
       else row.push({ x0: x, y0: y, x1: x, y1: y, c })

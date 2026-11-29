@@ -163,7 +163,7 @@
     border-radius: 8px;
     background: var(--paper);
     transform: translateZ(0); /* a containing block for the panels' position: fixed */
-    --ui-scale: 0.7; /* the interface size setting, to fit the dialog */
+    --panel-zoom: 0.7; /* its panels, smaller to fit the dialog */
   }
   .board {
     position: absolute;

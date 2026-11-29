@@ -14,7 +14,7 @@ server/                     Go module github.com/LeoPenaguin/pixelnul/server
 web/                        Svelte 5 + Vite + TypeScript, pnpm
   src/App.svelte            wiring only: engine, live connection, keyboard, panels
   src/components/           presentational Svelte components (PascalCase.svelte); standalone panels and dialogs at the root
-  src/components/admin/     moderation: dialog and its tabs, the zone and sticker bars on the board
+  src/components/admin/     moderation: dialog and its tabs, the zone bar on the board
   src/components/paint/     painting: toolbar, palette, quota gauge, colour swatch
   src/components/report/    reporting a drawing or a bug
   src/components/welcome/   the welcome tour (dialog and animated scene)
@@ -85,7 +85,8 @@ No need to memorise them: run the linters. Things they will push you towards:
 
 - Branches: `<type>/<kebab-case>`, e.g. `feat/minimap-drag`, `fix/quota-refill`, `refactor/go-svelte`. Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`, `ci`, `build`. Enforced on push.
 - Commits: [Conventional Commits](https://www.conventionalcommits.org), English, imperative subject starting with a lower-case letter, no trailing period: `type(scope): subject`. Scopes (optional): `web`, `server`, `e2e`, `deps`, `repo`. Example: `feat(web): announce painted pixels to screen readers`. Breaking change: `feat(server)!: …`.
-- Work on a branch, then merge into `main`.
+- Work on a branch; pull requests are squash-merged into `main`.
+- Update a branch by rebasing it, never by merging `main` into it: `git fetch origin && git rebase origin/main`, then `git push --force-with-lease`. Commits already squash-merged into `main` are dropped by the rebase on their own.
 
 ## Ask first
 
@@ -93,10 +94,18 @@ Claude may edit files and create a local branch on its own. Everything below nee
 
 - Commit, push, open a pull request, merge.
 - Create a tag or a release, run the release / deploy workflow.
-- Delete a branch (local or remote), rewrite history (force-push, rebase of a pushed branch).
+- Delete a branch (local or remote), rewrite history (force-push, rebase of a pushed branch). Exception: when a push is approved, rebasing the branch being pushed onto `main` and `git push --force-with-lease` it is part of that push. Never force-push `main`.
 - Any command on the VPS or on production data (SSH, Redis).
 - Change CI or hooks: `.github/workflows/`, `web/.husky/`, linter configs.
 - Hand-written tooling or generic logic (CI steps, scripts, helpers): first look for a well-known existing tool (GitHub Action, installed library, CLI), propose the options, and wait for the owner's choice before writing code.
+
+## UI conventions
+
+- Text buttons always have the ink border and hard shadow (`default` variant). A bar or dialog has at most one main action, in `variant="primary"` (accent fill); destructive actions use `destructive`.
+- `ghost` is only for icon buttons sitting flat in a panel (toolbar, navigation, palette) and the site panel's links. Never for a text action: without a border it does not read as a button.
+- Closing is the round cross in the corner (`CloseButton`), on dialogs and on board bars alike, plus Escape. No « Fermer » / « Terminer » / « Annuler » text button just to close.
+- Board tools use `TopBar`: what to do, the tool's buttons, a status line only when there is a message, the cross. While the tool changes what a click on the board does (`mode`), an accent frame goes round the screen.
+- Picking a file goes through `FilePicker` (a real button, French text), never the browser's native file control.
 
 ## Principles
 

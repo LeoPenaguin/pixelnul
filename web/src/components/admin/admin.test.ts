@@ -1,11 +1,9 @@
 import { describe, expect, test, vi } from 'vitest'
-import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 import type { Point, Rect } from '../../lib/engine/camera'
 import '../../app.css' // the dialog overlay needs its size to be clicked
 import AdminDialog from './AdminDialog.svelte'
 import SelectionBar from './SelectionBar.svelte'
-import StickerBar from './StickerBar.svelte'
 
 describe('AdminDialog', () => {
   const report = { id: 'r1', x: 3, y: -4, reason: 'hate', comment: 'une croix', by: '', at: 0 }
@@ -16,9 +14,6 @@ describe('AdminDialog', () => {
     onjump: vi.fn(),
     onselect: vi.fn(),
     onban: vi.fn(() => Promise.resolve<string | null>(null)),
-    onstamp: vi.fn(() => Promise.resolve<string | null>(null)),
-    onstickers: vi.fn(),
-    onreset: vi.fn(() => Promise.resolve<string | null>(null)),
     onwelcome: vi.fn(() => Promise.resolve<string | null>(null)),
   })
 
@@ -58,58 +53,21 @@ describe('AdminDialog', () => {
     const screen = await render(AdminDialog, p)
     screen.component.open()
     await screen.getByRole('tab', { name: 'Toile' }).click()
-    await screen.getByRole('button', { name: 'Repeindre des zones' }).click()
+    await screen.getByRole('button', { name: 'Repeindre ou effacer des zones' }).click()
     expect(p.onselect).toHaveBeenCalledOnce()
     await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
   })
 
-  test('lays an image centred on the chosen point, then says it is done or why not', async () => {
+  test('lays the welcome image back, then says it is done or why not', async () => {
     const p = props()
     const screen = await render(AdminDialog, p)
     screen.component.open()
     await screen.getByRole('tab', { name: 'Toile' }).click()
-    const file = new File(['x'], 'logo.png', { type: 'image/png' })
-    await userEvent.upload(screen.getByLabelText('Image'), file)
-    await screen.getByRole('spinbutton', { name: 'Centre en x' }).fill('-20')
-    await screen.getByRole('spinbutton', { name: 'y' }).fill('7')
-    await screen.getByRole('button', { name: 'Poser' }).click()
-    expect(p.onstamp).toHaveBeenCalledWith(expect.objectContaining({ name: 'logo.png' }), -20, 7)
-    await expect.element(screen.getByText('Image posée')).toBeVisible()
     await screen.getByRole('button', { name: "Poser l'accueil" }).click()
     expect(p.onwelcome).toHaveBeenCalledOnce()
-    p.onstamp.mockResolvedValueOnce('Image illisible')
-    await screen.getByRole('button', { name: 'Poser' }).click()
-    await expect.element(screen.getByText('Image illisible')).toBeVisible()
-  })
-
-  test('closes to paste stickers on the board', async () => {
-    const p = props()
-    const screen = await render(AdminDialog, p)
-    screen.component.open()
-    await screen.getByRole('tab', { name: 'Toile' }).click()
-    await screen.getByRole('button', { name: 'Coller des stickers' }).click()
-    expect(p.onstickers).toHaveBeenCalledOnce()
-    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  test('empties the board only once EFFACER is typed', async () => {
-    const p = props()
-    const screen = await render(AdminDialog, p)
-    screen.component.open()
-    await screen.getByRole('tab', { name: 'Effacer' }).click()
-    const erase = screen.getByRole('button', { name: 'Effacer la toile' })
-    const field = screen.getByRole('textbox', { name: 'Tape EFFACER pour confirmer' })
-    await expect.element(erase).toBeDisabled()
-    await field.fill('effacer')
-    await expect.element(erase).toBeDisabled()
-    await field.fill('EFFACER')
-    await erase.click()
-    expect(p.onreset).toHaveBeenCalledOnce()
-    await expect.element(screen.getByText('Toile effacée')).toBeVisible()
-    await expect.element(erase).toBeDisabled() // the word is asked again for the next time
-    p.onreset.mockResolvedValueOnce('Impossible pour le moment')
-    await field.fill('EFFACER')
-    await erase.click()
+    await expect.element(screen.getByText('Accueil posé')).toBeVisible()
+    p.onwelcome.mockResolvedValueOnce('Impossible pour le moment')
+    await screen.getByRole('button', { name: "Poser l'accueil" }).click()
     await expect.element(screen.getByText('Impossible pour le moment')).toBeVisible()
   })
 
@@ -139,6 +97,7 @@ describe('SelectionBar', () => {
     corner: null as Point | null,
     colorName: 'Noir',
     onfill: vi.fn(() => Promise.resolve<string | null>(null)),
+    onerase: vi.fn(() => Promise.resolve<string | null>(null)),
     onclear: vi.fn(),
     ondone: vi.fn(),
   })
@@ -147,7 +106,7 @@ describe('SelectionBar', () => {
     const screen = await render(SelectionBar, props())
     await expect.element(screen.getByText(/Glisse sur la toile/)).toBeVisible()
     await expect.element(screen.getByRole('button', { name: 'Remplir en Noir' })).toBeDisabled()
-    await expect.element(screen.getByRole('button', { name: 'Tout effacer' })).toBeDisabled()
+    await expect.element(screen.getByRole('button', { name: 'Retirer les zones' })).toBeDisabled()
     await screen.rerender({ corner: { x: 2, y: -1 } })
     await expect.element(screen.getByText('Premier coin en 2, -1 : choisis le coin opposé')).toBeVisible()
     await screen.rerender({
@@ -160,7 +119,7 @@ describe('SelectionBar', () => {
     await expect.element(screen.getByText('2 zones · 5 pixels')).toBeVisible()
   })
 
-  test('fills, clears and stops', async () => {
+  test('fills, erases, clears and stops', async () => {
     const p = { ...props(), rects: [{ x0: 0, y0: 0, x1: 0, y1: 0 }] }
     const screen = await render(SelectionBar, p)
     await screen.getByRole('button', { name: 'Remplir en Noir' }).click()
@@ -169,23 +128,12 @@ describe('SelectionBar', () => {
     p.onfill.mockResolvedValueOnce('Trop grand : 65 536 pixels au plus')
     await screen.getByRole('button', { name: 'Remplir en Noir' }).click()
     await expect.element(screen.getByText('Trop grand : 65 536 pixels au plus')).toBeVisible()
-    await screen.getByRole('button', { name: 'Tout effacer' }).click()
-    await screen.getByRole('button', { name: 'Terminer' }).click()
+    await screen.getByRole('button', { name: 'Effacer', exact: true }).click()
+    expect(p.onerase).toHaveBeenCalledOnce()
+    await expect.element(screen.getByText('Zones effacées')).toBeVisible()
+    await screen.getByRole('button', { name: 'Retirer les zones' }).click()
+    await screen.getByRole('button', { name: 'Fermer' }).click()
     expect(p.onclear).toHaveBeenCalledOnce()
     expect(p.ondone).toHaveBeenCalledOnce()
-  })
-})
-
-describe('StickerBar', () => {
-  test('shows every sticker, the picked one pressed; picks another, says what happened, stops', async () => {
-    const props = { picked: 0, status: 'Chat collé en 1, 2', onpick: vi.fn(), ondone: vi.fn() }
-    const screen = await render(StickerBar, props)
-    await expect.element(screen.getByRole('button', { name: 'Chat' })).toHaveAttribute('aria-pressed', 'true')
-    await expect.element(screen.getByRole('button', { name: 'Aubergine' })).toHaveAttribute('aria-pressed', 'false')
-    await expect.element(screen.getByRole('status')).toHaveTextContent('Chat collé en 1, 2')
-    await screen.getByRole('button', { name: 'Étoile' }).click()
-    expect(props.onpick).toHaveBeenCalledWith(2)
-    await screen.getByRole('button', { name: 'Terminer' }).click()
-    expect(props.ondone).toHaveBeenCalledOnce()
   })
 })

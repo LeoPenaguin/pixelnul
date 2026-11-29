@@ -12,10 +12,9 @@
   import ReportDialog from './components/report/ReportDialog.svelte'
   import SelectionBar from './components/admin/SelectionBar.svelte'
   import ServerDown from './components/ServerDown.svelte'
-  import SettingsDialog from './components/SettingsDialog.svelte'
   import SitePanel from './components/SitePanel.svelte'
   import StatsDialog from './components/StatsDialog.svelte'
-  import StickerBar from './components/admin/StickerBar.svelte'
+  import TemplateBar from './components/paint/TemplateBar.svelte'
   import Toolbar from './components/paint/Toolbar.svelte'
   import WelcomeDialog from './components/welcome/WelcomeDialog.svelte'
   import {
@@ -25,7 +24,6 @@
     fetchMe,
     fetchPixelInfo,
     fetchReports,
-    resetBoard,
     savePseudo,
     sendReport,
     setBanned,
@@ -44,13 +42,21 @@
   import { quotaAt } from './lib/quota'
   import { loadSettings, saveSettings } from './lib/settings'
   import welcomeUrl from './assets/welcome.png' // tools/pixeltext.py, see docs/technical.md
-  import { fillZones, layPicture, readImage } from './lib/stamp'
-  import { STICKERS, stickerPicture } from './lib/stickers'
+  import { fillZones, layPicture, readImage, type Picture } from './lib/stamp'
+  import {
+    loadTemplate,
+    pixelate,
+    saveTemplate,
+    templateColor,
+    type Template,
+    type TemplateChange,
+  } from './lib/template'
 
   const RETRY_MS = 2000 // server unreachable on load: retry
   // A failure shorter than this (a retry that works, a connection dropped while the phone was asleep) shows no error.
   const DOWN_DELAY_MS = 3000
   const INFO_DELAY_MS = 200 // a pixel's history loads after a short pause on it
+  const TEMPLATE_WIDTH = 100 // board pixels: a new template's width at most (a photo is thousands wide)
 
   let canvas: HTMLCanvasElement
   let minimap: HTMLCanvasElement
@@ -58,7 +64,6 @@
   let toolbar = $state<{ toggle: () => Promise<void>; close: () => void }>()
   let help: { open: () => void }
   let about: { open: () => void }
-  let settingsDialog: { open: () => void }
   let accountDialog: { open: () => void }
   let welcome: { open: (pseudo: string) => void }
   let adminDialog = $state<{ open: () => void }>()
@@ -83,14 +88,17 @@
   let down = $state(0) // when the server became unreachable on load (retried every RETRY_MS); 0: reachable
   let message = $state('') // screen reader announcement
   let selection = $state<{ rects: Rect[]; corner: Point | null } | null>(null) // moderation: zones to paint over
-  let sticker = $state<number | null>(null) // moderation: the sticker a click pastes (index in STICKERS), null: off
-  let stickerStatus = $state('')
+  // The player's template, and the image it was made from: resizing starts from it (after a reload, from the template).
+  let template = $state.raw<(Template & { source: Picture }) | null>(null)
+  let templateOpen = $state(false)
+  let editStart = $state.raw<(Template & { source: Picture }) | null>(null) // as it was before this edit; null: new
   let half = { w: 0, h: 0 } // half the world's size, once the configuration loads
 
   let colors: string[] = [] // flattened palette, filled when the configuration loads
   const limits = $derived(cfg?.quota.refillMs ? cfg.quota : null)
   const shownInfo = $derived(info && isHovered(info) ? info : null)
   const shownColor = $derived(shownInfo ? colors[shownInfo.c] : null)
+  const wanted = $derived(template && templateColor(template, hover ?? center))
   const providers = $derived(cfg?.auth ?? []) // sign-in services; none: anyone paints
   const auth = $derived(providers.length > 0)
   const needsAccount = $derived(auth && !user?.pseudo) // sign-in on: painting needs a pseudo
@@ -105,7 +113,8 @@
     world?.setGrid(on)
   })
   $effect(() => {
-    document.documentElement.style.setProperty('--ui-scale', String(settings.scale))
+    const t = template // read first, as above
+    world?.setTemplate(t && !t.hidden ? t : null)
   })
   $effect(() => {
     const v = canPaint // read first: `world?.` would skip it, and the effect would never re-run
@@ -137,7 +146,9 @@
       if (!speak || !isHovered(i)) return
       const changes = i.changes ? `, ${plural(i.changes, 'changement')}` : ''
       const by = i.by ? `, par ${i.by}` : ''
-      announce(`${String(i.x)}, ${String(i.y)} : ${colorName(colors[i.c])}${changes}${by}`)
+      const want = template && templateColor(template, i)
+      const model = want ? `, modèle : ${colorName(want)}` : ''
+      announce(`${String(i.x)}, ${String(i.y)} : ${colorName(colors[i.c])}${changes}${by}${model}`)
     } catch {
       // harmless: the info comes back on the next hover
     }
@@ -201,7 +212,6 @@
 
   /** Moderation: clicks and drags on the board draw zones until `stopSelecting`. */
   function startSelecting() {
-    pickSticker(null)
     world?.setSelecting(true)
     selection = { rects: [], corner: null }
     setTimeout(() => canvas.focus()) // after the dialog gives the focus back: the arrows move the cursor
@@ -212,46 +222,85 @@
     world?.setSelecting(false)
   }
 
-  async function stamp(file: Blob, x: number, y: number) {
-    let img
-    try {
-      img = await readImage(file)
-    } catch {
-      return 'Image illisible'
-    }
-    const refusal = await layPicture(img, x, y, half, colors)
-    if (!refusal) world?.jumpTo(x, y)
+  /** Moderation: lays the welcome image (the cat and « Salut ! ») back on 0, 0, where the view opens. */
+  async function layWelcome() {
+    const img = await readImage(await (await fetch(welcomeUrl)).blob())
+    const refusal = await layPicture(img, 0, 0, half, colors)
+    if (!refusal) world?.jumpTo(0, 0)
     return refusal
   }
 
-  /** Moderation: the sticker a click pastes, shown on the board under the pointer; null: back to painting. */
-  function pickSticker(i: number | null) {
-    sticker = i
-    world?.setGhost(i === null ? null : stickerPicture(STICKERS[i]))
+  function setTemplate(t: (Template & { source: Picture }) | null) {
+    template = t
+    saveTemplate(t)
   }
 
-  /** Moderation: lays the welcome image (the cat and « Salut ! ») back on 0, 0, where the view opens. */
-  async function layWelcome() {
-    return stamp(await (await fetch(welcomeUrl)).blob(), 0, 0)
+  /** A new template, from any image: sized down, in palette colours, centred on the view, to be placed. */
+  async function importTemplate(file: File) {
+    let source
+    try {
+      source = await readImage(file)
+    } catch {
+      return 'Image illisible'
+    }
+    const picture = pixelate(source, Math.min(source.width, TEMPLATE_WIDTH), colors)
+    const [x, y] = [center.x - (picture.width >> 1), center.y - (picture.height >> 1)]
+    setTemplate({ source, picture, x, y, placing: true, hidden: false })
+    announce('Modèle ajouté : place-le sur la toile, puis valide')
+    return null
   }
 
-  function startStickers() {
-    stopSelecting()
-    pickSticker(0)
-    stickerStatus = ''
-    setTimeout(() => canvas.focus()) // after the dialog gives the focus back: Enter pastes
+  function changeTemplate({ width, ...change }: TemplateChange) {
+    const t = template as Template & { source: Picture } // the bar only changes the template it shows
+    const resized = width && width !== t.picture.width
+    const picture = resized ? pixelate(t.source, Math.min(width, 2 * half.w), colors) : t.picture
+    setTemplate({ ...t, ...change, picture })
+    if (resized) announce(`Modèle de ${String(picture.width)} × ${String(picture.height)} pixels`)
+    if (change.placing === false) announce(`Modèle posé en ${String(t.x)}, ${String(t.y)}`)
   }
 
-  async function paste(i: number, x: number, y: number) {
-    const s = STICKERS[i]
-    stickerStatus =
-      (await layPicture(stickerPicture(s), x, y, half, colors)) ?? `${s.name} collé en ${String(x)}, ${String(y)}`
-    announce(stickerStatus)
+  /** Opens the template bar: with a template, shown and back to being placed, by hand. */
+  function openTemplate() {
+    templateOpen = true
+    editStart = template
+    if (template) setTemplate({ ...template, placing: true, hidden: false })
+  }
+
+  /** Closes the template bar (« Valider », the cross, Escape); placing, lays the template where it is. */
+  function closeTemplate() {
+    if (template?.placing) changeTemplate({ placing: false })
+    templateOpen = false
+  }
+
+  /** « Annuler »: the template as it was before this edit; a new one goes away. */
+  function cancelTemplate() {
+    setTemplate(editStart)
+    templateOpen = false
+    announce(editStart ? 'Modifications annulées' : 'Modèle retiré')
+  }
+
+  /** « Supprimer »: ends the edit without a template. */
+  function removeTemplate() {
+    setTemplate(null)
+    templateOpen = false
+    announce('Modèle supprimé')
+  }
+
+  /** The eye (or M): hides or shows the laid template; not while it is being edited. */
+  function toggleTemplate() {
+    if (!template || templateOpen) return
+    setTemplate({ ...template, hidden: !template.hidden })
+    announce(template.hidden ? 'Modèle masqué' : 'Modèle affiché')
+  }
+
+  /** Placing: a click (or Enter) off the template centres it there. */
+  function moveTemplate(t: Template, x: number, y: number) {
+    changeTemplate({ x: x - (t.picture.width >> 1), y: y - (t.picture.height >> 1) })
+    announce(`Modèle centré en ${String(x)}, ${String(y)}`)
   }
 
   /** The flag: the next click on the board picks the drawing to report; again: gives up. */
   function toggleAiming() {
-    pickSticker(null)
     aiming = !aiming
     if (!aiming) return
     announce('Clique sur le dessin à signaler')
@@ -273,7 +322,7 @@
           moveCursor(0, 0) // first press: shows the cursor
         else if (selection) world.mark(world.hover)
         else if (aiming) report(world.hover)
-        else if (sticker !== null) void paste(sticker, world.hover.x, world.hover.y)
+        else if (template?.placing) moveTemplate(template, world.hover.x, world.hover.y)
         else place(world.hover.x, world.hover.y)
         break
       case 'zoomIn':
@@ -291,6 +340,9 @@
       case 'palette':
         void toolbar?.toggle()
         break
+      case 'template':
+        toggleTemplate()
+        break
       case 'help':
         help.open()
         break
@@ -301,7 +353,7 @@
         else if (selection) stopSelecting()
         else {
           aiming = false
-          pickSticker(null)
+          closeTemplate()
         }
         break
     }
@@ -337,7 +389,7 @@
       w.onPlace = (x, y) => {
         paletteOpen = false // a click on the board closes the palette
         if (aiming) report({ x, y })
-        else if (sticker !== null) void paste(sticker, x, y)
+        else if (template?.placing) moveTemplate(template, x, y)
         else place(x, y)
       }
       w.onSelect = () => {
@@ -346,7 +398,14 @@
       w.onView = (p) => {
         if (p.x !== center.x || p.y !== center.y) center = p
       }
+      w.onTemplateChange = (x, y, width) => {
+        changeTemplate({ x, y, width })
+      }
       w.setMinimap(minimap)
+      void loadTemplate(colors).then((t) => {
+        if (!t) return
+        template = { ...t, placing: false, source: t.picture } // left while placing: laid where it was
+      })
       live = new Live({
         onOpen: () => {
           lost = 0
@@ -358,10 +417,6 @@
           if (isHovered({ x, y })) loadInfo() // the targeted pixel just changed
         },
         onQuota: (n) => (quota = { n, at: Date.now() }),
-        onReset: () => {
-          w.reload()
-          announce("La toile vient d'être effacée")
-        },
       })
       live.connect()
     } catch {
@@ -412,7 +467,6 @@
 <canvas class="panel minimap" bind:this={minimap} hidden={!cfg} aria-hidden="true"></canvas>
 <HelpDialog bind:this={help} />
 <AboutDialog bind:this={about} onwelcome={() => welcome.open(user?.pseudo ?? '')} />
-<SettingsDialog bind:this={settingsDialog} bind:settings />
 <AccountDialog
   bind:this={accountDialog}
   {user}
@@ -443,7 +497,7 @@
     onadmin={() => adminDialog?.open()}
   />
   {#if cfg}
-    <PixelPanel position={hover ?? center} info={shownInfo} color={shownColor} {now} />
+    <PixelPanel position={hover ?? center} info={shownInfo} color={shownColor} {now} {wanted} />
   {/if}
 </div>
 
@@ -464,14 +518,8 @@
       onjump={(x: number, y: number) => world?.jumpTo(x, y)}
       onselect={startSelecting}
       onban={setBanned}
-      onstamp={stamp}
-      onstickers={startStickers}
-      onreset={resetBoard}
       onwelcome={layWelcome}
     />
-    {#if sticker !== null}
-      <StickerBar picked={sticker} status={stickerStatus} onpick={pickSticker} ondone={() => pickSticker(null)} />
-    {/if}
     {#if selection}
       {@const sel = selection}
       <SelectionBar
@@ -479,10 +527,25 @@
         corner={sel.corner}
         colorName={colorName(conf.palette.flat()[color])}
         onfill={() => fillZones(sel.rects, color, (left) => world?.setRects(left))}
+        onerase={() => fillZones(sel.rects, 0, (left) => world?.setRects(left))}
         onclear={() => world?.setRects([])}
         ondone={stopSelecting}
       />
     {/if}
+  {/if}
+  {#if templateOpen}
+    <TemplateBar
+      {template}
+      existing={editStart !== null}
+      onimport={importTemplate}
+      onresize={(width: number) => {
+        changeTemplate({ width })
+      }}
+      oncancel={cancelTemplate}
+      onvalidate={closeTemplate}
+      onremove={removeTemplate}
+      onclose={closeTemplate}
+    />
   {/if}
   {#if auth}
     <ReportDialog bind:this={reportDialog} onsend={sendReport} />
@@ -503,7 +566,6 @@
     grid={settings.grid}
     ongrid={() => (settings.grid = !settings.grid)}
     ondownload={() => downloadDialog?.open()}
-    onsettings={() => settingsDialog.open()}
     onhelp={() => help.open()}
     onreport={auth ? toggleAiming : undefined}
     {aiming}
@@ -517,6 +579,13 @@
     quota={needsAccount ? null : limits}
     snapshot={quota}
     {now}
+    template={templateOpen}
+    ontemplate={() => {
+      if (templateOpen) closeTemplate()
+      else openTemplate()
+    }}
+    hidden={template?.hidden}
+    onhide={template ? toggleTemplate : undefined}
   />
 {/if}
 

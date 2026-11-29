@@ -49,11 +49,11 @@
   /* Always inside the screen, 16 px from its edges, scrolling when taller. The panel is zoomed by the
      interface size setting: the screen size is divided by it. */
   :global(.modal) {
-    max-width: min(440px, calc((100vw - 32px) / var(--ui-scale, 1)));
+    max-width: min(440px, calc((100vw - 32px) / var(--panel-zoom, 1)));
     line-height: 1.4;
   }
   .body {
-    max-height: calc((100dvh - 32px) / var(--ui-scale, 1));
+    max-height: calc((100dvh - 32px) / var(--panel-zoom, 1));
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 16px 18px;
