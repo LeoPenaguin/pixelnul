@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.8.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.7.1...v0.8.0) (2026-11-29)
+
+
+### Features
+
+* **web:** add a personal template to paint by ([#40](https://github.com/LeoPenaguin/pixelnul/issues/40)) ([d7517a4](https://github.com/LeoPenaguin/pixelnul/commit/d7517a4b4b617bde0501a39524344861e2694172))
+* **web:** replace the welcome tour with a single dialog ([#42](https://github.com/LeoPenaguin/pixelnul/issues/42)) ([26c6eda](https://github.com/LeoPenaguin/pixelnul/commit/26c6edadf139a651e785dee1722e20756f25bf51))
+
 ## [0.7.1](https://github.com/LeoPenaguin/pixelnul/compare/v0.7.0...v0.7.1) (2026-11-28)
 
 
