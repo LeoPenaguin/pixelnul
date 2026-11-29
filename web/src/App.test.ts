@@ -498,6 +498,19 @@ describe('template', () => {
     ctx.fillRect(1, 0, 1, 1)
     return new File([await canvas.convertToBlob()], 'logo.png', { type: 'image/png' })
   }
+  /** A 12 × 12 sprite blown up to 10 px a pixel. */
+  async function blownUp() {
+    const canvas = new OffscreenCanvas(120, 120)
+    const ctx = canvas.getContext('2d')!
+    let s = 3
+    for (let y = 0; y < 12; y++)
+      for (let x = 0; x < 12; x++) {
+        s = (s * 16807) % 2147483647
+        ctx.fillStyle = ['#000000', '#E52521', '#FFFFFF'][s % 3]
+        ctx.fillRect(x * 10, y * 10, 10, 10)
+      }
+    return new File([await canvas.convertToBlob()], 'sprite.png', { type: 'image/png' })
+  }
   const saved = () =>
     JSON.parse(localStorage.getItem('pixels:template') ?? 'null') as { x: number; hidden: boolean } | null
 
@@ -550,6 +563,14 @@ describe('template', () => {
     await page.getByRole('button', { name: 'Modèle' }).click()
     await page.getByRole('button', { name: 'Modèle' }).click() // no template: the bar just closes
     await expect.element(page.getByLabelText('Choisir une image')).not.toBeInTheDocument()
+  })
+
+  test('blown-up pixel art comes back at its own pixels', async () => {
+    await start()
+    await page.getByRole('button', { name: 'Modèle' }).click()
+    await userEvent.upload(page.getByLabelText('Choisir une image'), await blownUp())
+    await announced('Pixel art de 12 × 12 pixels retrouvé : place-le sur la toile, puis valide')
+    await expect.element(page.getByText('12 × 12')).toBeVisible()
   })
 
   test('one laid before: edited again, cancelled back, hidden by the eye or M, laid with Escape, deleted', async () => {
