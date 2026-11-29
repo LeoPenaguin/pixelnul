@@ -31,7 +31,7 @@
     left: 50%;
     translate: -50% 0;
     width: max-content; /* left: 50% alone would cap it at half the screen */
-    max-width: calc((100vw - 40px) / var(--panel-zoom, 1));
+    max-width: calc(100vw - 40px);
     padding: 10px 12px;
     animation: drop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoots a little: hard to miss */
   }

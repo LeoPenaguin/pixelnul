@@ -36,7 +36,7 @@
       rel="noopener noreferrer">{`Version ${VERSION}`}</a
     >
   </p>
-  <!-- Bottom right, like the welcome tour's own buttons. -->
+  <!-- Bottom right, like the welcome dialog's button. -->
   <div class="mt-4 flex justify-end">
     <Button
       onclick={() => {

@@ -56,10 +56,9 @@
   /* Positioned by App, in the top-left column. One row: brand, links, then the account. */
   .site {
     position: static;
-    /* The panel is zoomed by the interface size setting: divide the screen width by it. */
-    max-width: calc((100vw - 24px) / var(--panel-zoom, 1));
+    max-width: calc(100vw - 24px);
     display: flex;
-    flex-wrap: wrap; /* enlarged interface on a phone: the links go to a second line, never off-screen */
+    flex-wrap: wrap; /* on a phone: the links go to a second line, never off-screen */
     align-items: center;
     gap: 8px;
     padding: 4px 4px 4px 10px;

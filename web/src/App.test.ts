@@ -218,7 +218,7 @@ describe('accounts', () => {
     await page.getByRole('textbox', { name: 'Pseudo' }).fill('Minou')
     await page.getByRole('button', { name: 'Enregistrer' }).click()
     await announced('Bienvenue Minou, tu peux peindre')
-    await expect.element(page.getByRole('heading', { name: 'Choisis ta couleur' })).toBeVisible()
+    await expect.element(page.getByRole('heading', { name: 'Salut Minou !' })).toBeVisible()
     expect(FakeWebSocket.instances).toHaveLength(2)
     FakeWebSocket.last.open()
     click(10, 10)
@@ -742,23 +742,11 @@ describe('keyboard', () => {
     await userEvent.keyboard('{Escape}')
   })
 
-  test('the welcome tour replays before the board loads, without the toolbar copy', async () => {
-    configResponse = () => new Promise<Response>(() => undefined)
-    const screen = await render(App)
-    await page.getByRole('button', { name: 'À propos' }).click()
-    await page.getByRole('button', { name: 'Revoir la présentation' }).click()
-    await expect.element(page.getByRole('heading', { name: 'Choisis ta couleur' })).toBeVisible()
-    expect(document.querySelector('.shot .toolbar')).toBeNull() // the palette is not loaded
-    await userEvent.keyboard('{Escape}')
-    await screen.unmount()
-  })
-
-  test('the about dialog replays the welcome tour', async () => {
+  test('the about dialog replays the welcome', async () => {
     await start()
     await page.getByRole('button', { name: 'À propos' }).click()
     await page.getByRole('button', { name: 'Revoir la présentation' }).click()
-    await expect.element(page.getByRole('heading', { name: 'Choisis ta couleur' })).toBeVisible()
-    expect(document.querySelector('.scene .tool')).not.toBeNull() // the palette is loaded: the toolbar shows
+    await expect.element(page.getByRole('heading', { name: 'Bienvenue !' })).toBeVisible()
     await userEvent.keyboard('{Escape}')
   })
 
