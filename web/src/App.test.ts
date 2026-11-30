@@ -287,7 +287,7 @@ describe('accounts', () => {
     })
     press('Enter') // shows the cursor on 0, 0
     press('Enter')
-    await expect.element(page.getByText('Premier coin en 0, 0 : choisis le coin opposé')).toBeVisible()
+    await expect.element(page.getByText('Premier coin en 0, 0 : choisir le coin opposé')).toBeVisible()
     press('ArrowRight')
     press('ArrowRight')
     press('ArrowDown')
@@ -330,7 +330,7 @@ describe('accounts', () => {
     drag('pointerup', cx + 37)
     await expect.element(page.getByText('1 zone · 2 pixels')).toBeVisible()
     await page.getByRole('button', { name: 'Retirer les zones' }).click()
-    await expect.element(page.getByText(/Glisse sur la toile/)).toBeVisible()
+    await expect.element(page.getByText(/Glisser sur la toile/)).toBeVisible()
     drag('pointerdown', cx + 31)
     drag('pointerup', cx + 31)
     drag('pointerdown', cx + 37)
@@ -422,21 +422,21 @@ describe('accounts', () => {
     await start()
     const flag = page.getByRole('button', { name: 'Signaler un dessin' })
     await flag.click()
-    await announced('Clique sur le dessin à signaler')
+    await announced('Cliquer sur le dessin à signaler')
     await expect.element(flag).toHaveAttribute('aria-pressed', 'true')
     await page.getByRole('button', { name: 'Fermer' }).click()
-    await expect.element(page.getByText('Clique sur le dessin à signaler.')).not.toBeInTheDocument()
+    await expect.element(page.getByText('Cliquer sur le dessin à signaler.')).not.toBeInTheDocument()
     await flag.click()
     await flag.click() // again: gives up
     await expect.element(flag).toHaveAttribute('aria-pressed', 'false')
     await flag.click()
     press('Escape')
-    await expect.element(page.getByText('Clique sur le dessin à signaler.')).not.toBeInTheDocument()
+    await expect.element(page.getByText('Cliquer sur le dessin à signaler.')).not.toBeInTheDocument()
     await flag.click()
     const r = board().getBoundingClientRect()
     click(r.left + r.width / 2, r.top + r.height / 2)
     await expect.element(page.getByText(/^Le dessin autour de/)).toBeVisible()
-    await expect.element(page.getByText('Clique sur le dessin à signaler.')).not.toBeInTheDocument()
+    await expect.element(page.getByText('Cliquer sur le dessin à signaler.')).not.toBeInTheDocument()
     for (const [status, text] of [
       [429, "Trop de signalements d'affilée, réessaie dans une minute"],
       [503, 'Impossible pour le moment'],

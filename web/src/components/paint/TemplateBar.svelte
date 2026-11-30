@@ -36,7 +36,7 @@
 {:else}
   {@const w = template.picture.width}
   <!-- No cross: « Annuler » and « Valider » end it (Escape lays it too). -->
-  <TopBar label="Modèle" text="Glisse pour déplacer, tire un coin pour redimensionner.">
+  <TopBar label="Modèle" text="Glisser pour déplacer, tirer un coin pour redimensionner.">
     <span class="sr-only">Au clavier : Entrée centre le modèle sur le curseur.</span>
     <div class="flex items-center rounded-md border-2 border-foreground" role="group" aria-label="Taille">
       <Button

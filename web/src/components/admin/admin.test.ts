@@ -104,11 +104,11 @@ describe('SelectionBar', () => {
 
   test('says how to draw, then the pending corner, then what is selected', async () => {
     const screen = await render(SelectionBar, props())
-    await expect.element(screen.getByText(/Glisse sur la toile/)).toBeVisible()
+    await expect.element(screen.getByText(/Glisser sur la toile/)).toBeVisible()
     await expect.element(screen.getByRole('button', { name: 'Remplir en Noir' })).toBeDisabled()
     await expect.element(screen.getByRole('button', { name: 'Retirer les zones' })).toBeDisabled()
     await screen.rerender({ corner: { x: 2, y: -1 } })
-    await expect.element(screen.getByText('Premier coin en 2, -1 : choisis le coin opposé')).toBeVisible()
+    await expect.element(screen.getByText('Premier coin en 2, -1 : choisir le coin opposé')).toBeVisible()
     await screen.rerender({
       corner: null,
       rects: [

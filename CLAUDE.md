@@ -102,6 +102,8 @@ Claude may edit files and create a local branch on its own. Everything below nee
 
 ## UI conventions
 
+Tone of voice (when to use `tu`, the infinitive or neither) and the look are in [docs/10-brand.md](docs/10-brand.md).
+
 - Text buttons always have the ink border and hard shadow (`default` variant). A bar or dialog has at most one main action, in `variant="primary"` (accent fill); destructive actions use `destructive`.
 - `ghost` is only for icon buttons sitting flat in a panel (toolbar, navigation, palette) and the site panel's links. Never for a text action: without a border it does not read as a button.
 - Closing is the round cross in the corner (`CloseButton`), on dialogs and on board bars alike, plus Escape. No « Fermer » / « Terminer » / « Annuler » text button just to close.
