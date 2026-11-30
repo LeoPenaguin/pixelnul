@@ -129,3 +129,12 @@ label:has(input[type='radio']) {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* Key caps in the help and the welcome (on a <Kbd>): lime, ink frame, small hard shadow, monospace. */
+.cap {
+  margin-bottom: 2px;
+  background: var(--highlight);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: var(--text-xs);
+}

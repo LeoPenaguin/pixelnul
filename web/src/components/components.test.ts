@@ -2,6 +2,7 @@ import { describe, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 import type { Stats } from '../lib/api'
+import { PSEUDO_RULE } from '../lib/pseudo'
 import { config, stubFetch } from '../test/fakes'
 import '../app.css' // the dialog overlay needs its size to be clicked
 import AboutDialog from './AboutDialog.svelte'
@@ -77,7 +78,8 @@ describe('HelpDialog', () => {
     await expect.element(dialog).not.toBeInTheDocument()
     screen.component.open()
     await expect.element(page.getByRole('heading', { name: 'Raccourcis clavier' })).toBeVisible()
-    await expect.element(page.getByText('Déplacer de 10 pixels')).toBeVisible()
+    await expect.element(page.getByRole('heading', { name: 'Se déplacer' })).toBeVisible()
+    await expect.element(page.getByText('Aller 10 pixels plus loin')).toBeVisible()
     await page.getByRole('button', { name: 'Fermer' }).click()
     await expect.element(dialog).not.toBeInTheDocument()
 
@@ -87,7 +89,7 @@ describe('HelpDialog', () => {
     await expect.element(dialog).not.toBeInTheDocument()
 
     screen.component.open()
-    await page.getByRole('heading').click() // inside the dialog: stays open
+    await page.getByRole('heading', { name: 'Raccourcis clavier' }).click() // inside the dialog: stays open
     await expect.element(dialog).toBeVisible()
     const overlay = document.querySelector<HTMLElement>('[data-slot=dialog-overlay]')!
     await userEvent.click(overlay, { position: { x: 5, y: 5 } }) // outside
@@ -240,7 +242,17 @@ describe('AccountDialog', () => {
       user: { id: 'u1', pseudo: 'Minou', admin: false, banned: false, provider: 'google' },
     })
     screen.component.open()
-    await expect.element(screen.getByRole('textbox', { name: 'Pseudo' })).toHaveValue('Minou')
+    const input = screen.getByRole('textbox', { name: 'Pseudo' })
+    const save = screen.getByRole('button', { name: 'Enregistrer' })
+    await expect.element(input).toHaveValue('Minou')
+    await expect.element(input).toHaveAccessibleDescription('3 à 20 caractères, commence par une lettre')
+    await expect.element(save).toBeDisabled() // unchanged
+    await input.fill('1abc')
+    await expect.element(input).toHaveAccessibleDescription(PSEUDO_RULE) // the full rule
+    await expect.element(save).toBeDisabled()
+    await input.fill('Minette')
+    await expect.element(save).toBeEnabled()
+    await input.fill('Minou')
     await expect.element(screen.getByText('Connecté avec Google')).toBeVisible()
     await screen.rerender({ user: { id: 'u1', pseudo: 'Minou', admin: false, banned: false, provider: 'gone' } })
     await expect.element(screen.getByText(/Connecté avec/)).not.toBeInTheDocument()
@@ -249,11 +261,16 @@ describe('AccountDialog', () => {
     await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
 
     screen.component.open()
-    await screen.getByRole('button', { name: 'Supprimer mon compte' }).click()
+    const remove = screen.getByRole('button', { name: 'Supprimer mon compte' })
+    await remove.click()
+    await expect
+      .element(screen.getByRole('alert'))
+      .toHaveTextContent('Supprimer ton compte ? Ton pseudo disparaît. Tes pixels restent sur la toile, sans nom.')
+    await expect.element(screen.getByRole('button', { name: 'Annuler' })).toHaveFocus() // the safe choice
     await screen.getByRole('button', { name: 'Annuler' }).click()
-    await screen.getByRole('button', { name: 'Supprimer mon compte' }).click()
-    await expect.element(screen.getByText(/Tes pixels restent sur la toile/)).toBeVisible()
-    await screen.getByRole('button', { name: 'Supprimer définitivement' }).click()
+    await expect.element(remove).toHaveFocus() // back where it was
+    await remove.click()
+    await screen.getByRole('button', { name: 'Supprimer', exact: true }).click()
     expect(p.ondelete).toHaveBeenCalledOnce()
     await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
   })
@@ -265,7 +282,7 @@ describe('AboutDialog', () => {
     screen.component.open()
     await expect.element(screen.getByRole('heading', { name: 'À propos' })).toBeVisible()
     await expect
-      .element(screen.getByRole('link', { name: 'Le code source' }))
+      .element(screen.getByRole('link', { name: 'Code source sur GitHub' }))
       .toHaveAttribute('href', 'https://github.com/LeoPenaguin/pixelnul')
   })
 
@@ -281,7 +298,7 @@ describe('AboutDialog', () => {
     const screen = await render(AboutDialog, { onwelcome: vi.fn() })
     screen.component.open()
     await expect
-      .element(screen.getByRole('link', { name: 'Soutenir pixelnul' }))
+      .element(screen.getByRole('link', { name: 'Offrir un café sur Ko-fi' }))
       .toHaveAttribute('href', 'https://ko-fi.com/pixelnul')
   })
 
@@ -314,12 +331,12 @@ describe('DownloadDialog', () => {
     )
     const screen = await render(DownloadDialog, { width: 1280, height: 720, ondownload })
     screen.component.open()
-    await expect.element(screen.getByText(/1280 × 720 pixels/)).toBeVisible()
-    const x3 = screen.getByRole('radio', { name: '×3' })
+    // Each option says the image size it gives.
+    await expect.element(screen.getByRole('radio', { name: '×1 1280 × 720' })).toBeChecked()
+    const x3 = screen.getByRole('radio', { name: '×3 3840 × 2160' })
     await x3.click()
     await x3.click() // the chosen option again: stays chosen
-    await expect.element(screen.getByText(/3840 × 2160 pixels/)).toBeVisible()
-    const button = screen.getByRole('button', { name: 'Télécharger' })
+    const button = screen.getByRole('button', { name: 'Télécharger · 3840 × 2160' })
     const status = screen.getByRole('status')
     await button.click()
     expect(ondownload).toHaveBeenCalledWith(3)
@@ -345,7 +362,7 @@ describe('StatsDialog', () => {
     pixels: 921_600,
     online: 3,
     visitors: 42,
-    hottest: { x: -4, y: 7, changes: 12 },
+    hottest: { x: -4, y: 7, changes: 12, c: 2 },
     colors: [900_000, 30, 10, 0, 60],
     hours: [...Array<number>(22).fill(0), 5, 1],
     top: [
@@ -362,20 +379,27 @@ describe('StatsDialog', () => {
     await screen.component.open()
     await expect.element(screen.getByText('1 234', { exact: true })).toBeVisible()
     await expect.element(screen.getByText('< 0,1 %')).toBeVisible() // 5 of 921,600 painted: not "0 %"
-    await expect.element(screen.getByText('connectés')).toBeVisible()
-    await expect.element(screen.getByText("visiteurs aujourd'hui")).toBeVisible()
+    await expect.element(screen.getByText('en ligne')).toBeVisible()
+    await expect.element(screen.getByText("visiteurs aujourd'hui")).toBeInTheDocument() // « visiteurs » for screen readers only
     await expect.element(screen.getByText('6 pixels en 24 h')).toBeVisible()
     document.querySelectorAll('.slot')[22].dispatchEvent(new MouseEvent('mouseenter'))
     await expect.element(screen.getByText(/: 5 pixels$/)).toBeVisible()
     document.querySelector('.hours')?.dispatchEvent(new MouseEvent('mouseleave'))
     await expect.element(screen.getByText('6 pixels en 24 h')).toBeVisible()
-    // Largest first, white left out, empty colours too.
-    expect([...document.querySelectorAll('.colors .name')].map((n) => n.textContent)).toEqual(['Vert', 'Noir', 'Rouge'])
+    // Largest first, white left out, empty colours too; each segment of the bar named.
+    expect([...document.querySelectorAll('.colors li')].map((n) => n.textContent.trim())).toEqual([
+      'Vert 60 %',
+      'Noir 30 %',
+      'Rouge 10 %',
+    ])
+    const stack = screen.getByRole('group', { name: 'Répartition des couleurs' })
+    await expect.element(stack.getByRole('img', { name: 'Vert 60 %' })).toBeVisible()
+    await expect.element(stack.getByRole('img', { name: 'Rouge 10 %' })).toBeVisible()
     expect([...document.querySelectorAll('.top li')].map((n) => n.textContent)).toEqual([
       '1 Minou 12 pixels',
       '2 Pixel 1 pixel',
     ])
-    await expect.element(screen.getByText('-4, 7 · peint 12 fois')).toBeVisible()
+    await expect.element(screen.getByText('-4, 7 · repeint 12 fois')).toBeVisible()
     await screen.getByRole('button', { name: 'Y aller' }).click()
     expect(onjump).toHaveBeenCalledWith(-4, 7)
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument() // closed
@@ -395,10 +419,9 @@ describe('StatsDialog', () => {
       })
     await screen.component.open()
     await expect.element(screen.getByText("Rien n'a encore été peint.")).toBeVisible()
-    await expect.element(screen.getByText('connecté', { exact: true })).toBeVisible()
-    await expect.element(screen.getByText("visiteur aujourd'hui")).toBeVisible()
     await expect.element(screen.getByText('0 %', { exact: true })).toBeVisible()
-    await expect.element(screen.getByText('0 pixel en 24 h')).toBeVisible()
+    await expect.element(screen.getByText('Calme plat depuis 24 h.')).toBeVisible()
+    await expect.element(screen.getByText('maintenant')).not.toBeInTheDocument() // no empty chart
     await expect.element(screen.getByText('Pixel le plus disputé')).not.toBeInTheDocument()
     await expect.element(screen.getByText("Meilleurs peintres aujourd'hui")).not.toBeInTheDocument()
 

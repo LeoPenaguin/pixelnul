@@ -1,15 +1,18 @@
-<!-- World statistics: key figures (visitors included), activity over the last 24 hours, colours on the board, the most disputed pixel. -->
+<!-- World statistics: key figures (visitors included), activity over the last 24 hours, colours on the board, the
+     best painters of the day, the most disputed pixel. Nothing moves, so nothing to tone down for reduced motion. -->
 <script lang="ts">
   import { fetchStats, type Stats } from '../lib/api'
   import { colorName } from '../lib/colors'
   import { fmt, plural } from '../lib/format'
+  import { colorShares, hourLabel, paintedShare, pct } from '../lib/stats'
+  import Swatch from './paint/Swatch.svelte'
   import Modal from './shared/Modal.svelte'
   import { Button } from './ui/button'
 
   type Props = { colors: string[]; onjump: (x: number, y: number) => void }
   const { colors, onjump }: Props = $props()
 
-  const TOP_COLORS = 8 // the rest is too small to read as bars
+  const LISTED_COLORS = 8 // under the bar; the rest is too small to be worth a line
 
   let modal: { open: () => void; close: () => void }
   let stats = $state<Stats | null>(null)
@@ -26,25 +29,6 @@
       failed = true
     }
   }
-
-  /** "14 h": the hour of the i-th bar, the last one being the current hour. */
-  const hourLabel = (i: number) => `${String((new Date().getHours() - 23 + i + 24) % 24)} h`
-
-  /** Share of the board painted, to 0.1 %; a few pixels do not read as "0 %". */
-  function paintedShare(s: Stats) {
-    const pct = Math.round((s.painted / s.pixels) * 1000) / 10
-    return s.painted && !pct ? '< 0,1 %' : `${pct.toLocaleString('fr-FR')} %`
-  }
-
-  // Painted colours only (white is mostly the empty background), largest first.
-  function topColors(s: Stats) {
-    const shown = s.colors.map((count, c) => ({ c, count })).filter((e) => e.c !== 0 && e.count > 0)
-    const total = shown.reduce((a, e) => a + e.count, 0)
-    return shown
-      .sort((a, b) => b.count - a.count)
-      .slice(0, TOP_COLORS)
-      .map((e) => ({ ...e, share: e.count / total }))
-  }
 </script>
 
 <Modal bind:this={modal} title="Statistiques">
@@ -56,55 +40,65 @@
     {@const s = stats}
     {@const maxHour = Math.max(1, ...s.hours)}
     {@const dayTotal = s.hours.reduce((a, b) => a + b, 0)}
-    {@const top = topColors(s)}
+    {@const shares = colorShares(s.colors)}
     <div class="tiles">
-      <div class="tile"><span class="big">{fmt(s.placed)}</span><span>pixels posés</span></div>
-      <div class="tile">
-        <span class="big">{paintedShare(s)}</span>
-        <span>de la toile peinte</span>
-      </div>
-      <div class="tile">
-        <span class="big">{fmt(s.online)}</span><span>{s.online > 1 ? 'connectés' : 'connecté'}</span>
-      </div>
+      <div class="tile first"><span class="big">{fmt(s.placed)}</span><span>pixels</span></div>
+      <div class="tile"><span class="big">{paintedShare(s)}</span><span>de la toile</span></div>
+      <div class="tile"><span class="big">{fmt(s.online)}</span><span>en ligne</span></div>
       <div class="tile">
         <span class="big">{fmt(s.visitors)}</span>
-        <span>{s.visitors > 1 ? "visiteurs aujourd'hui" : "visiteur aujourd'hui"}</span>
+        <span><span class="sr-only">visiteurs</span> aujourd'hui</span>
       </div>
     </div>
 
     <h3>Activité, dernières 24 h</h3>
-    <p class="hint caption" aria-hidden="true">
-      {hovered === null
-        ? `${plural(dayTotal, 'pixel')} en 24 h`
-        : `${hourLabel(hovered)} : ${plural(s.hours[hovered], 'pixel')}`}
-    </p>
-    <!-- Visual chart; screen readers get the summary below. -->
-    <div class="hours" aria-hidden="true" onmouseleave={() => (hovered = null)}>
-      {#each s.hours as n, i (i)}
-        <div class="slot" onmouseenter={() => (hovered = i)} role="presentation">
-          <div class="bar" style:height={`${String((n / maxHour) * 100)}%`}></div>
-        </div>
-      {/each}
-    </div>
-    <div class="axis" aria-hidden="true"><span>il y a 24 h</span><span>maintenant</span></div>
-    <p class="sr-only">
-      {`${plural(dayTotal, 'pixel posé')} ces dernières 24 heures, au plus ${plural(Math.max(...s.hours), 'pixel')} en une heure.`}
-    </p>
+    {#if dayTotal === 0}
+      <p class="hint note">Calme plat depuis 24 h.</p>
+    {:else}
+      <p class="hint caption" aria-hidden="true">
+        {hovered === null
+          ? `${plural(dayTotal, 'pixel')} en 24 h`
+          : `${hourLabel(hovered, new Date().getHours())} : ${plural(s.hours[hovered], 'pixel')}`}
+      </p>
+      <!-- Visual chart; screen readers get the summary below. -->
+      <div class="hours" aria-hidden="true" onmouseleave={() => (hovered = null)}>
+        {#each s.hours as n, i (i)}
+          <div class="slot" onmouseenter={() => (hovered = i)} role="presentation">
+            <div class="bar" style:height={`${String((n / maxHour) * 100)}%`}></div>
+          </div>
+        {/each}
+      </div>
+      <div class="axis" aria-hidden="true"><span>il y a 24 h</span><span>maintenant</span></div>
+      <p class="sr-only">
+        {`${plural(dayTotal, 'pixel posé')} ces dernières 24 heures, au plus ${plural(maxHour, 'pixel')} en une heure.`}
+      </p>
+    {/if}
 
     <h3>Couleurs sur la toile</h3>
-    {#if top.length}
-      <ul class="colors">
-        {#each top as { c, share } (c)}
+    {#if shares.length}
+      <div class="stack" role="group" aria-label="Répartition des couleurs">
+        {#each shares as { c, share } (c)}
+          {@const label = `${colorName(colors[c])} ${pct(share)}`}
+          <span
+            class="segment"
+            role="img"
+            aria-label={label}
+            title={label}
+            style:flex-grow={share}
+            style:background={colors[c]}
+          ></span>
+        {/each}
+      </div>
+      <ul class="colors" aria-label="Couleurs les plus présentes">
+        {#each shares.slice(0, LISTED_COLORS) as { c, share } (c)}
           <li>
+            <Swatch color={colors[c]} />
             <span class="name">{colorName(colors[c])}</span>
-            <span class="track">
-              <span class="share" style:width={`${String(share * 100)}%`} style:background={colors[c]}></span>
-            </span>
-            <span class="pct">{`${String(Math.round(share * 100))} %`}</span>
+            <span class="pct">{pct(share)}</span>
           </li>
         {/each}
       </ul>
-      <p class="hint note">Hors blanc, la couleur du fond.</p>
+      <p class="hint note">Hors blanc (le fond).</p>
     {:else}
       <p class="hint note">Rien n'a encore été peint.</p>
     {/if}
@@ -126,8 +120,10 @@
       {@const h = s.hottest}
       <h3>Pixel le plus disputé</h3>
       <div class="hot">
-        <span>{`${String(h.x)}, ${String(h.y)} · peint ${fmt(h.changes)} fois`}</span>
+        <Swatch color={colors[h.c]} class="size-6" />
+        <span>{`${String(h.x)}, ${String(h.y)} · repeint ${fmt(h.changes)} fois`}</span>
         <Button
+          class="ml-auto"
           size="sm"
           onclick={() => {
             modal.close()
@@ -145,38 +141,50 @@
   .note {
     margin: 0;
   }
-  /* Four in a row, fewer per row when the dialog is narrow (phone, enlarged interface). */
+  /* Four in a row; two by two on a phone. */
   .tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+    grid-template-columns: repeat(4, 1fr);
     gap: 8px;
+    margin-bottom: 4px;
+  }
+  @media (max-width: 480px) {
+    .tiles {
+      grid-template-columns: repeat(2, 1fr);
+    }
   }
   .tile {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 10px;
-    border: 2px solid var(--ink);
+    gap: 2px;
+    min-width: 0;
+    padding: 8px 10px;
+    border: var(--stroke) solid var(--ink);
     border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    font-size: var(--text-xs);
     font-weight: var(--font-weight-normal);
-    color: var(--muted-foreground);
+    color: var(--ink);
+  }
+  .first {
+    background: var(--highlight);
   }
   .big {
     font-size: var(--text-lg);
     font-weight: var(--font-weight-bold);
-    color: var(--ink);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .caption {
     margin: 0 0 6px;
   }
-  /* 24 bars from a shared baseline, 2 px apart, rounded at the data end only. */
+  /* 24 solid bars from a shared baseline, 2 px apart. */
   .hours {
     display: flex;
     align-items: flex-end;
     gap: 2px;
     height: 64px;
-    border-bottom: 2px solid var(--ink);
+    border-bottom: var(--stroke) solid var(--ink);
   }
   .slot {
     flex: 1;
@@ -187,7 +195,6 @@
   .bar {
     width: 100%;
     min-height: 1px;
-    border-radius: 3px 3px 0 0;
     background: var(--active);
   }
   .slot:hover .bar {
@@ -201,35 +208,40 @@
     font-weight: var(--font-weight-normal);
     color: var(--muted-foreground);
   }
+  /* One bar, a segment per colour, ink between them so white and pale colours still read. */
+  .stack {
+    display: flex;
+    height: 24px;
+    overflow: hidden;
+    border: var(--stroke) solid var(--ink);
+    border-radius: var(--radius);
+  }
+  .segment {
+    flex-basis: 0;
+    min-width: 2px;
+  }
+  .segment + .segment {
+    border-left: 2px solid var(--ink);
+  }
   .colors {
     display: grid;
-    grid-template-columns: auto 1fr auto;
-    gap: 6px 10px;
-    align-items: center;
-    margin: 0 0 6px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px 16px;
+    margin: 10px 0 6px;
     padding: 0;
     list-style: none;
   }
   .colors li {
-    display: contents;
+    display: flex;
+    gap: 8px;
+    align-items: center;
   }
   .name {
     font-weight: var(--font-weight-normal);
   }
-  .track {
-    height: 12px;
-  }
-  /* Outlined: white and pale colours stay visible on the white panel. */
-  .share {
-    display: block;
-    height: 100%;
-    min-width: 4px;
-    border: 2px solid var(--ink);
-    border-radius: 3px;
-  }
   .pct {
+    margin-left: auto;
     font-variant-numeric: tabular-nums;
-    text-align: right;
   }
   .top {
     display: grid;
@@ -251,7 +263,9 @@
   .hot {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    gap: 10px;
+    padding: 8px 10px;
+    border: var(--stroke) solid var(--ink);
+    border-radius: var(--radius);
   }
 </style>

@@ -3,7 +3,7 @@ import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 import './app.css'
 import App from './App.svelte'
-import type { PixelInfo, Report, User } from './lib/api'
+import type { PixelInfo, Report, Stats, User } from './lib/api'
 import { FakeWebSocket, config as baseConfig, frames, stubFetch, stubWebSocket } from './test/fakes'
 
 // The default colour is index 5 (black): a full row of greys is needed.
@@ -18,7 +18,7 @@ const config = {
 let info: Partial<PixelInfo> = {}
 let configResponse: () => Response | Promise<Response>
 let me: User | null = null
-let hottest: { x: number; y: number; changes: number } | null = null
+let hottest: Stats['hottest'] = null
 let statsUp = true
 let accountStatus = 204 // answer of the account actions (pseudo, sign out, delete)
 let adminStatus = 204 // answer of the moderation routes
@@ -39,7 +39,7 @@ beforeEach(() => {
   reports = []
   reportStatus = 204
   reportCalls = []
-  hottest = { x: 40, y: -3, changes: 1 }
+  hottest = { x: 40, y: -3, changes: 1, c: 2 }
   statsUp = true
   stubWebSocket()
   stubFetch({
@@ -259,7 +259,7 @@ describe('accounts', () => {
     accountStatus = 204
     await account().click()
     await page.getByRole('button', { name: 'Supprimer mon compte' }).click()
-    await page.getByRole('button', { name: 'Supprimer définitivement' }).click()
+    await page.getByRole('button', { name: 'Supprimer', exact: true }).click()
     await announced('Compte supprimé')
     await expect.element(page.getByRole('button', { name: 'Se connecter' })).toBeVisible()
   })
@@ -614,7 +614,8 @@ describe('template', () => {
     await announced('Modèle supprimé')
     expect(saved()).toBeNull()
     board().focus()
-    press('m') // nothing to hide
+    press('m') // nothing to hide: opens the tool to pick one
+    await expect.element(page.getByText('Choisis une image à reproduire. Toi seul la vois.')).toBeVisible()
     expect(saved()).toBeNull()
   })
 
@@ -745,8 +746,8 @@ describe('keyboard', () => {
     await page.getByRole('button', { name: "Télécharger l'image" }).click()
     await expect.element(page.getByRole('heading', { name: "Télécharger l'image" })).toBeVisible()
     const save = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
-    await page.getByRole('radio', { name: '×2' }).click()
-    await page.getByRole('button', { name: 'Télécharger', exact: true }).click()
+    await page.getByRole('radio', { name: /^×2 / }).click()
+    await page.getByRole('button', { name: /^Télécharger · / }).click()
     await vi.waitFor(() => {
       expect(save).toHaveBeenCalledOnce()
     })

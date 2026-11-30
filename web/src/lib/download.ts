@@ -8,6 +8,10 @@ import { decodeChunk } from './engine/chunks'
 // ponytail: ×4 = 5120 × 2880, near Safari's canvas limit (16.7 Mpx); a bigger world or scale needs tiled encoding.
 export const IMAGE_SCALES = [1, 2, 3, 4]
 
+/** « 2560 × 1440 »: the image size for a board of width × height at this scale. */
+export const imageSize = (width: number, height: number, scale: number) =>
+  `${String(width * scale)} × ${String(height * scale)}`
+
 /** PNG of the board: lossless, so every pixel stays sharp. One board pixel = scale × scale image pixels.
  *  Rejects if a chunk cannot be loaded (no partial image). */
 export async function boardImage(cfg: Config, scale = 1): Promise<Blob> {

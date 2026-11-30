@@ -1,9 +1,10 @@
 <!-- Segmented control for a single choice that is never empty: native radios, so the browser does the rest
-     (one tab stop, on the checked option; arrows change it; a click on the checked one changes nothing). -->
+     (one tab stop, on the checked option; arrows change it; a click on the checked one changes nothing).
+     Each option has a small second line (`sub`), part of its accessible name. -->
 <script lang="ts">
   type Props = {
     label: string // id of the element naming the group
-    options: { value: number; text: string }[]
+    options: { value: number; text: string; sub: string }[]
     value: number
     onchange: (value: number) => void
   }
@@ -23,47 +24,64 @@
           onchange(o.value)
         }}
       />
-      <span>{o.text}</span>
+      <span class="text">{o.text}</span>
+      <span class="sub">{o.sub}</span>
     </label>
   {/each}
 </div>
 
 <style>
-  /* One ink frame, the options side by side, the chosen one in the accent colour. */
+  /* One ink frame, the options side by side, the chosen one in lime; red stays for keyboard focus. */
   .segmented {
     display: flex;
     width: 100%;
     overflow: hidden;
-    border: 2px solid var(--ink);
+    border: var(--stroke) solid var(--ink);
     border-radius: var(--radius);
   }
   label {
     position: relative;
     flex: 1;
     display: inline-flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    height: 32px;
-    padding: 0 8px;
+    min-height: 32px;
+    padding: 6px 8px;
     font-size: var(--text-sm);
     white-space: nowrap;
     cursor: pointer;
     transition: background-color 150ms;
   }
+  @media (prefers-reduced-motion: reduce) {
+    label {
+      transition: none;
+    }
+  }
   label + label {
-    border-left: 2px solid var(--ink);
+    border-left: var(--stroke) solid var(--ink);
   }
   label:hover {
-    background: var(--secondary);
+    background: color-mix(in oklch, var(--highlight), var(--paper) 50%);
   }
   label:has(:checked) {
-    background: var(--accent);
+    background: var(--highlight);
     font-weight: var(--font-weight-bold);
   }
   label:has(:focus-visible) {
     z-index: 1;
     outline: 3px solid var(--ring);
     outline-offset: -3px;
+  }
+  .text {
+    font-size: var(--text-lg);
+    font-weight: var(--font-weight-bold);
+  }
+  .sub {
+    font-size: var(--text-xs);
+    font-weight: var(--font-weight-normal);
+    color: var(--muted-foreground);
+    font-variant-numeric: tabular-nums;
   }
   /* The radio itself is invisible but covers its segment: clicks, focus, arrows and screen readers go through it. */
   input {

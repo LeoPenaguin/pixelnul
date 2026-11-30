@@ -28,21 +28,39 @@
 
   <h3>Pourquoi pixelnul ?</h3>
   <p>
-    pixelnul, c'est un projet qui me tient à cœur depuis longtemps et sur lequel j'ai recommencé à travailler récemment.
-    Je l'ai construit pour le plaisir, en y mettant toute ma créativité, et il me sert aussi de vitrine pour mon CV.
+    Un projet perso, commencé il y a longtemps et repris récemment. Construit pour le plaisir, et aussi pour montrer ce
+    que je sais faire.
   </p>
 
   <h3>Soutenir et suivre</h3>
-  <p>Le site tourne sur un serveur que je paie moi-même : chaque café aide à garder la toile allumée. Merci !</p>
+  <p>Le serveur est payé de ma poche. Un café aide à garder la toile allumée. Merci !</p>
   <div class="my-3 flex flex-wrap gap-2">
-    <Button class="kofi" href="https://ko-fi.com/pixelnul" target="_blank" rel="noopener noreferrer">
-      <Heart aria-hidden="true" />Soutenir pixelnul
+    <Button
+      class="kofi"
+      href="https://ko-fi.com/pixelnul"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Offrir un café sur Ko-fi"
+    >
+      <Heart aria-hidden="true" />Offrir un café
     </Button>
-    <Button class="instagram" href="https://www.instagram.com/pixelnul" target="_blank" rel="noopener noreferrer">
-      <Instagram aria-hidden="true" />pixelnul sur Instagram
+    <Button
+      class="instagram"
+      href="https://www.instagram.com/pixelnul"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="pixelnul sur Instagram"
+    >
+      <Instagram aria-hidden="true" />Instagram
     </Button>
-    <Button class="code" href="https://github.com/LeoPenaguin/pixelnul" target="_blank" rel="noopener noreferrer">
-      <GitHub aria-hidden="true" />Le code source
+    <Button
+      class="code"
+      href="https://github.com/LeoPenaguin/pixelnul"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Code source sur GitHub"
+    >
+      <GitHub aria-hidden="true" />Code source
     </Button>
   </div>
 
@@ -74,6 +92,10 @@
     padding: 12px 14px;
     border-radius: var(--radius);
     background: var(--highlight);
+  }
+  /* No bottom margin from the dialog text rule, so the text centres on the cat. */
+  .hero p {
+    margin: 0;
   }
   .cat {
     flex: none;

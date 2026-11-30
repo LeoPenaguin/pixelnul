@@ -350,7 +350,8 @@
         void toolbar?.toggle()
         break
       case 'template':
-        toggleTemplate()
+        if (template || templateOpen) toggleTemplate()
+        else openTemplate() // no template yet: M opens the tool to pick one
         break
       case 'help':
         help.open()
@@ -485,7 +486,7 @@
   ondelete={() => leave(deleteAccount, 'Compte supprimé')}
 />
 
-<WelcomeDialog bind:this={welcome} report={auth} />
+<WelcomeDialog bind:this={welcome} />
 
 <!-- Server unreachable on load, or the live connection dropped later: same screen, both retry on their own. Only
      once it lasts: until then, and while the page loads, a plain loading notice. -->

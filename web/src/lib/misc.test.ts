@@ -2,6 +2,8 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { deleteAccount, fetchConfig, fetchMe, fetchPixelInfo, savePseudo, signOut } from './api'
 import { colorName } from './colors'
+import { validPseudo } from './pseudo'
+import { colorShares, hourLabel, paintedShare, pct } from './stats'
 import { quotaAt } from './quota'
 import { loadSettings, saveSettings } from './settings'
 import { ago } from './time'
@@ -91,4 +93,29 @@ test('settings: defaults, remembered, safe when storage fails', () => {
   }).not.toThrow()
   set.mockRestore()
   localStorage.clear()
+})
+
+test('stats: painted share, colour shares, hour labels, percentages', () => {
+  expect(paintedShare({ painted: 0, pixels: 100 })).toBe('0 %')
+  expect(paintedShare({ painted: 1, pixels: 100_000 })).toBe('< 0,1 %')
+  expect(paintedShare({ painted: 125, pixels: 1000 })).toBe('12,5 %')
+  expect(colorShares([50, 1, 0, 3])).toEqual([
+    { c: 3, count: 3, share: 0.75 },
+    { c: 1, count: 1, share: 0.25 },
+  ])
+  expect(hourLabel(23, 14)).toBe('14 h')
+  expect(hourLabel(0, 14)).toBe('15 h')
+  expect(pct(0.004)).toBe('1 %')
+  expect(pct(0.366)).toBe('37 %')
+})
+
+test('validPseudo: the server rule', () => {
+  expect(['Léo', 'Minou_42', 'a.b-c', 'Œuf'].map(validPseudo)).toEqual([true, true, true, true])
+  expect(['ab', '1abc', 'a b c', 'x'.repeat(21), 'L\u0435o'].map(validPseudo)).toEqual([
+    false,
+    false,
+    false,
+    false,
+    false,
+  ])
 })
