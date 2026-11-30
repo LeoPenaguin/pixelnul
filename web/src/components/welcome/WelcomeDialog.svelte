@@ -30,7 +30,7 @@
       <span class="controls" inert aria-hidden="true">
         <Button size="lg"><Swatch color="var(--red)" class="size-4" />Rouge</Button>
       </span>
-      <p><strong>Peins</strong> : choisis une couleur, clique sur la toile. Ton pixel apparaît chez tout le monde.</p>
+      <p><strong>Peins</strong> : choisis une couleur, clique sur la toile.</p>
     </li>
     <li>
       <span class="controls" inert aria-hidden="true">

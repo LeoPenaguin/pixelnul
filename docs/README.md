@@ -13,5 +13,6 @@ Everything the [project README](../README.md) leaves out. Read in order the firs
 7. [Protections](07-protections.md): validation, quotas and limits.
 8. [Configuration](08-configuration.md): environment variables and reverse proxy.
 9. [Release and deploy](09-release-deploy.md): versions, CI, production.
+10. [Brand](10-brand.md): tone of voice and look.
 
 Conventions for contributors (naming, commits, branches, layout rules) are in [CLAUDE.md](../CLAUDE.md).

@@ -22,8 +22,7 @@
   <div class="hero">
     <img class="cat" src="/favicon.svg" alt="" width="56" height="56" />
     <p>
-      <strong class="name">pixelnul</strong><br />Une toile de 1280 × 720 pixels que tout le monde peint en même temps,
-      en direct.
+      <strong class="name">pixelnul</strong><br />Une toile de pixels, en direct.
     </p>
   </div>
 

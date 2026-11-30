@@ -1,6 +1,6 @@
 # 9. Release and deploy
 
-[Contents](README.md) · Previous: [8. Configuration](08-configuration.md)
+[Contents](README.md) · Previous: [8. Configuration](08-configuration.md) · Next: [10. Brand](10-brand.md)
 
 ## 9.1 Releasing
 

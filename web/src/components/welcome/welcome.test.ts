@@ -8,7 +8,7 @@ describe('WelcomeDialog', () => {
     const screen = await render(WelcomeDialog, { report: true })
     screen.component.open('Minou')
     await expect.element(screen.getByRole('heading', { name: 'Salut Minou !' })).toBeVisible()
-    await expect.element(screen.getByText(/Ton pixel apparaît chez tout le monde/)).toBeVisible()
+    await expect.element(screen.getByText(/choisis une couleur, clique sur la toile/)).toBeVisible()
     await expect.element(screen.getByText(/suis un modèle pour reproduire une image/)).toBeVisible()
     await expect.element(screen.getByText(/Signale un dessin ou un bug/)).toBeVisible()
     await screen.getByRole('button', { name: 'Go !' }).click()

@@ -312,7 +312,7 @@
   function toggleAiming() {
     aiming = !aiming
     if (!aiming) return
-    announce('Clique sur le dessin à signaler')
+    announce('Cliquer sur le dessin à signaler')
     canvas.focus()
   }
 

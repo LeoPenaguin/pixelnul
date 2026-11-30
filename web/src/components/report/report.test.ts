@@ -39,7 +39,7 @@ describe('ReportBar', () => {
   test('says where to click, and cancels', async () => {
     const props = { oncancel: vi.fn() }
     const screen = await render(ReportBar, props)
-    await expect.element(screen.getByText('Clique sur le dessin à signaler.')).toBeVisible()
+    await expect.element(screen.getByText('Cliquer sur le dessin à signaler.')).toBeVisible()
     await screen.getByRole('button', { name: 'Fermer' }).click()
     expect(props.oncancel).toHaveBeenCalledOnce()
   })

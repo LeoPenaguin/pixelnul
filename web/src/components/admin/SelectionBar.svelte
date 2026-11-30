@@ -22,8 +22,8 @@
 
   // Read out on every change: a screen reader follows the drawing.
   const summary = $derived.by(() => {
-    if (corner) return `Premier coin en ${String(corner.x)}, ${String(corner.y)} : choisis le coin opposé`
-    if (rects.length === 0) return 'Glisse sur la toile pour tracer une zone, ou choisis deux coins (clic ou Entrée)'
+    if (corner) return `Premier coin en ${String(corner.x)}, ${String(corner.y)} : choisir le coin opposé`
+    if (rects.length === 0) return 'Glisser sur la toile pour tracer une zone, ou choisir deux coins (clic ou Entrée)'
     return `${plural(rects.length, 'zone')} · ${plural(
       rects.reduce((n, r) => n + area(r), 0),
       'pixel',
