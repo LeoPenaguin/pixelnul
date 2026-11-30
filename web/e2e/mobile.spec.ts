@@ -12,7 +12,7 @@ const MIN_TARGET = 24 // px, WCAG 2.5.8 minimum target size
 /** Each visible button can take a tap: on screen, big enough, and not covered by another element
  *  (trial: Playwright's checks only, nothing pressed). */
 async function tappable(scope: Locator | Page) {
-  const buttons = await scope.getByRole('button').filter({ visible: true }).all()
+  const buttons = await scope.getByRole('button', { disabled: false }).filter({ visible: true }).all() // a disabled one cannot be tapped
   expect(buttons.length).toBeGreaterThan(0)
   for (const b of buttons) {
     const name = (await b.getAttribute('aria-label')) ?? (await b.textContent()) ?? ''
