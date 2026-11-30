@@ -5,8 +5,15 @@
   import * as Dialog from '../ui/dialog'
 
   // initialFocus: element to focus on open (default: the first focusable one, the close button).
-  type Props = { title: string; children: Snippet; initialFocus?: () => HTMLElement | undefined }
-  const { title, children, initialFocus }: Props = $props()
+  // wide: room for two columns on a large screen. aside: shown left of the title and the next element (a picture).
+  type Props = {
+    title: string
+    children: Snippet
+    initialFocus?: () => HTMLElement | undefined
+    wide?: boolean
+    aside?: Snippet
+  }
+  const { title, children, initialFocus, wide = false, aside }: Props = $props()
   let shown = $state(false)
   let opener: Element | null = null // the button that opened it: shown "on" while open
 
@@ -36,9 +43,10 @@
 </script>
 
 <Dialog.Root bind:open={shown} onOpenChange={closed}>
-  <Dialog.Content class="panel modal" onOpenAutoFocus={autofocus}>
+  <Dialog.Content class={['panel modal', wide && 'wide']} onOpenAutoFocus={autofocus}>
     <!-- The body scrolls, not the panel: the close cross straddles its corner. -->
-    <div class="body">
+    <div class={['body', aside && 'with-aside']}>
+      {#if aside}<div class="aside">{@render aside()}</div>{/if}
       <Dialog.Title class="title">{title}</Dialog.Title>
       {@render children()}
     </div>
@@ -51,11 +59,31 @@
     max-width: min(440px, calc(100vw - 32px));
     line-height: 1.4;
   }
+  :global(.modal.wide) {
+    max-width: min(720px, calc(100vw - 32px));
+  }
   .body {
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 16px 18px;
+  }
+  /* With an aside: it spans the title and the element after it; anything further takes the full width. */
+  .with-aside {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 14px;
+    align-items: center;
+  }
+  .with-aside > :global(:nth-child(n + 4)) {
+    grid-column: 1 / -1;
+  }
+  .aside {
+    grid-row: span 2;
+  }
+  .with-aside :global(.title) {
+    align-self: end;
+    margin-bottom: 6px;
   }
   :global(.modal) :global(.title) {
     margin: 4px 8px 14px 0;

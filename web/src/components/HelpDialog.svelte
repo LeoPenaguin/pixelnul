@@ -1,11 +1,13 @@
-<!-- Keyboard shortcut list. -->
+<!-- Keyboard shortcuts, by group (the list lives in lib/keyboard.ts). -->
 <script lang="ts">
+  import type { Component } from 'svelte'
   import Plus from '~icons/mingcute/add-fill'
   import ArrowDown from '~icons/mingcute/arrow-down-fill'
   import ArrowLeft from '~icons/mingcute/arrow-left-fill'
   import ArrowRight from '~icons/mingcute/arrow-right-fill'
   import ArrowUp from '~icons/mingcute/arrow-up-fill'
   import Minus from '~icons/mingcute/minimize-fill'
+  import { SHORTCUTS, type HelpKey } from '../lib/keyboard'
   import KeyCap, { type Key } from './shared/KeyCap.svelte'
   import Modal from './shared/Modal.svelte'
   import { Kbd } from './ui/kbd'
@@ -16,78 +18,74 @@
     modal.open()
   }
 
-  // Keys that are symbols use library icons; keys that are words or characters stay text.
-  const SHORTCUTS: [keys: Key[], joiner: string, label: string][] = [
-    [
-      [
-        { icon: ArrowLeft, name: 'flèche gauche' },
-        { icon: ArrowUp, name: 'flèche haut' },
-        { icon: ArrowRight, name: 'flèche droite' },
-        { icon: ArrowDown, name: 'flèche bas' },
-      ],
-      ' ',
-      'Déplacer le curseur (la vue suit)',
-    ],
-    [['Maj', 'flèches'], ' + ', 'Déplacer de 10 pixels'],
-    [['Entrée', 'Espace'], ' ou ', 'Poser un pixel sous le curseur'],
-    [
-      [
-        { icon: Plus, name: 'plus' },
-        { icon: Minus, name: 'moins' },
-      ],
-      ' ',
-      'Zoomer, dézoomer',
-    ],
-    [['0'], '', 'Revenir en 0, 0'],
-    [['C'], '', 'Ouvrir ou fermer les couleurs (flèches pour choisir)'],
-    [['G'], '', 'Afficher ou cacher la grille'],
-    [['M'], '', 'Afficher ou masquer le modèle'],
-    [['Tab'], '', "Passer d'un bouton à l'autre ; les champs X / Y permettent de sauter à un pixel"],
-    [['Échap'], '', 'Fermer la palette ou cette aide'],
-    [['?'], '', 'Afficher cette aide'],
-  ]
+  // Symbol keys use library icons, named for screen readers; the others stay text.
+  const ICONS: Partial<Record<string, { icon: Component; name: string }>> = {
+    left: { icon: ArrowLeft, name: 'flèche gauche' },
+    up: { icon: ArrowUp, name: 'flèche haut' },
+    right: { icon: ArrowRight, name: 'flèche droite' },
+    down: { icon: ArrowDown, name: 'flèche bas' },
+    plus: { icon: Plus, name: 'plus' },
+    minus: { icon: Minus, name: 'moins' },
+  }
+  const key = (k: HelpKey): Key => ICONS[k] ?? k
 </script>
 
-<Modal bind:this={modal} title="Raccourcis clavier">
-  <dl>
-    {#each SHORTCUTS as [keys, joiner, label] (label)}
-      <!-- One element per row (valid in a <dl>): its border is the full-width line between rows. -->
-      <div class="row">
-        <dt>
-          {#each keys as k, i (i)}{#if i}{joiner}{/if}<Kbd><KeyCap key={k} /></Kbd>{/each}
-        </dt>
-        <dd>{label}</dd>
-      </div>
+<Modal bind:this={modal} title="Raccourcis clavier" wide>
+  <div class="groups">
+    {#each SHORTCUTS as group (group.title)}
+      <section>
+        <h3>{group.title}</h3>
+        <dl>
+          {#each group.items as { keys, joiner, label } (label)}
+            <!-- One element per row (valid in a <dl>): keys and label stay on one line. -->
+            <div class="row">
+              <dt>
+                {#each keys as k, i (i)}{#if i}{joiner}{/if}<Kbd class="cap">
+                    <KeyCap key={key(k)} />
+                  </Kbd>{/each}
+              </dt>
+              <dd>{label}</dd>
+            </div>
+          {/each}
+        </dl>
+      </section>
     {/each}
-  </dl>
+  </div>
 </Modal>
 
 <style>
+  /* Two columns of groups when there is room, one on a phone. */
+  .groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 4px 24px;
+  }
+  h3 {
+    margin: 8px 0 6px;
+    font-size: var(--text-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted-foreground);
+  }
   dl {
     display: grid;
     grid-template-columns: auto 1fr;
-    column-gap: 16px;
+    column-gap: 14px;
     margin: 0;
   }
-  /* Each row spans both columns and shares the list's columns, so keys and labels stay aligned. */
+  /* Each row shares the list's columns, so keys and labels stay aligned. */
   .row {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
     align-items: center;
-    padding: 8px 0;
-    border-top: 1px solid var(--ink);
-  }
-  .row:first-child {
-    padding-top: 0;
-    border-top: 0;
+    padding: 5px 0;
   }
   dt {
     white-space: nowrap;
   }
   dd {
     margin: 0;
-    color: var(--muted-foreground);
     font-weight: var(--font-weight-normal);
   }
 </style>

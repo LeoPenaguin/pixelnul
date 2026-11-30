@@ -38,7 +38,7 @@ export type Stats = {
   pixels: number
   online: number // connected visitors: an account or an IP, whatever its number of tabs
   visitors: number // visitors today (UTC day), estimated
-  hottest: { x: number; y: number; changes: number } | null
+  hottest: { x: number; y: number; changes: number; c: number } | null // c: its colour now
   colors: number[]
   hours: number[]
   top: { pseudo: string; n: number }[] // most paints today (UTC day), best first

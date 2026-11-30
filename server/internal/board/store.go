@@ -212,6 +212,7 @@ type Hot struct {
 	X       int   `json:"x"`
 	Y       int   `json:"y"`
 	Changes int64 `json:"changes"`
+	C       int   `json:"c"` // its colour now
 }
 
 // Stats sums up the world.
@@ -273,7 +274,8 @@ func (s *Store) Stats(ctx context.Context, now int64) (Stats, error) {
 	}
 	painted := 0 // pixels of a colour other than white
 	for _, c := range chunks {
-		for off, b := range []byte(c.data.Val()) {
+		data := c.data.Val()
+		for off, b := range []byte(data) {
 			if _, _, ok := inWorld(c, off); ok && b != 0 && int(b) < len(Palette) {
 				st.Colors[b]++
 				painted++
@@ -288,7 +290,10 @@ func (s *Store) Stats(ctx context.Context, now int64) (Stats, error) {
 			st.Painted++
 			// Ties: the topmost, then leftmost pixel, so the answer does not depend on map order.
 			if h := st.Hottest; h == nil || n > h.Changes || n == h.Changes && (y < h.Y || y == h.Y && x < h.X) {
-				st.Hottest = &Hot{x, y, n}
+				st.Hottest = &Hot{x, y, n, 0}
+				if off < len(data) { // a count without its colour byte would be corruption: left white
+					st.Hottest.C = int(data[off])
+				}
 			}
 		}
 	}

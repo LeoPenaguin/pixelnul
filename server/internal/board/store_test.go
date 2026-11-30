@@ -150,7 +150,7 @@ func TestStats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Placed != 6 || st.Painted != 3 || *st.Hottest != (Hot{-5, 1, 2}) {
+	if st.Placed != 6 || st.Painted != 3 || *st.Hottest != (Hot{-5, 1, 2, 4}) {
 		t.Errorf("placed %d, painted %d, hottest %+v", st.Placed, st.Painted, st.Hottest)
 	}
 	if st.Colors[4] != 2 || st.Colors[2] != 1 || st.Colors[3] != 0 || st.Colors[0] != WorldWidth*WorldHeight-3 {

@@ -29,7 +29,7 @@ The « Modèle » button (layers icon, right of the quota gauge) lays any image 
 - Each of its pixels is a small opaque dot in the middle of the board pixel (a third of its width, half once zoomed out below 6 px per pixel), so the board shows around it; never drawn whole or see-through, at any zoom, since it would look painted.
 - Placing (right after picking the image, or whenever the button is pressed again with one laid): it is framed with a handle on each corner. Dragging it moves it, dragging a corner resizes it with the opposite corner fixed and its proportions kept (up to the board's width); a click (or Enter) off it centres it there instead of painting; « − » / « + » in the bar resize it by a tenth.
 - « Valider » (or Escape, or the button again) lays it: clicks paint again. « Annuler » puts it back as it was before this edit, or drops a new one; a laid one can also be deleted (bin icon).
-- Once laid, an eye button next to « Modèle » (or `M`) hides or shows it, pressed while hidden (remembered; the next edit shows it again, the eye greyed meanwhile).
+- `M` opens the template tool while there is no template. Once laid, an eye button next to « Modèle » (or `M`) hides or shows it, pressed while hidden (remembered; the next edit shows it again, the eye greyed meanwhile).
 - Over a pixel it covers, the pixel panel (top left) shows « Modèle » with the colour it wants there, and the keyboard cursor's announcement ends with « modèle : » and its name.
 
 ## 4.4 Pixel history, stats and download

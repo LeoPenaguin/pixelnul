@@ -1,18 +1,9 @@
-<!-- Welcome, after the first pseudo is chosen (or replayed from "À propos"): what can be done here, in a few
-     points, each illustrated by its controls: real buttons, inert, a picture only. -->
+<!-- Welcome, after the first pseudo is chosen (or replayed from "À propos"): the cat, one line on how to paint, and
+     where the shortcuts are. -->
 <script lang="ts">
-  import Plus from '~icons/mingcute/add-fill'
-  import Bug from '~icons/mingcute/bug-fill'
-  import Flag from '~icons/mingcute/flag-1-fill'
-  import Grid from '~icons/mingcute/grid-3x3-fill'
-  import Layers from '~icons/mingcute/layers-2-fill'
-  import Swatch from '../paint/Swatch.svelte'
   import Modal from '../shared/Modal.svelte'
   import { Button } from '../ui/button'
-
-  // report: reports are on.
-  type Props = { report: boolean }
-  const { report }: Props = $props()
+  import { Kbd } from '../ui/kbd'
 
   let modal: { open: () => void; close: () => void }
   let pseudo = $state('')
@@ -25,55 +16,61 @@
 </script>
 
 <Modal bind:this={modal} title={pseudo ? `Salut ${pseudo} !` : 'Bienvenue !'}>
-  <ul class="grid gap-4.5">
-    <li>
-      <span class="controls" inert aria-hidden="true">
-        <Button size="lg"><Swatch color="var(--red)" class="size-4" />Rouge</Button>
-      </span>
-      <p><strong>Peins</strong> : choisis une couleur, clique sur la toile.</p>
-    </li>
-    <li>
-      <span class="controls" inert aria-hidden="true">
-        <Button size="icon-lg"><Plus class="size-5.5" /></Button>
-        <Button size="icon-lg"><Grid class="size-5.5" /></Button>
-        <Button size="icon-lg"><Layers class="size-5.5" /></Button>
-      </span>
-      <p><strong>Explore</strong> : zoome, affiche la grille, suis un modèle pour reproduire une image.</p>
-    </li>
-    {#if report}
-      <li>
-        <span class="controls" inert aria-hidden="true">
-          <Button size="icon-lg"><Flag class="size-5.5" /></Button>
-          <Button size="icon-lg"><Bug class="size-5.5" /></Button>
-        </span>
-        <p><strong>Un souci ?</strong> Signale un dessin ou un bug, on s'en occupe.</p>
-      </li>
-    {/if}
-  </ul>
-  <div class="mt-5 flex items-end justify-between">
-    <img class="cat" src="/favicon.svg" alt="" width="40" height="40" />
+  {#snippet aside()}
+    <!-- The house cat; its eyes (pixels 2, 4 and 7, 4 of favicon.svg) blink now and then, drawn over it. -->
+    <span class="cat">
+      <img src="/favicon.svg" alt="" width="64" height="64" />
+      <svg viewBox="0 0 10 10" shape-rendering="crispEdges" aria-hidden="true">
+        <path class="eyes" d="M2 4h1v1h-1zM7 4h1v1h-1z" />
+      </svg>
+    </span>
+  {/snippet}
+  <p class="m-0">Choisis une couleur, <strong>clique sur la toile</strong>.</p>
+  <div class="mt-4 flex items-center justify-between gap-3">
+    <span class="text-xs text-muted-foreground"><Kbd class="cap">?</Kbd> pour les raccourcis</span>
     <Button variant="primary" onclick={() => modal.close()}>Go !</Button>
   </div>
 </Modal>
 
 <style>
-  li {
-    display: flex;
-    gap: 14px;
-    align-items: start;
+  .cat {
+    position: relative;
+    display: block;
+    width: 64px;
+    height: 64px;
   }
-  .controls {
-    pointer-events: none; /* no hover look either */
-    display: flex;
-    gap: 6px;
-    flex: none;
+  img,
+  svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+  }
+  /* The eyes' fur colour for a blink, every 4 s. */
+  .eyes {
+    fill: transparent;
+    animation: blink 4s infinite;
+  }
+  @keyframes blink {
+    0%,
+    92%,
+    100% {
+      fill: transparent;
+    }
+    94%,
+    97% {
+      fill: #a0703f;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .eyes {
+      animation: none;
+    }
   }
   p {
     font-size: 14px;
     line-height: 1.5;
-  }
-  .cat {
-    image-rendering: pixelated;
   }
   /* Key words under the lime highlighter, like the keys. */
   strong {

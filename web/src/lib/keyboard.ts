@@ -62,3 +62,41 @@ export function paletteMove(key: string, index: number, rows: string[][]): numbe
       return null
   }
 }
+
+/** A key in the help: its text, or a symbol key drawn as an icon: left, up, right, down, plus, minus. */
+export type HelpKey = string
+
+/** The shortcuts handled above, grouped as the help dialog lists them. `joiner` goes between the keys. */
+export const SHORTCUTS: { title: string; items: { keys: HelpKey[]; joiner: string; label: string }[] }[] = [
+  {
+    title: 'Se déplacer',
+    items: [
+      { keys: ['left', 'up', 'right', 'down'], joiner: ' ', label: 'Déplacer le curseur' },
+      { keys: ['Maj', 'flèches'], joiner: ' + ', label: 'Aller 10 pixels plus loin' },
+      { keys: ['plus', 'minus'], joiner: ' ', label: 'Zoomer / dézoomer' },
+      { keys: ['0'], joiner: '', label: 'Revenir en 0, 0' },
+    ],
+  },
+  {
+    title: 'Peindre',
+    items: [
+      { keys: ['Entrée', 'Espace'], joiner: ' ou ', label: 'Poser un pixel' },
+      { keys: ['C'], joiner: '', label: 'Ouvrir les couleurs' },
+    ],
+  },
+  {
+    title: 'Affichage',
+    items: [
+      { keys: ['G'], joiner: '', label: 'Grille' },
+      { keys: ['M'], joiner: '', label: 'Modèle' },
+    ],
+  },
+  {
+    title: 'Général',
+    items: [
+      { keys: ['Tab'], joiner: '', label: 'Naviguer entre les boutons' },
+      { keys: ['Échap'], joiner: '', label: 'Fermer' },
+      { keys: ['?'], joiner: '', label: "Afficher l'aide" },
+    ],
+  },
+]
