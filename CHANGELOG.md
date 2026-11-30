@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.11.0...v0.12.0) (2026-11-30)
+
+
+### Features
+
+* **web:** redesign the dialogs and shorten the welcome ([#57](https://github.com/LeoPenaguin/pixelnul/issues/57)) ([ed3490a](https://github.com/LeoPenaguin/pixelnul/commit/ed3490a336f7a81ca8bab42d4fbcf5e41cbe12c2))
+
 ## [0.11.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.10.0...v0.11.0) (2026-11-29)
 
 
