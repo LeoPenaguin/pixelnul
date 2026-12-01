@@ -54,15 +54,14 @@ describe('NavControls', () => {
       onreport: vi.fn(),
       onbug: vi.fn(),
     })
-    // Icon keys are read by their name ("plus"), text keys as they are.
     const tips = {
-      Zoomer: 'Zoomer plus',
-      Dézoomer: 'Dézoomer moins',
-      'Recentrer sur 0, 0': 'Recentrer sur 0, 0 0',
-      Grille: 'Grille G',
+      Zoomer: 'Zoomer (+)',
+      Dézoomer: 'Dézoomer (-)',
+      'Recentrer sur 0, 0': 'Recentrer sur 0, 0 (0)',
+      Grille: 'Grille (G)',
       'Signaler un dessin': 'Signaler un dessin',
       'Signaler un bug': 'Signaler un bug',
-      'Raccourcis clavier': 'Raccourcis clavier ?',
+      'Raccourcis clavier': 'Raccourcis clavier (?)',
     }
     for (const [name, description] of Object.entries(tips)) {
       const button = screen.getByRole('button', { name })
