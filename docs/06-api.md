@@ -18,10 +18,10 @@ Changes (`POST`, `DELETE`) need a JSON body (`Content-Type: application/json`), 
 
 - `GET /api/auth/{provider}/login` → the provider → `GET /api/auth/{provider}/callback`, which sets an `HttpOnly`, `SameSite=Lax` session cookie (`Secure` when `PUBLIC_URL` is https).
 - `GET /api/me` returns `{id, pseudo, admin, banned, provider}` or `null`.
-- `POST /api/me/pseudo` `{"pseudo"}`: 400 invalid, 409 taken or reserved, 403 banned, 429 changed less than a week ago; a change of case or accents only is free. A banned account keeps its pseudo (it may choose a first one, which a moderator needs to lift the ban).
+- `POST /api/me/pseudo` `{"pseudo"}`: 400 invalid, 409 taken or reserved, 403 banned, 429 changed less than a week ago (any change, case included). A banned account keeps its pseudo (it may choose a first one, which a moderator needs to lift the ban).
 - `POST /api/auth/logout` signs out; `DELETE /api/me` deletes the account.
 
-A pseudo has 3 to 20 characters and starts with a letter: Latin letters with French accents (no look-alike from another alphabet), digits, `.`, `_`, `-`.
+A pseudo has 3 to 20 characters: Latin letters with French accents (no look-alike from another alphabet) and digits. Pseudos chosen before `.`, `_` and `-` were refused keep them.
 
 ## 6.3 WebSocket
 

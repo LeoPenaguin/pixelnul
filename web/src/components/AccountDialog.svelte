@@ -104,7 +104,7 @@
         </div>
       </div>
     {:else}
-      <p>Il s'affichera dans l'historique des pixels que tu poses. Tu pourras le changer une fois par semaine.</p>
+      <p>Il s'affichera dans l'historique des pixels que tu poses.</p>
     {/if}
     <form onsubmit={save}>
       <Label for={`${id}-pseudo`} class="mb-1.5">Pseudo</Label>
@@ -118,17 +118,20 @@
           maxlength={20}
           required
           aria-invalid={error || broken ? 'true' : undefined}
-          aria-describedby={`${id}-hint`}
+          aria-describedby={`${id}-error ${id}-rules`}
         />
         <Button type="submit" disabled={saving || !changed || broken}>Enregistrer</Button>
       </div>
-      <small
-        id={`${id}-hint`}
-        class={['mt-1.5 block text-sm', error || broken ? 'font-medium text-destructive' : 'hint']}
-        role={error ? 'alert' : undefined}
-      >
-        {error || (broken ? PSEUDO_RULE : '3 à 20 caractères, en commençant par une lettre')}
-      </small>
+      {#if error}
+        <small id={`${id}-error`} class="mt-1.5 block text-sm font-medium text-destructive" role="alert">{error}</small>
+      {/if}
+      <!-- What the server checks (account.SetPseudo), said before it refuses; the first one in red as soon as it is broken. -->
+      <ul id={`${id}-rules`} class="hint mt-2 mb-0 list-disc pl-5 text-sm">
+        <li class={broken ? 'font-medium text-destructive' : undefined}>{`${PSEUDO_RULE}.`}</li>
+        <li>Unique : Léo et LEO comptent comme le même pseudo.</li>
+        <li>Un changement par semaine.</li>
+        <li>Certains noms sont réservés (admin, modo…).</li>
+      </ul>
     </form>
     {#if user.pseudo}
       <Button class="mt-4 w-full" onclick={() => void then(onsignout)}>Se déconnecter</Button>

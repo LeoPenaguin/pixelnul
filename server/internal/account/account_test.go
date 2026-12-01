@@ -94,19 +94,22 @@ func TestSetPseudo(t *testing.T) {
 	s, mr := newTestStore(t)
 	a, ua := signIn(t, s, "a")
 	b, _ := signIn(t, s, "b")
-	if err := s.SetPseudo(ctx, a, "Élodie_42", t0); err != nil {
+	if err := s.SetPseudo(ctx, a, "Élodie42", t0); err != nil {
 		t.Fatal(err)
 	}
-	if u, _, _ := s.SessionUser(ctx, a); u.Pseudo != "Élodie_42" {
+	if u, _, _ := s.SessionUser(ctx, a); u.Pseudo != "Élodie42" {
 		t.Errorf("pseudo = %q", u.Pseudo)
 	}
-	for _, p := range []string{"élodie_42", "ELODIE42", "e.lodie-42"} {
+	for _, p := range []string{"élodie42", "ELODIE42"} {
 		if err := s.SetPseudo(ctx, b, p, t0); !errors.Is(err, ErrPseudoTaken) {
 			t.Errorf("%q, a look-alike: %v; want taken", p, err)
 		}
 	}
-	if err := s.SetPseudo(ctx, a, "ÉLODIE_42", t0); err != nil {
-		t.Errorf("changing the case of one's own pseudo, right away: %v", err)
+	if err := s.SetPseudo(ctx, a, "Élodie42", t0); err != nil {
+		t.Errorf("saving the same pseudo again: %v", err)
+	}
+	if err := s.SetPseudo(ctx, a, "ÉLODIE42", t0); !errors.Is(err, ErrPseudoTooSoon) {
+		t.Errorf("a change of case counts too: %v; want ErrPseudoTooSoon", err)
 	}
 	later := t0.Add(PseudoCooldown)
 	if err := s.SetPseudo(ctx, a, "Pixel", later); err != nil {
@@ -115,7 +118,7 @@ func TestSetPseudo(t *testing.T) {
 	if mr.Exists("pseudo:elodie42") {
 		t.Error("the previous pseudo must be freed")
 	}
-	if err := s.SetPseudo(ctx, b, "élodie_42", t0); err != nil {
+	if err := s.SetPseudo(ctx, b, "élodie42", t0); err != nil {
 		t.Errorf("a freed pseudo can be taken: %v", err)
 	}
 	if got, _ := mr.Get("pseudo:pixel"); got != ua.ID {
@@ -126,7 +129,7 @@ func TestSetPseudo(t *testing.T) {
 func TestSetPseudoOncePerCooldown(t *testing.T) {
 	s, _ := newTestStore(t)
 	tok, _ := signIn(t, s, "a")
-	_ = s.SetPseudo(ctx, tok, "Minou", t0)
+	_ = s.SetPseudo(ctx, tok, "42Minou", t0) // a digit first is fine
 	if err := s.SetPseudo(ctx, tok, "Pixel", t0.Add(PseudoCooldown-time.Millisecond)); !errors.Is(err, ErrPseudoTooSoon) {
 		t.Errorf("too soon: %v; want ErrPseudoTooSoon", err)
 	}
@@ -138,12 +141,12 @@ func TestSetPseudoOncePerCooldown(t *testing.T) {
 func TestSetPseudoRefusals(t *testing.T) {
 	s, mr := newTestStore(t)
 	tok, _ := signIn(t, s, "a")
-	for _, p := range []string{"ab", "un pseudo", "abcdefghijklmnopqrstu", "<b>", "", "-leo", "42leo", "Lеo", "Le\u0301o"} {
+	for _, p := range []string{"ab", "un pseudo", "abcdefghijklmnopqrstu", "<b>", "", "-leo", "Lеo", "Le\u0301o", "l.e_o", "a-b"} {
 		if err := s.SetPseudo(ctx, tok, p, t0); !errors.Is(err, ErrPseudoInvalid) {
 			t.Errorf("%q: %v; want invalid", p, err)
 		}
 	}
-	for _, p := range []string{"Admin", "Mo.do", "Modérateur"} {
+	for _, p := range []string{"Admin", "Modo", "Modérateur"} {
 		if err := s.SetPseudo(ctx, tok, p, t0); !errors.Is(err, ErrPseudoTaken) {
 			t.Errorf("%q, reserved: %v; want taken", p, err)
 		}
