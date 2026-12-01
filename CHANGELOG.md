@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.13.1...v0.14.0) (2026-12-01)
+
+
+### Features
+
+* **web:** add a night mode that dims the board ([#65](https://github.com/LeoPenaguin/pixelnul/issues/65)) ([63b566b](https://github.com/LeoPenaguin/pixelnul/commit/63b566be29b5f4cfccc021c3761ee9ac21324a00))
+
 ## [0.13.1](https://github.com/LeoPenaguin/pixelnul/compare/v0.13.0...v0.13.1) (2026-12-01)
 
 
