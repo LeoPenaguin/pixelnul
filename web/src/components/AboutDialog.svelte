@@ -5,6 +5,7 @@
   import Heart from '~icons/mingcute/heart-fill'
   import Instagram from '~icons/mingcute/instagram-fill'
   import Modal from './shared/Modal.svelte'
+  import PixelCat from './shared/PixelCat.svelte'
   import { Button } from './ui/button'
   import { VERSION } from '$lib/version'
 
@@ -20,13 +21,17 @@
 
 <Modal bind:this={modal} title="À propos">
   <div class="hero">
-    <img class="cat" src="/favicon.svg" alt="" width="56" height="56" />
+    <PixelCat size={56} />
     <p>
-      <strong class="name">pixelnul</strong><br />Une toile de pixels, en direct.
+      <strong class="name pixel">pixelnul</strong><br />Une toile de pixels, en direct.
     </p>
   </div>
 
   <h3>Pourquoi pixelnul ?</h3>
+  <p>
+    J'ai appelé ce site pixelnul parce que mon chat s'appelle Pixel et que quand j'ai choisi un nom de domaine, il m'a
+    mordu.
+  </p>
   <p>
     Un projet perso, commencé il y a longtemps et repris récemment. Construit pour le plaisir, et aussi pour montrer ce
     que je sais faire.
@@ -84,30 +89,28 @@
 </Modal>
 
 <style>
-  /* The cat and the name on a lime card. */
+  /* The cat and the name on a yellow card, stuck on slightly askew like a sticker: the one crooked thing on the
+     site, on purpose. */
   .hero {
     display: flex;
     gap: 14px;
     align-items: center;
+    margin: 4px 6px 0;
     padding: 12px 14px;
+    border: 2px solid var(--ink);
     border-radius: var(--radius);
     background: var(--highlight);
+    box-shadow: 2px 2px 0 var(--ink);
+    rotate: -1.5deg;
   }
   /* No bottom margin from the dialog text rule, so the text centres on the cat. */
   .hero p {
     margin: 0;
   }
-  .cat {
-    flex: none;
-    image-rendering: pixelated;
-  }
   .name {
-    font-size: var(--text-lg);
-    letter-spacing: var(--tracking-tight);
-  }
-  p {
-    font-size: 14px;
-    line-height: 1.5;
+    display: inline-block;
+    font-size: 28px;
+    margin-bottom: 4px;
   }
   /* Each link in a strong colour with white text (contrast at least 4.5:1: the palette's red is 4.55), darker on
      hover so it never drops below. */

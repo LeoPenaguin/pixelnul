@@ -47,7 +47,7 @@
     <!-- The body scrolls, not the panel: the close cross straddles its corner. -->
     <div class={['body', aside && 'with-aside']}>
       {#if aside}<div class="aside">{@render aside()}</div>{/if}
-      <Dialog.Title class="title">{title}</Dialog.Title>
+      <Dialog.Title class="title pixel">{title}</Dialog.Title>
       {@render children()}
     </div>
   </Dialog.Content>
@@ -57,7 +57,11 @@
   /* Always inside the screen, 16 px from its edges, scrolling when taller. */
   :global(.modal) {
     max-width: min(440px, calc(100vw - 32px));
-    line-height: 1.4;
+  }
+  /* Dialogs are for reading: bigger text than the board's panels (.panel says 13 px). */
+  :global(.panel.modal) {
+    font-size: var(--text-base);
+    line-height: 1.5;
   }
   :global(.modal.wide) {
     max-width: min(720px, calc(100vw - 32px));
@@ -86,16 +90,14 @@
     margin-bottom: 6px;
   }
   :global(.modal) :global(.title) {
-    margin: 4px 8px 14px 0;
-    font-size: var(--text-base);
-    font-weight: var(--font-weight-bold);
-    letter-spacing: var(--tracking-tight);
+    margin: 4px 8px 16px 0;
+    font-size: 28px; /* 4 screen pixels per font pixel */
     line-height: 1.2;
   }
   /* Section titles of every dialog; the first one sits right under the title. */
   :global(.modal) :global(h3) {
-    margin: 18px 0 8px;
-    font-size: var(--text-sm);
+    margin: 22px 0 8px;
+    font-size: var(--text-lg);
     font-weight: var(--font-weight-bold);
   }
   :global(.modal .title + h3) {

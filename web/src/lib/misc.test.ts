@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { deleteAccount, fetchConfig, fetchMe, fetchPixelInfo, savePseudo, signOut } from './api'
 import { colorName } from './colors'
 import { validPseudo } from './pseudo'
-import { colorShares, hourLabel, paintedShare, pct } from './stats'
+import { colorShares, paintedShare, pct } from './stats'
 import { quotaAt } from './quota'
 import { loadSettings, saveSettings } from './settings'
 import { ago } from './time'
@@ -103,8 +103,6 @@ test('stats: painted share, colour shares, hour labels, percentages', () => {
     { c: 3, count: 3, share: 0.75 },
     { c: 1, count: 1, share: 0.25 },
   ])
-  expect(hourLabel(23, 14)).toBe('14 h')
-  expect(hourLabel(0, 14)).toBe('15 h')
   expect(pct(0.004)).toBe('1 %')
   expect(pct(0.366)).toBe('37 %')
 })

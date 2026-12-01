@@ -35,7 +35,7 @@ The « Modèle » button (layers icon, right of the quota gauge) lays any image 
 ## 4.4 Pixel history, stats and download
 
 - Hovering a pixel shows how many times it was painted, when it was last painted and by whom (pseudo).
-- Stats (site panel): paints in total, share of the board painted, connected visitors (an account or an IP counts once, whatever its tabs), visitors today (UTC day), paints per hour over the last 24 h, colours on the board, the day's 10 best painters (UTC day), the most disputed pixel.
+- Stats (site panel): paints in total, share of the board painted (« de pixels pas nuls »), colours on the board, the day's top 10 (« Top du jour », UTC day), the most disputed pixel.
 - Download: an image of the whole board, ×1 to ×4 (pixels stay square), in PNG (lossless: pixels stay sharp). Built in the browser from the chunks.
 - No heatmap view in the front any more, but the server still counts every pixel's paints and serves them (`GET /api/heat/{cx}/{cy}`): the view can come back (it was removed after commit `1c6208e`).
 

@@ -20,15 +20,15 @@ Never `vous`.
 
 ## 10.2 Look
 
-A single light theme, « neo-brutal pop »: white panels, thick ink borders, hard offset shadows, flat bright accents. Only the panels are themed; the board keeps neutral colours so painted pixels stay faithful. The tokens live in [`web/src/app.css`](../web/src/app.css), which is the source of truth:
+A single light theme, « neo-brutal pop »: white panels, thick ink borders, hard offset shadows, flat accents taken from the board's vivid palette row. Only the panels are themed; the board keeps neutral colours so painted pixels stay faithful. The tokens live in [`web/src/app.css`](../web/src/app.css), which is the source of truth:
 
 | Token | Value | Use |
 | --- | --- | --- |
 | `--ink` | `#111` | text, borders, shadows |
 | `--paper` | `#fff` | panels |
-| `--highlight` | `#d9ff66` (lime) | hover, fields, keys; background of the home screen icon and `og.png` |
-| `--active` | `#5b7cfa` (electric blue) | active controls, available pixels, links |
-| `--focus` | `#ff4d4d` (red) | keyboard focus, refilling pixel |
+| `--highlight` | `#ffe135` (palette yellow) | hover, fields, keys |
+| `--active` | `#1f5bff` (palette blue) | active controls, available pixels, links; white text on it |
+| `--focus` | `#e52521` (palette red) | keyboard focus, refilling pixel, destructive actions |
 | `--stroke` | `3px` | border width |
 | `--shadow` | `4px 4px 0` ink, no blur | hard shadow |
 | `--radius` | `6px` | corners |

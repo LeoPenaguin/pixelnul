@@ -6,6 +6,7 @@
   import type { User } from '../lib/api'
   import { PSEUDO_RULE, validPseudo } from '../lib/pseudo'
   import Modal from './shared/Modal.svelte'
+  import PixelCat from './shared/PixelCat.svelte'
   import { Button } from './ui/button'
   import { Input } from './ui/input'
   import { Label } from './ui/label'
@@ -90,7 +91,8 @@
     {#if user.pseudo}
       {@const p = PROVIDERS[user.provider]}
       <div class="mb-4 flex items-center gap-3">
-        <img class="avatar" src="/favicon.svg" alt="" width="48" height="48" />
+        <!-- Scared while the deletion waits for confirmation. -->
+        <span class="avatar"><PixelCat mood={confirming ? 'scared' : 'idle'} size={48} /></span>
         <div class="min-w-0">
           <p class="m-0 truncate text-lg font-bold tracking-tight">{user.pseudo}</p>
           <!-- Accounts are not linked across services: the other one would open a new account. -->
@@ -158,6 +160,5 @@
     border: var(--stroke) solid var(--ink);
     border-radius: var(--radius);
     background: var(--highlight);
-    image-rendering: pixelated;
   }
 </style>

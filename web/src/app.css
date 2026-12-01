@@ -11,15 +11,16 @@
 @custom-variant data-horizontal (&:where([data-orientation='horizontal']));
 @custom-variant data-vertical (&:where([data-orientation='vertical']));
 
-/* Theme "neo-brutal pop": white panels, thick ink borders, hard offset shadows, flat bright accents (lime, electric blue, red).
+/* Theme "neo-brutal pop": white panels, thick ink borders, hard offset shadows, flat accents taken from the board's
+   vivid palette row (yellow, blue, red), so the interface and the pixels speak the same colours.
    Only the panels are themed; the board keeps neutral colours so painted pixels stay faithful. */
 :root {
   --ink: #111;
   --paper: #fff;
-  --highlight: #d9ff66; /* lime: hover, fields, keys */
-  --active: #5b7cfa; /* electric blue: active controls, available pixels, links */
-  --focus: #ff4d4d; /* red: keyboard focus, refilling pixel */
-  --red: #e5484d;
+  --highlight: #ffe135; /* palette yellow: hover, fields, keys */
+  --active: #1f5bff; /* palette blue: active controls, available pixels, links; white text on it */
+  --focus: #e52521; /* palette red: keyboard focus, refilling pixel */
+  --red: #e52521; /* white text on it: 4.55:1 */
   --stroke: 3px;
   --shadow: 4px 4px 0 var(--ink);
   --font: 'Space Grotesk Variable', system-ui, sans-serif;
@@ -35,20 +36,22 @@
   --muted: var(--highlight);
   --muted-foreground: #555;
   --accent: var(--active);
+  --accent-foreground: var(--paper);
   --border: var(--ink);
   --input: #fff8dc;
   --ring: var(--focus);
   --destructive: var(--red);
 }
 
-/* Type scale, shared with the Tailwind classes of the shadcn components (text-xs, text-sm, font-bold…).
-   Sizes: xs = keys, tooltips, small print; sm = all text and controls; base = titles; lg = the quota count.
-   Weights: normal = secondary text, medium = body, bold = titles and emphasis. Titles get tracking-tight. */
+/* Type scale, shared with the Tailwind classes of the shadcn components (text-xs, text-sm, font-bold…), from top to
+   bottom: dialog titles in the pixel font (28 px, see .pixel); lg = section titles, big numbers; base = reading
+   text (dialogs); sm = controls and the board's panels; xs = keys, tooltips, small print.
+   Weights: normal = secondary text, medium = body, bold = section titles and emphasis. */
 @theme {
-  --text-xs: 12px;
-  --text-sm: 13px;
+  --text-xs: 13px;
+  --text-sm: 15px;
   --text-base: 16px;
-  --text-lg: 18px;
+  --text-lg: 20px;
 }
 
 @theme inline {
@@ -64,10 +67,27 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
+}
+
+/* The 3×5 pixel font of the board text (tools/pixelfont.py), for titles. A font pixel is font-size / 7: 21 px keeps
+   every pixel whole, 3 screen pixels wide. Characters it lacks fall back to Space Grotesk. */
+@font-face {
+  font-family: pixelnul;
+  src: url('./assets/pixelnul.woff2') format('woff2');
+  font-display: swap;
+}
+.pixel {
+  font-family: pixelnul, var(--font);
+  font-size: 21px;
+  font-weight: var(--font-weight-normal);
+  font-synthesis: none; /* the font has one weight: a fake bold smears its pixels */
+  letter-spacing: 0;
+  line-height: 1;
 }
 
 html,
@@ -111,7 +131,6 @@ body {
   /* Dialog text; the dialogs set their own spacing where it differs. */
   .modal p {
     margin: 0 0 12px;
-    font-weight: var(--font-weight-normal);
   }
 }
 
@@ -130,7 +149,7 @@ label:has(input[type='radio']) {
   user-select: none;
 }
 
-/* Key caps in the help and the welcome (on a <Kbd>): lime, ink frame, small hard shadow, monospace. */
+/* Key caps in the help and the welcome (on a <Kbd>): yellow, ink frame, small hard shadow, monospace. */
 .cap {
   margin-bottom: 2px;
   background: var(--highlight);

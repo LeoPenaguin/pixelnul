@@ -14,8 +14,5 @@ export function colorShares(counts: number[]) {
   return shown.sort((a, b) => b.count - a.count).map((e) => ({ ...e, share: e.count / total }))
 }
 
-/** « 14 h »: the hour of the i-th of the 24 bars, the last one being the current hour `now`. */
-export const hourLabel = (i: number, now: number) => `${String((now - 23 + i + 24) % 24)} h`
-
 /** « 37 % », never « 0 % » for a colour that is there. */
 export const pct = (share: number) => `${String(Math.max(1, Math.round(share * 100)))} %`
