@@ -3,6 +3,7 @@
   import Hammer from '~icons/mingcute/hammer-fill'
   import UserIcon from '~icons/mingcute/user-3-fill'
   import type { User } from '../lib/api'
+  import Tip from './shared/Tip.svelte'
   import { Button } from './ui/button'
   import { Separator } from './ui/separator'
 
@@ -32,10 +33,14 @@
     {#if auth}
       <Separator orientation="vertical" decorative />
       {#if user?.admin}
-        <Button variant="ghost" aria-haspopup="dialog" title="Modération" onclick={onadmin}>
-          <Hammer aria-hidden="true" />
-          <span class="sr-only">Modération</span>
-        </Button>
+        <Tip label="Modération" side="bottom">
+          {#snippet children(props)}
+            <Button {...props} variant="ghost" aria-haspopup="dialog" onclick={onadmin}>
+              <Hammer aria-hidden="true" />
+              <span class="sr-only">Modération</span>
+            </Button>
+          {/snippet}
+        </Tip>
       {/if}
       <!-- Signed in: the pseudo is the name. -->
       <Button

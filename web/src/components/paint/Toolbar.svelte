@@ -9,9 +9,9 @@
   import Palette from './Palette.svelte'
   import Quota from './Quota.svelte'
   import Swatch from './Swatch.svelte'
+  import Tip from '../shared/Tip.svelte'
   import { Button } from '../ui/button'
   import { Separator } from '../ui/separator'
-  import * as Tooltip from '../ui/tooltip'
 
   type Props = {
     rows: string[][]
@@ -67,73 +67,67 @@
   {/if}
 
   <div class="panel toolbar" role="group" aria-label="Outils">
-    <Button
-      variant="ghost"
-      size="lg"
-      bind:ref={button}
-      class="tool h-10 gap-2 px-2"
-      title="Couleurs (C)"
-      aria-label={`Couleurs, couleur actuelle : ${colorName(hex)}`}
-      aria-keyshortcuts="C"
-      aria-expanded={open}
-      aria-controls="palette-panel"
-      onclick={toggle}
-    >
-      <!-- The current colour is the main state while painting: a large swatch, no extra icon. -->
-      <Swatch color={hex} class="size-6.5 rounded-md" />
-      <!-- Written out, so the colour never depends on sight of the swatch alone. -->
-      <span aria-hidden="true">{colorName(hex)}</span>
-    </Button>
+    <Tip label="Couleurs (C)">
+      {#snippet children(props)}
+        <Button
+          {...props}
+          variant="ghost"
+          size="lg"
+          bind:ref={button}
+          class="tool h-10 gap-2 px-2"
+          aria-label={`Couleurs, couleur actuelle : ${colorName(hex)}`}
+          aria-keyshortcuts="C"
+          aria-expanded={open}
+          aria-controls="palette-panel"
+          onclick={toggle}
+        >
+          <!-- The current colour is the main state while painting: a large swatch, no extra icon. -->
+          <Swatch color={hex} class="size-6.5 rounded-md" />
+          <!-- Written out, so the colour never depends on sight of the swatch alone. -->
+          <span aria-hidden="true">{colorName(hex)}</span>
+        </Button>
+      {/snippet}
+    </Tip>
     {#if quota}
       <Separator orientation="vertical" />
       <Quota rules={quota} {snapshot} {now} />
     {/if}
     <Separator orientation="vertical" />
-    <Tooltip.Provider delayDuration={300}>
-      <Tooltip.Root>
-        <Tooltip.Trigger>
-          {#snippet child({ props })}
-            <Button
-              {...props}
-              variant="ghost"
-              size="icon-lg"
-              aria-label="Modèle"
-              aria-pressed={template}
-              onclick={ontemplate}
-            >
-              <Layers class="size-5.5" aria-hidden="true" />
-            </Button>
-          {/snippet}
-        </Tooltip.Trigger>
-        <Tooltip.Content side="top" sideOffset={8}>Modèle : une image à reproduire, vue de toi seul</Tooltip.Content>
-      </Tooltip.Root>
-      {#if onhide}
-        <Tooltip.Root>
-          <Tooltip.Trigger>
-            {#snippet child({ props })}
-              <Button
-                {...props}
-                variant="ghost"
-                size="icon-lg"
-                aria-label="Masquer le modèle"
-                aria-keyshortcuts="M"
-                aria-pressed={hidden}
-                disabled={template}
-                onclick={onhide}
-              >
-                {#if hidden}<EyeOff class="size-5.5" aria-hidden="true" />{:else}<Eye
-                    class="size-5.5"
-                    aria-hidden="true"
-                  />{/if}
-              </Button>
-            {/snippet}
-          </Tooltip.Trigger>
-          <Tooltip.Content side="top" sideOffset={8}>
-            {hidden ? 'Afficher le modèle (M)' : 'Masquer le modèle (M)'}
-          </Tooltip.Content>
-        </Tooltip.Root>
-      {/if}
-    </Tooltip.Provider>
+    <Tip label="Modèle : une image à reproduire, vue de toi seul">
+      {#snippet children(props)}
+        <Button
+          {...props}
+          variant="ghost"
+          size="icon-lg"
+          aria-label="Modèle"
+          aria-pressed={template}
+          onclick={ontemplate}
+        >
+          <Layers class="size-5.5" aria-hidden="true" />
+        </Button>
+      {/snippet}
+    </Tip>
+    {#if onhide}
+      <Tip label={hidden ? 'Afficher le modèle (M)' : 'Masquer le modèle (M)'}>
+        {#snippet children(props)}
+          <Button
+            {...props}
+            variant="ghost"
+            size="icon-lg"
+            aria-label="Masquer le modèle"
+            aria-keyshortcuts="M"
+            aria-pressed={hidden}
+            disabled={template}
+            onclick={onhide}
+          >
+            {#if hidden}<EyeOff class="size-5.5" aria-hidden="true" />{:else}<Eye
+                class="size-5.5"
+                aria-hidden="true"
+              />{/if}
+          </Button>
+        {/snippet}
+      </Tip>
+    {/if}
   </div>
 </div>
 

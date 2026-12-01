@@ -7,6 +7,7 @@
   import Trash from '~icons/mingcute/delete-2-fill'
   import type { Template } from '../../lib/template'
   import FilePicker from '../shared/FilePicker.svelte'
+  import Tip from '../shared/Tip.svelte'
   import TopBar from '../shared/TopBar.svelte'
   import { Button } from '../ui/button'
 
@@ -39,28 +40,42 @@
   <TopBar label="Modèle" text="Glisser pour déplacer, tirer un coin pour redimensionner.">
     <span class="sr-only">Au clavier : Entrée centre le modèle sur le curseur.</span>
     <div class="flex items-center rounded-md border-2 border-foreground" role="group" aria-label="Taille">
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Réduire"
-        onclick={() => onresize(Math.max(1, Math.min(w - 1, Math.round(w / 1.1))))}
-      >
-        <Minus aria-hidden="true" />
-      </Button>
+      <Tip label="Réduire" side="bottom">
+        {#snippet children(props)}
+          <Button
+            {...props}
+            variant="ghost"
+            size="icon"
+            aria-label="Réduire"
+            onclick={() => onresize(Math.max(1, Math.min(w - 1, Math.round(w / 1.1))))}
+          >
+            <Minus aria-hidden="true" />
+          </Button>
+        {/snippet}
+      </Tip>
       <span class="min-w-[8ch] text-center tabular-nums">{`${String(w)} × ${String(template.picture.height)}`}</span>
-      <Button
-        variant="ghost"
-        size="icon"
-        aria-label="Agrandir"
-        onclick={() => onresize(Math.max(w + 1, Math.round(w * 1.1)))}
-      >
-        <Plus aria-hidden="true" />
-      </Button>
+      <Tip label="Agrandir" side="bottom">
+        {#snippet children(props)}
+          <Button
+            {...props}
+            variant="ghost"
+            size="icon"
+            aria-label="Agrandir"
+            onclick={() => onresize(Math.max(w + 1, Math.round(w * 1.1)))}
+          >
+            <Plus aria-hidden="true" />
+          </Button>
+        {/snippet}
+      </Tip>
     </div>
     {#if existing}
-      <Button variant="ghost" size="icon" aria-label="Supprimer" title="Supprimer" onclick={onremove}>
-        <Trash aria-hidden="true" />
-      </Button>
+      <Tip label="Supprimer" side="bottom">
+        {#snippet children(props)}
+          <Button {...props} variant="ghost" size="icon" aria-label="Supprimer" onclick={onremove}>
+            <Trash aria-hidden="true" />
+          </Button>
+        {/snippet}
+      </Tip>
     {/if}
     <Button class="ml-auto" onclick={oncancel}>Annuler</Button>
     <Button variant="primary" onclick={onvalidate}>Valider</Button>
