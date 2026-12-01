@@ -20,6 +20,9 @@ export default defineConfig({
       $components: fileURLToPath(new URL('src/components', import.meta.url)),
     },
   },
+  // Small assets get inlined as data: URLs, but the production CSP has no font-src, so default-src 'self' blocks a
+  // data: font (the 1.4 KB pixel font): fonts always stay files.
+  build: { assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined) },
   server: {
     proxy: {
       '/api': `http://${api}`,
