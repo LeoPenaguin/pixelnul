@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1](https://github.com/LeoPenaguin/pixelnul/compare/v0.13.0...v0.13.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **web:** serve the pixel font as a file so the production CSP allows it ([#62](https://github.com/LeoPenaguin/pixelnul/issues/62)) ([e574ce7](https://github.com/LeoPenaguin/pixelnul/commit/e574ce7b6661d857d335ef448d85e760a0fa773d))
+
 ## [0.13.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.12.0...v0.13.0) (2026-12-01)
 
 
