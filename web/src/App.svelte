@@ -346,6 +346,9 @@
       case 'grid':
         settings.grid = !settings.grid
         break
+      case 'night':
+        settings.night = !settings.night
+        break
       case 'palette':
         void toolbar?.toggle()
         break
@@ -459,6 +462,7 @@
 <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 <canvas
   class="world"
+  class:night={settings.night}
   bind:this={canvas}
   tabindex="0"
   role="application"
@@ -467,8 +471,8 @@
 ></canvas>
 <p id="board-help" class="sr-only">
   Flèches pour déplacer le curseur, Maj et flèches pour aller 10 pixels plus loin, Entrée ou Espace pour poser un pixel
-  de la couleur choisie. Plus et moins pour zoomer, 0 pour revenir en 0, 0, C pour les couleurs, G pour la grille, point
-  d'interrogation pour la liste des raccourcis.
+  de la couleur choisie. Plus et moins pour zoomer, 0 pour revenir en 0, 0, C pour les couleurs, G pour la grille, N
+  pour le mode nuit, point d'interrogation pour la liste des raccourcis.
 </p>
 <div class="sr-only" aria-live="polite">{message}</div>
 
@@ -575,6 +579,8 @@
     onrecenter={() => world?.recenter()}
     grid={settings.grid}
     ongrid={() => (settings.grid = !settings.grid)}
+    night={settings.night}
+    onnight={() => (settings.night = !settings.night)}
     ondownload={() => downloadDialog?.open()}
     onhelp={() => help.open()}
     onreport={auth ? toggleAiming : undefined}
@@ -607,6 +613,11 @@
     height: 100%;
     cursor: pointer;
     touch-action: none;
+  }
+  /* Night: the board only, dimmed rather than recoloured. Index 0 is both "never painted" and "painted white", so
+     darkening it alone would also darken every white drawing; dimming keeps the drawings as they are, softer. */
+  .night {
+    filter: brightness(0.55);
   }
   .world:focus-visible {
     outline: var(--stroke) solid var(--focus);

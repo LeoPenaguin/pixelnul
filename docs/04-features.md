@@ -9,7 +9,7 @@
 - Minimap (top right, hidden on small touch screens): drag to pan, click to fly there.
 - The coordinates (top left) follow the pointer or the keyboard cursor, with the history of that pixel.
 - Phones (small touch screens): no X / Y panel and no minimap, the board is navigated by hand.
-- Bottom-right buttons: zoom in / out, back to 0, 0 (`0`), download, report a drawing (flag) and a bug (bug icon) (sign-in on), grid (`G`, pressed when shown; remembered in the browser: a line every pixel once zoomed in, darker ones every 10 and every 100 pixels at any zoom where they stay 16 px apart; two levels at most at a time), shortcut list (`?`, hidden on small touch screens).
+- Bottom-right buttons: zoom in / out, back to 0, 0 (`0`), download, report a drawing (flag) and a bug (bug icon) (sign-in on), grid (`G`, pressed when shown; remembered in the browser: a line every pixel once zoomed in, darker ones every 10 and every 100 pixels at any zoom where they stay 16 px apart; two levels at most at a time), night mode (`N`, pressed when on; off by default, remembered: the board is dimmed, the minimap and the panels stay as they are), shortcut list (`?`, hidden on small touch screens).
 
 ## 4.2 Painting
 

@@ -2,10 +2,11 @@
 
 export type Settings = {
   grid: boolean
+  night: boolean // board dimmed, easier on tired eyes
 }
 
 const KEY = 'pixels:settings'
-const DEFAULTS: Settings = { grid: true }
+const DEFAULTS: Settings = { grid: true, night: false }
 
 export function loadSettings(): Settings {
   try {
