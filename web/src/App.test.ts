@@ -625,12 +625,13 @@ describe('template', () => {
     expect(saved()?.x).toBe(-1)
     await first.screen.unmount()
     await start()
+    // The real mouse stayed on the template button, which is gone: off the board, or its hover would take the
+    // cursor's place (and the next tests' board would get it too).
+    await userEvent.hover(page.getByRole('button', { name: 'Stats' }))
     board().focus()
     press('Enter') // the cursor on 0, 0: the template's red pixel
     await announced('0, 0 : Blanc, modèle : Rouge')
     await expect.element(page.getByText('Rouge', { exact: true })).toBeVisible() // in the pixel panel
-    // The real mouse stays where it clicked: off the board, or the next test's board would get its hover.
-    await userEvent.hover(page.getByRole('button', { name: 'Stats' }))
   })
 })
 
