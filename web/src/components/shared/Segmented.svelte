@@ -31,7 +31,7 @@
 </div>
 
 <style>
-  /* One ink frame, the options side by side, the chosen one in lime; red stays for keyboard focus. */
+  /* One ink frame, the options side by side, the chosen one in yellow; red stays for keyboard focus. */
   .segmented {
     display: flex;
     width: 100%;

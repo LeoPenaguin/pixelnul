@@ -1,12 +1,12 @@
-<!-- World statistics: key figures (visitors included), activity over the last 24 hours, colours on the board, the
-     best painters of the day, the most disputed pixel. Nothing moves, so nothing to tone down for reduced motion. -->
+<!-- World statistics: key figures, colours on the board, the day's top players, the most disputed pixel. Nothing moves, so nothing to tone down for reduced motion. -->
 <script lang="ts">
   import { fetchStats, type Stats } from '../lib/api'
   import { colorName } from '../lib/colors'
   import { fmt, plural } from '../lib/format'
-  import { colorShares, hourLabel, paintedShare, pct } from '../lib/stats'
+  import { colorShares, paintedShare, pct } from '../lib/stats'
   import Swatch from './paint/Swatch.svelte'
   import Modal from './shared/Modal.svelte'
+  import PixelCat from './shared/PixelCat.svelte'
   import { Button } from './ui/button'
 
   type Props = { colors: string[]; onjump: (x: number, y: number) => void }
@@ -17,7 +17,6 @@
   let modal: { open: () => void; close: () => void }
   let stats = $state<Stats | null>(null)
   let failed = $state(false)
-  let hovered = $state<number | null>(null) // hour bar under the pointer
 
   /** Opens on fresh figures (the server recomputes them at most every 10 s). */
   export async function open() {
@@ -33,46 +32,20 @@
 
 <Modal bind:this={modal} title="Statistiques">
   {#if failed}
-    <p class="hint note" role="alert">Impossible de charger les statistiques pour le moment.</p>
+    <div class="mood">
+      <PixelCat mood="lost" size={40} />
+      <p class="hint note" role="alert">Impossible de charger les statistiques pour le moment.</p>
+    </div>
   {:else if !stats}
     <p class="hint note" role="status">Chargement…</p>
   {:else}
     {@const s = stats}
-    {@const maxHour = Math.max(1, ...s.hours)}
-    {@const dayTotal = s.hours.reduce((a, b) => a + b, 0)}
     {@const shares = colorShares(s.colors)}
     <div class="tiles">
-      <div class="tile first"><span class="big">{fmt(s.placed)}</span><span>pixels</span></div>
-      <div class="tile"><span class="big">{paintedShare(s)}</span><span>de la toile</span></div>
-      <div class="tile"><span class="big">{fmt(s.online)}</span><span>en ligne</span></div>
-      <div class="tile">
-        <span class="big">{fmt(s.visitors)}</span>
-        <span><span class="sr-only">visiteurs</span> aujourd'hui</span>
-      </div>
+      <div class="tile first"><span class="big">{fmt(s.placed)}</span><span>pixels posés</span></div>
+      <!-- The site's name: a painted pixel is no longer « nul ». -->
+      <div class="tile"><span class="big">{paintedShare(s)}</span><span>de pixels pas nuls (pas vides)</span></div>
     </div>
-
-    <h3>Activité, dernières 24 h</h3>
-    {#if dayTotal === 0}
-      <p class="hint note">Calme plat depuis 24 h.</p>
-    {:else}
-      <p class="hint caption" aria-hidden="true">
-        {hovered === null
-          ? `${plural(dayTotal, 'pixel')} en 24 h`
-          : `${hourLabel(hovered, new Date().getHours())} : ${plural(s.hours[hovered], 'pixel')}`}
-      </p>
-      <!-- Visual chart; screen readers get the summary below. -->
-      <div class="hours" aria-hidden="true" onmouseleave={() => (hovered = null)}>
-        {#each s.hours as n, i (i)}
-          <div class="slot" onmouseenter={() => (hovered = i)} role="presentation">
-            <div class="bar" style:height={`${String((n / maxHour) * 100)}%`}></div>
-          </div>
-        {/each}
-      </div>
-      <div class="axis" aria-hidden="true"><span>il y a 24 h</span><span>maintenant</span></div>
-      <p class="sr-only">
-        {`${plural(dayTotal, 'pixel posé')} ces dernières 24 heures, au plus ${plural(maxHour, 'pixel')} en une heure.`}
-      </p>
-    {/if}
 
     <h3>Couleurs sur la toile</h3>
     {#if shares.length}
@@ -100,11 +73,14 @@
       </ul>
       <p class="hint note">Hors blanc (le fond).</p>
     {:else}
-      <p class="hint note">Rien n'a encore été peint.</p>
+      <div class="mood">
+        <PixelCat mood="sleepy" size={40} />
+        <p class="hint note">Rien n'a encore été peint.</p>
+      </div>
     {/if}
 
     {#if s.top.length}
-      <h3>Meilleurs peintres aujourd'hui</h3>
+      <h3>Top du jour</h3>
       <ol class="top">
         {#each s.top as p, i (p.pseudo)}
           <li>
@@ -141,17 +117,18 @@
   .note {
     margin: 0;
   }
-  /* Four in a row; two by two on a phone. */
+  /* The cat beside an empty or failed state; room above it for its sign. */
+  .mood {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    padding-top: 12px;
+  }
   .tiles {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 8px;
     margin-bottom: 4px;
-  }
-  @media (max-width: 480px) {
-    .tiles {
-      grid-template-columns: repeat(2, 1fr);
-    }
   }
   .tile {
     display: flex;
@@ -174,39 +151,6 @@
     font-weight: var(--font-weight-bold);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-  }
-  .caption {
-    margin: 0 0 6px;
-  }
-  /* 24 solid bars from a shared baseline, 2 px apart. */
-  .hours {
-    display: flex;
-    align-items: flex-end;
-    gap: 2px;
-    height: 64px;
-    border-bottom: var(--stroke) solid var(--ink);
-  }
-  .slot {
-    flex: 1;
-    height: 100%;
-    display: flex;
-    align-items: flex-end;
-  }
-  .bar {
-    width: 100%;
-    min-height: 1px;
-    background: var(--active);
-  }
-  .slot:hover .bar {
-    background: var(--ink);
-  }
-  .axis {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 4px;
-    font-size: var(--text-xs);
-    font-weight: var(--font-weight-normal);
-    color: var(--muted-foreground);
   }
   /* One bar, a segment per colour, ink between them so white and pale colours still read. */
   .stack {

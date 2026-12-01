@@ -13,12 +13,13 @@
       // or dialog open (Modal sets aria-expanded on the opener), it takes the accent.
       variant: {
         default:
-          'border-foreground bg-background text-foreground shadow-[2px_2px_0_var(--ink)] hover:bg-secondary aria-pressed:bg-accent active:translate-0.5 active:shadow-none motion-reduce:active:translate-none',
+          'border-foreground bg-background text-foreground shadow-[2px_2px_0_var(--ink)] hover:bg-secondary aria-pressed:bg-accent aria-pressed:text-accent-foreground active:translate-0.5 active:shadow-none motion-reduce:active:translate-none',
         primary:
-          'border-foreground bg-accent text-foreground shadow-[2px_2px_0_var(--ink)] hover:bg-[color-mix(in_oklch,var(--accent),var(--paper)_25%)] active:translate-0.5 active:shadow-none motion-reduce:active:translate-none',
+          'border-foreground bg-accent text-accent-foreground shadow-[2px_2px_0_var(--ink)] hover:bg-[color-mix(in_oklch,var(--accent),var(--ink)_20%)] active:translate-0.5 active:shadow-none motion-reduce:active:translate-none',
         destructive:
           'border-foreground bg-destructive text-white shadow-[2px_2px_0_var(--ink)] hover:bg-[color-mix(in_oklch,var(--destructive),var(--ink)_20%)] active:translate-0.5 active:shadow-none motion-reduce:active:translate-none',
-        ghost: 'hover:bg-secondary aria-expanded:bg-accent aria-pressed:bg-accent',
+        ghost:
+          'hover:bg-secondary aria-expanded:bg-accent aria-expanded:text-accent-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground',
       },
       size: {
         default: 'h-8 gap-1.5 px-2.5',

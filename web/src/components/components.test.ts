@@ -12,6 +12,7 @@ import HelpDialog from './HelpDialog.svelte'
 import NavControls from './NavControls.svelte'
 import PixelPanel from './PixelPanel.svelte'
 import ServerDown from './ServerDown.svelte'
+import PixelCat from './shared/PixelCat.svelte'
 import SitePanel from './SitePanel.svelte'
 import StatsDialog from './StatsDialog.svelte'
 import { VERSION } from '$lib/version'
@@ -132,6 +133,21 @@ describe('PixelPanel', () => {
     await expect.element(screen.getByText('Rouge')).toBeVisible()
     await screen.rerender({ wanted: null })
     await expect.element(screen.getByText('Modèle')).not.toBeInTheDocument()
+  })
+})
+
+describe('PixelCat', () => {
+  test.each(['idle', 'sleepy', 'lost', 'grumpy', 'scared'] as const)('draws the %s mood over the cat', async (mood) => {
+    const screen = await render(PixelCat, { mood, size: 40 })
+    const cat = screen.container.querySelector('.cat')
+    expect(cat?.classList.contains(mood)).toBe(true)
+    expect(cat?.getAttribute('aria-hidden')).toBe('true')
+    expect(cat?.querySelectorAll('svg path').length).toBeGreaterThan(0)
+  })
+
+  test('is idle and 64 px by default', async () => {
+    const screen = await render(PixelCat)
+    expect(screen.container.querySelector('.cat.idle img')?.getAttribute('width')).toBe('64')
   })
 })
 
@@ -360,18 +376,15 @@ describe('StatsDialog', () => {
     placed: 1234,
     painted: 5,
     pixels: 921_600,
-    online: 3,
-    visitors: 42,
     hottest: { x: -4, y: 7, changes: 12, c: 2 },
     colors: [900_000, 30, 10, 0, 60],
-    hours: [...Array<number>(22).fill(0), 5, 1],
     top: [
       { pseudo: 'Minou', n: 12 },
       { pseudo: 'Pixel', n: 1 },
     ],
   }
 
-  test('shows the figures, the activity, the colours and jumps to the hottest pixel', async () => {
+  test('shows the figures, the colours and jumps to the hottest pixel', async () => {
     let answer = () => Response.json(stats)
     stubFetch({ '/api/stats': () => answer() })
     const onjump = vi.fn()
@@ -379,13 +392,7 @@ describe('StatsDialog', () => {
     await screen.component.open()
     await expect.element(screen.getByText('1 234', { exact: true })).toBeVisible()
     await expect.element(screen.getByText('< 0,1 %')).toBeVisible() // 5 of 921,600 painted: not "0 %"
-    await expect.element(screen.getByText('en ligne')).toBeVisible()
-    await expect.element(screen.getByText("visiteurs aujourd'hui")).toBeInTheDocument() // « visiteurs » for screen readers only
-    await expect.element(screen.getByText('6 pixels en 24 h')).toBeVisible()
-    document.querySelectorAll('.slot')[22].dispatchEvent(new MouseEvent('mouseenter'))
-    await expect.element(screen.getByText(/: 5 pixels$/)).toBeVisible()
-    document.querySelector('.hours')?.dispatchEvent(new MouseEvent('mouseleave'))
-    await expect.element(screen.getByText('6 pixels en 24 h')).toBeVisible()
+    await expect.element(screen.getByText('de pixels pas nuls (pas vides)')).toBeVisible()
     // Largest first, white left out, empty colours too; each segment of the bar named.
     expect([...document.querySelectorAll('.colors li')].map((n) => n.textContent.trim())).toEqual([
       'Vert 60 %',
@@ -404,26 +411,21 @@ describe('StatsDialog', () => {
     expect(onjump).toHaveBeenCalledWith(-4, 7)
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument() // closed
 
-    // An empty board, one connected tab.
+    // An empty board.
     answer = () =>
       Response.json({
         ...stats,
         placed: 0,
         painted: 0,
-        online: 1,
-        visitors: 1,
         hottest: null,
         colors: [921_600, 0, 0, 0, 0],
-        hours: Array<number>(24).fill(0),
         top: [],
       })
     await screen.component.open()
     await expect.element(screen.getByText("Rien n'a encore été peint.")).toBeVisible()
     await expect.element(screen.getByText('0 %', { exact: true })).toBeVisible()
-    await expect.element(screen.getByText('Calme plat depuis 24 h.')).toBeVisible()
-    await expect.element(screen.getByText('maintenant')).not.toBeInTheDocument() // no empty chart
     await expect.element(screen.getByText('Pixel le plus disputé')).not.toBeInTheDocument()
-    await expect.element(screen.getByText("Meilleurs peintres aujourd'hui")).not.toBeInTheDocument()
+    await expect.element(screen.getByText('Top du jour')).not.toBeInTheDocument()
 
     answer = () => new Response('', { status: 500 })
     await screen.component.open()

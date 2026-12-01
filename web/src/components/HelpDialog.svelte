@@ -31,46 +31,60 @@
 </script>
 
 <Modal bind:this={modal} title="Raccourcis clavier" wide>
+  <!-- Two columns that each run on their own (groups 1 and 3 on the left, 2 and 4 on the right), so a short group
+       leaves no hole beside a long one. -->
   <div class="groups">
-    {#each SHORTCUTS as group (group.title)}
-      <section>
-        <h3>{group.title}</h3>
-        <dl>
-          {#each group.items as { keys, joiner, label } (label)}
-            <!-- One element per row (valid in a <dl>): keys and label stay on one line. -->
-            <div class="row">
-              <dt>
-                {#each keys as k, i (i)}{#if i}{joiner}{/if}<Kbd class="cap">
-                    <KeyCap key={key(k)} />
-                  </Kbd>{/each}
-              </dt>
-              <dd>{label}</dd>
-            </div>
-          {/each}
-        </dl>
-      </section>
+    {#each [0, 1] as col (col)}
+      <div class="col">
+        {#each SHORTCUTS.filter((_, i) => i % 2 === col) as group (group.title)}
+          <section>
+            <h3>{group.title}</h3>
+            <dl>
+              {#each group.items as { keys, joiner, label } (label)}
+                <!-- One element per row (valid in a <dl>): keys and label stay on one line. -->
+                <div class="row">
+                  <dt>
+                    {#each keys as k, i (i)}{#if i}{joiner}{/if}<Kbd class="cap">
+                        <KeyCap key={key(k)} />
+                      </Kbd>{/each}
+                  </dt>
+                  <dd>{label}</dd>
+                </div>
+              {/each}
+            </dl>
+          </section>
+        {/each}
+      </div>
     {/each}
   </div>
 </Modal>
 
 <style>
-  /* Two columns of groups when there is room, one on a phone. */
+  /* Two columns as wide as their content, so each label stays next to its keys; one on a phone. Section titles are
+     the dialogs' own (Modal). */
   .groups {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: 4px 24px;
+    grid-template-columns: max-content max-content;
+    justify-content: space-between;
+    column-gap: 32px;
   }
-  h3 {
-    margin: 8px 0 6px;
-    font-size: var(--text-xs);
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: var(--muted-foreground);
+  /* The first group of each column sits right under the dialog title. */
+  .col > section:first-child :global(h3) {
+    margin-top: 0;
+  }
+  /* Stacked: the right column's first title gets its space back. */
+  @media (max-width: 759px) {
+    .groups {
+      grid-template-columns: 1fr;
+    }
+    .col + .col > section:first-child :global(h3) {
+      margin-top: 22px;
+    }
   }
   dl {
     display: grid;
     grid-template-columns: auto 1fr;
-    column-gap: 14px;
+    column-gap: 12px;
     margin: 0;
   }
   /* Each row shares the list's columns, so keys and labels stay aligned. */
@@ -79,7 +93,7 @@
     grid-column: 1 / -1;
     grid-template-columns: subgrid;
     align-items: center;
-    padding: 5px 0;
+    padding: 3px 0;
   }
   dt {
     white-space: nowrap;

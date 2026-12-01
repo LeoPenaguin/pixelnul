@@ -70,11 +70,8 @@ beforeEach(() => {
             placed: 1,
             painted: 1,
             pixels: 921_600,
-            online: 1,
-            visitors: 1,
             hottest,
             colors: [0, 1],
-            hours: Array<number>(24).fill(0),
             top: [],
           })
         : new Response('', { status: 500 }),

@@ -33,7 +33,7 @@
       <line x1="132" y1="30" x2="120" y2="42" />
     </g>
   </svg>
-  <h1>Petit souci technique</h1>
+  <h1 class="pixel">Petit souci technique</h1>
   <p>Le serveur ne répond pas pour le moment. On réessaie tout seuls, pas besoin de recharger la page.</p>
   <p class="retry">Nouvel essai en cours<span class="dots" aria-hidden="true">…</span></p>
 </div>
@@ -263,9 +263,6 @@
 
   h1 {
     margin: 0 0 8px;
-    font-size: var(--text-base);
-    font-weight: var(--font-weight-bold);
-    letter-spacing: var(--tracking-tight);
   }
   p {
     margin: 0;
