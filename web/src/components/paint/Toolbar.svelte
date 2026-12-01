@@ -93,7 +93,7 @@
       <Quota rules={quota} {snapshot} {now} />
     {/if}
     <Separator orientation="vertical" />
-    <Tip label="Modèle : une image à reproduire, vue de toi seul">
+    <Tip label="Modèle : une image à reproduire, visible pour toi seulement">
       {#snippet children(props)}
         <Button
           {...props}

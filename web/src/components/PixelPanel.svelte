@@ -36,9 +36,9 @@
         <span>{`${ago(info.lastChange, now)}${info.by ? ` par ${info.by}` : ''}`}</span>
       {:else if info.c}
         <strong>{name}</strong>
-        <span>Peint avant le suivi des changements</span>
+        <span>Posé avant le suivi des changements</span>
       {:else}
-        <strong>Jamais peint</strong>
+        <strong>Jamais posé</strong>
       {/if}
     </div>
   {/if}

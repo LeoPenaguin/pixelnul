@@ -10,7 +10,7 @@ const changes = (n: number) => `· ${String(n)} changement${n > 1 ? 's' : ''}`
 
 /** Moves the keyboard cursor from the view centre (0, 0 on a fresh page) to a pixel. */
 async function cursorTo(page: Page, { x, y }: { x: number; y: number }) {
-  await page.getByRole('application', { name: 'Board de pixels' }).focus()
+  await page.getByRole('application', { name: 'Toile de pixels' }).focus()
   await page.keyboard.press('Enter') // first press: shows the cursor at the centre
   for (const [d, key] of [
     [x, x < 0 ? 'ArrowLeft' : 'ArrowRight'],
@@ -47,7 +47,7 @@ test('painting with the keyboard: stored and broadcast', async ({ page, browser 
 
 test('palette, grid and help from the keyboard', async ({ page }) => {
   await open(page)
-  await page.getByRole('application', { name: 'Board de pixels' }).focus()
+  await page.getByRole('application', { name: 'Toile de pixels' }).focus()
   await page.keyboard.press('g')
   // The settings dialog only exists while open: the setting is read where it is remembered.
   await expect
@@ -73,7 +73,7 @@ test('palette, grid and help from the keyboard', async ({ page }) => {
 test('the navigation buttons recenter on 0, 0', async ({ page }) => {
   await open(page)
   const coords = page.locator('.coords')
-  const box = await page.getByRole('application', { name: 'Board de pixels' }).boundingBox()
+  const box = await page.getByRole('application', { name: 'Toile de pixels' }).boundingBox()
   if (!box) throw new Error('no board')
   // Zoomed in, so the board overflows the view and can be panned.
   await page.getByRole('button', { name: 'Zoomer', exact: true }).click()
@@ -101,7 +101,7 @@ test('a template is moved by hand, laid, and still there after a reload; nothing
   await expect(live).toHaveText('Modèle ajouté : place-le sur la toile, puis valide')
   const before: unknown = await (await page.request.get('/api/pixels/0/0')).json()
   // Centred on the view: pixels -1 and 0, 6 px each, the view centre on their top edge.
-  const box = await page.getByRole('application', { name: 'Board de pixels' }).boundingBox()
+  const box = await page.getByRole('application', { name: 'Toile de pixels' }).boundingBox()
   const [cx, cy] = [(box?.width ?? 0) / 2, (box?.height ?? 0) / 2]
   await page.mouse.move(cx, cy + 3)
   await page.mouse.down()

@@ -31,7 +31,13 @@
 </script>
 
 {#if !template}
-  <TopBar label="Modèle" text="Choisis une image à reproduire. Toi seul la vois." {status} mode={false} {onclose}>
+  <TopBar
+    label="Modèle"
+    text="Choisir une image à reproduire. Visible pour toi seulement."
+    {status}
+    mode={false}
+    {onclose}
+  >
     <FilePicker onpick={(file: File) => void choose(file)} />
   </TopBar>
 {:else}

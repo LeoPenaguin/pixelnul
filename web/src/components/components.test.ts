@@ -127,9 +127,9 @@ describe('PixelPanel', () => {
     await expect.element(screen.getByText('· 1 changement')).toBeVisible()
     await screen.rerender({ color: '#000000' })
     await screen.rerender({ info: { x: 3, y: -4, c: 5, changes: 0, lastChange: null, by: null } })
-    await expect.element(screen.getByText('Peint avant le suivi des changements')).toBeVisible()
+    await expect.element(screen.getByText('Posé avant le suivi des changements')).toBeVisible()
     await screen.rerender({ color: '#FFFFFF', info: { x: 3, y: -4, c: 0, changes: 0, lastChange: null, by: null } })
-    await expect.element(screen.getByText('Jamais peint')).toBeVisible()
+    await expect.element(screen.getByText('Jamais posé')).toBeVisible()
   })
 
   test('shows the colour the template wants there', async () => {
@@ -161,7 +161,7 @@ describe('ServerDown', () => {
     const screen = await render(ServerDown)
     const alert = screen.getByRole('alert')
     await expect.element(alert.getByRole('heading', { name: 'Petit souci technique' })).toBeVisible()
-    await expect.element(alert.getByText(/pas besoin de recharger la page/)).toBeVisible()
+    await expect.element(alert.getByText(/pas besoin de recharger\./)).toBeVisible()
   })
 })
 
@@ -238,7 +238,7 @@ describe('AccountDialog', () => {
 
   test('first sign-in: the pseudo is chosen, a refusal says why', async () => {
     const p = props()
-    p.onsave.mockResolvedValueOnce('ce pseudo est déjà pris')
+    p.onsave.mockResolvedValueOnce('Ce pseudo est déjà pris')
     const screen = await render(AccountDialog, {
       ...p,
       user: { id: 'u1', pseudo: '', admin: false, banned: false, provider: 'google' },
@@ -250,7 +250,7 @@ describe('AccountDialog', () => {
     await input.fill(' Minou ')
     await screen.getByRole('button', { name: 'Enregistrer' }).click()
     expect(p.onsave).toHaveBeenCalledWith('Minou')
-    await expect.element(screen.getByRole('alert')).toHaveTextContent('ce pseudo est déjà pris')
+    await expect.element(screen.getByRole('alert')).toHaveTextContent('Ce pseudo est déjà pris')
     await expect.element(input).toHaveAttribute('aria-invalid', 'true')
     await screen.getByRole('button', { name: 'Enregistrer' }).click()
     await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
@@ -266,7 +266,7 @@ describe('AccountDialog', () => {
     const input = screen.getByRole('textbox', { name: 'Pseudo' })
     const save = screen.getByRole('button', { name: 'Enregistrer' })
     await expect.element(input).toHaveValue('Minou')
-    await expect.element(input).toHaveAccessibleDescription('3 à 20 caractères, commence par une lettre')
+    await expect.element(input).toHaveAccessibleDescription('3 à 20 caractères, en commençant par une lettre')
     await expect.element(save).toBeDisabled() // unchanged
     await input.fill('1abc')
     await expect.element(input).toHaveAccessibleDescription(PSEUDO_RULE) // the full rule
@@ -397,7 +397,7 @@ describe('StatsDialog', () => {
     await screen.component.open()
     await expect.element(screen.getByText('1 234', { exact: true })).toBeVisible()
     await expect.element(screen.getByText('< 0,1 %')).toBeVisible() // 5 of 921,600 painted: not "0 %"
-    await expect.element(screen.getByText('de pixels pas nuls (pas vides)')).toBeVisible()
+    await expect.element(screen.getByText('de pixels pas nuls')).toBeVisible()
     // Largest first, white left out, empty colours too; each segment of the bar named.
     expect([...document.querySelectorAll('.colors li')].map((n) => n.textContent.trim())).toEqual([
       'Vert 60 %',
@@ -411,7 +411,7 @@ describe('StatsDialog', () => {
       '1 Minou 12 pixels',
       '2 Pixel 1 pixel',
     ])
-    await expect.element(screen.getByText('-4, 7 · repeint 12 fois')).toBeVisible()
+    await expect.element(screen.getByText('-4, 7 · changé 12 fois')).toBeVisible()
     await screen.getByRole('button', { name: 'Y aller' }).click()
     expect(onjump).toHaveBeenCalledWith(-4, 7)
     await expect.element(page.getByRole('dialog')).not.toBeInTheDocument() // closed
@@ -427,7 +427,7 @@ describe('StatsDialog', () => {
         top: [],
       })
     await screen.component.open()
-    await expect.element(screen.getByText("Rien n'a encore été peint.")).toBeVisible()
+    await expect.element(screen.getByText("Aucun pixel posé pour l'instant.")).toBeVisible()
     await expect.element(screen.getByText('0 %', { exact: true })).toBeVisible()
     await expect.element(screen.getByText('Pixel le plus disputé')).not.toBeInTheDocument()
     await expect.element(screen.getByText('Top du jour')).not.toBeInTheDocument()

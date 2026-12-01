@@ -85,7 +85,7 @@ test('a pinch on the interface does not zoom the page', async ({ page }) => {
   const action = (l: Locator) => l.evaluate((el) => getComputedStyle(el).touchAction)
   expect(await action(page.getByRole('button', { name: 'Zoomer', exact: true }))).toBe('pan-x pan-y')
   expect(await action(page.locator('.toolbar'))).toBe('pan-x pan-y')
-  expect(await action(page.getByRole('application', { name: 'Board de pixels' }))).toBe('none')
+  expect(await action(page.getByRole('application', { name: 'Toile de pixels' }))).toBe('none')
 })
 
 test('tapping a button again and again does not select its label', async ({ page }) => {

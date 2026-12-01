@@ -44,7 +44,7 @@ beforeEach(() => {
   stubWebSocket()
   stubFetch({
     '/api/me/pseudo': () =>
-      new Response(accountStatus === 204 ? null : 'ce pseudo est déjà pris', { status: accountStatus }),
+      new Response(accountStatus === 204 ? null : 'Ce pseudo est déjà pris', { status: accountStatus }),
     '/api/me': (_, init) =>
       init?.method === 'DELETE' ? new Response(null, { status: accountStatus }) : Response.json(me),
     '/api/auth/logout': () => new Response(null, { status: accountStatus }),
@@ -60,7 +60,7 @@ beforeEach(() => {
     },
     '/api/admin/': (url, init) => {
       adminCalls.push({ url, body: JSON.parse(init?.body as string) })
-      return new Response(adminStatus === 404 ? 'aucun compte avec ce pseudo\n' : null, { status: adminStatus })
+      return new Response(adminStatus === 404 ? 'Aucun compte avec ce pseudo\n' : null, { status: adminStatus })
     },
     '/api/config': () => configResponse(),
     '/api/chunks/': () => new Response(new Uint8Array()),
@@ -214,7 +214,7 @@ describe('accounts', () => {
     await expect.element(page.getByRole('heading', { name: 'Choisis ton pseudo' })).toBeVisible()
     await page.getByRole('textbox', { name: 'Pseudo' }).fill('Minou')
     await page.getByRole('button', { name: 'Enregistrer' }).click()
-    await announced('Bienvenue Minou, tu peux peindre')
+    await announced('Bienvenue Minou, tu peux poser des pixels')
     await expect.element(page.getByRole('heading', { name: 'Salut Minou !' })).toBeVisible()
     expect(FakeWebSocket.instances).toHaveLength(2)
     FakeWebSocket.last.open()
@@ -243,7 +243,7 @@ describe('accounts', () => {
     accountStatus = 409
     await page.getByRole('textbox', { name: 'Pseudo' }).fill('Pixel')
     await page.getByRole('button', { name: 'Enregistrer' }).click()
-    await expect.element(page.getByRole('alert')).toHaveTextContent('ce pseudo est déjà pris')
+    await expect.element(page.getByRole('alert')).toHaveTextContent('Ce pseudo est déjà pris')
     accountStatus = 204
     await page.getByRole('button', { name: 'Enregistrer' }).click()
     await announced('Pseudo changé en Pixel')
@@ -266,7 +266,7 @@ describe('accounts', () => {
     me = { id: 'u1', pseudo: 'Kevin', admin: false, banned: true, provider: 'google' }
     const { ws } = await start()
     click(10, 10)
-    await announced('Ton compte est banni : tu ne peux plus peindre')
+    await announced('Ton compte est banni : tu ne peux plus poser de pixels')
     expect(ws.sent).toEqual([])
     await expect.element(page.getByRole('button', { name: 'Modération' })).not.toBeInTheDocument()
   })
@@ -378,7 +378,7 @@ describe('accounts', () => {
     await page.getByRole('textbox', { name: 'Pseudo' }).fill('Kevin')
     for (const [status, text] of [
       [204, 'Kevin : compte banni'],
-      [404, 'aucun compte avec ce pseudo'],
+      [404, 'Aucun compte avec ce pseudo'],
       [500, 'Impossible pour le moment'],
     ] as const) {
       adminStatus = status
@@ -566,7 +566,7 @@ describe('template', () => {
     await start()
     await page.getByRole('button', { name: 'Modèle' }).click()
     await userEvent.upload(page.getByLabelText('Choisir une image'), await blownUp())
-    await announced('Pixel art de 12 × 12 pixels retrouvé : place-le sur la toile, puis valide')
+    await announced('Pixel art de 12 × 12 pixels détecté : place-le sur la toile, puis valide')
     await expect.element(page.getByText('12 × 12')).toBeVisible()
   })
 
@@ -612,7 +612,7 @@ describe('template', () => {
     expect(saved()).toBeNull()
     board().focus()
     press('m') // nothing to hide: opens the tool to pick one
-    await expect.element(page.getByText('Choisis une image à reproduire. Toi seul la vois.')).toBeVisible()
+    await expect.element(page.getByText('Choisir une image à reproduire. Visible pour toi seulement.')).toBeVisible()
     expect(saved()).toBeNull()
   })
 

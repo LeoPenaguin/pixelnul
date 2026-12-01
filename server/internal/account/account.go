@@ -27,10 +27,10 @@ const PseudoCooldown = 7 * 24 * time.Hour
 var (
 	ErrNoSession     = errors.New("not signed in")
 	ErrPseudoInvalid = errors.New("3 à 20 lettres, chiffres, points, tirets ou soulignés, en commençant par une lettre")
-	ErrPseudoTaken   = errors.New("ce pseudo est déjà pris")
-	ErrPseudoTooSoon = errors.New("un seul changement de pseudo par semaine")
-	ErrBanned        = errors.New("ce compte est banni")
-	ErrNoPseudo      = errors.New("aucun compte avec ce pseudo")
+	ErrPseudoTaken   = errors.New("Ce pseudo est déjà pris")                  //nolint:staticcheck // shown to players
+	ErrPseudoTooSoon = errors.New("Un seul changement de pseudo par semaine") //nolint:staticcheck // shown to players
+	ErrBanned        = errors.New("Ce compte est banni")                      //nolint:staticcheck // shown to players
+	ErrNoPseudo      = errors.New("Aucun compte avec ce pseudo")              //nolint:staticcheck // shown to players
 )
 
 // French letters only (Latin, with their accents): no look-alike from another alphabet (Cyrillic "е"

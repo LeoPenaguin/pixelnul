@@ -7,7 +7,7 @@
   <!-- Pixel looks around, puzzled, until the server is back. -->
   <div class="cat"><PixelCat mood="lost" size={64} /></div>
   <h1 class="pixel">Petit souci technique</h1>
-  <p>Le serveur ne répond pas pour le moment. On réessaie tout seuls, pas besoin de recharger la page.</p>
+  <p>Le serveur ne répond pas. On réessaie tout seuls, pas besoin de recharger.</p>
   <p class="retry">Nouvel essai en cours<span class="dots" aria-hidden="true">…</span></p>
 </div>
 
