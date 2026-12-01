@@ -80,7 +80,7 @@ export const SHORTCUTS: { title: string; items: { keys: HelpKey[]; joiner: strin
     ],
   },
   {
-    title: 'Peindre',
+    title: 'Poser',
     items: [
       { keys: ['Entrée', 'Espace'], joiner: ' ou ', label: 'Poser un pixel' },
       { keys: ['C'], joiner: '', label: 'Ouvrir les couleurs' },

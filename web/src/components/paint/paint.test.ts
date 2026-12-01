@@ -139,7 +139,9 @@ describe('Toolbar', () => {
     await expect.element(screen.getByRole('button', { name: 'Modèle' })).toHaveAttribute('aria-pressed', 'true')
     const button = screen.getByRole('button', { name: 'Modèle' })
     button.element().focus() // a focused button shows its tooltip, read as its description
-    await expect.element(button).toHaveAccessibleDescription('Modèle : une image à reproduire, vue de toi seul')
+    await expect
+      .element(button)
+      .toHaveAccessibleDescription('Modèle : une image à reproduire, visible pour toi seulement')
     await screen.getByRole('button', { name: 'Modèle' }).click()
     expect(ontemplate).toHaveBeenCalledOnce()
     await expect.element(screen.getByRole('button', { name: 'Masquer le modèle' })).not.toBeInTheDocument()
@@ -189,7 +191,7 @@ describe('TemplateBar', () => {
     await screen.getByText('Choisir une image', { exact: true }).click() // the button opens the hidden field
     expect(click).toHaveBeenCalledOnce()
     click.mockRestore()
-    await expect.element(screen.getByText('Choisis une image à reproduire. Toi seul la vois.')).toBeVisible()
+    await expect.element(screen.getByText('Choisir une image à reproduire. Visible pour toi seulement.')).toBeVisible()
     const file = new File(['x'], 'cat.png', { type: 'image/png' })
     await userEvent.upload(screen.getByLabelText('Choisir une image'), file)
     expect(cb.onimport).toHaveBeenCalledWith(file)

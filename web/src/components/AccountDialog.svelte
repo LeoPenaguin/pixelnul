@@ -74,7 +74,7 @@
 <!-- Straight to the pseudo, rather than the close button. -->
 <Modal bind:this={modal} {title} initialFocus={() => input ?? undefined}>
   {#if !user}
-    <p>Connecte-toi pour poser des pixels. Regarder la toile reste libre, sans compte.</p>
+    <p>Connecte-toi pour poser des pixels. Pas besoin de compte pour regarder.</p>
     <!-- Links: the provider's page opens in this tab. -->
     <div class="flex flex-col gap-2">
       {#each providers as name (name)}
@@ -127,7 +127,7 @@
         class={['mt-1.5 block text-sm', error || broken ? 'font-medium text-destructive' : 'hint']}
         role={error ? 'alert' : undefined}
       >
-        {error || (broken ? PSEUDO_RULE : '3 à 20 caractères, commence par une lettre')}
+        {error || (broken ? PSEUDO_RULE : '3 à 20 caractères, en commençant par une lettre')}
       </small>
     </form>
     {#if user.pseudo}

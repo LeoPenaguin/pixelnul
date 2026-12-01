@@ -17,7 +17,7 @@
   }
 </script>
 
-<p>Un joueur banni ne peut plus peindre, tout de suite.</p>
+<p>Un joueur banni ne peut plus poser de pixels, tout de suite.</p>
 <form
   onsubmit={(e) => {
     e.preventDefault()

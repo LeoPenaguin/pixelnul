@@ -161,7 +161,7 @@
       return
     }
     if (user?.banned) {
-      announce('Ton compte est banni : tu ne peux plus peindre')
+      announce('Ton compte est banni : tu ne peux plus poser de pixels')
       return
     }
     if (!live?.open) {
@@ -194,7 +194,7 @@
     const first = !user.pseudo
     user.pseudo = pseudo
     live?.reconnect() // the server reads the account when the connection opens
-    announce(first ? `Bienvenue ${pseudo}, tu peux peindre` : `Pseudo changé en ${pseudo}`)
+    announce(first ? `Bienvenue ${pseudo}, tu peux poser des pixels` : `Pseudo changé en ${pseudo}`)
     if (first) setTimeout(() => welcome.open(pseudo)) // once the account dialog has closed
     return null
   }
@@ -253,7 +253,7 @@
     const size = `${String(picture.width)} × ${String(picture.height)}`
     announce(
       unscaled
-        ? `Pixel art de ${size} pixels retrouvé : place-le sur la toile, puis valide`
+        ? `Pixel art de ${size} pixels détecté : place-le sur la toile, puis valide`
         : 'Modèle ajouté : place-le sur la toile, puis valide',
     )
     return null
@@ -466,7 +466,7 @@
   bind:this={canvas}
   tabindex="0"
   role="application"
-  aria-label="Board de pixels"
+  aria-label="Toile de pixels"
   aria-describedby="board-help"
 ></canvas>
 <p id="board-help" class="sr-only">

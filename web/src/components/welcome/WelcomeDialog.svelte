@@ -23,7 +23,7 @@
   <p class="m-0">Choisis une couleur, <strong>clique sur la toile</strong>.</p>
   <div class="mt-4 flex items-center justify-between gap-3">
     <span class="text-xs text-muted-foreground"><Kbd class="cap">?</Kbd> pour les raccourcis</span>
-    <Button variant="primary" onclick={() => modal.close()}>Go !</Button>
+    <Button variant="primary" onclick={() => modal.close()}>C'est parti !</Button>
   </div>
 </Modal>
 

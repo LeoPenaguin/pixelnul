@@ -44,7 +44,7 @@
     <div class="tiles">
       <div class="tile first"><span class="big">{fmt(s.placed)}</span><span>pixels posés</span></div>
       <!-- The site's name: a painted pixel is no longer « nul ». -->
-      <div class="tile"><span class="big">{paintedShare(s)}</span><span>de pixels pas nuls (pas vides)</span></div>
+      <div class="tile"><span class="big">{paintedShare(s)}</span><span>de pixels pas nuls</span></div>
     </div>
 
     <h3>Couleurs sur la toile</h3>
@@ -71,11 +71,11 @@
           </li>
         {/each}
       </ul>
-      <p class="hint note">Hors blanc (le fond).</p>
+      <p class="hint note">Sans compter le blanc du fond.</p>
     {:else}
       <div class="mood">
         <PixelCat mood="sleepy" size={40} />
-        <p class="hint note">Rien n'a encore été peint.</p>
+        <p class="hint note">Aucun pixel posé pour l'instant.</p>
       </div>
     {/if}
 
@@ -97,7 +97,7 @@
       <h3>Pixel le plus disputé</h3>
       <div class="hot">
         <Swatch color={colors[h.c]} class="size-6" />
-        <span>{`${String(h.x)}, ${String(h.y)} · repeint ${fmt(h.changes)} fois`}</span>
+        <span>{`${String(h.x)}, ${String(h.y)} · changé ${fmt(h.changes)} fois`}</span>
         <Button
           class="ml-auto"
           size="sm"

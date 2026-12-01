@@ -85,9 +85,9 @@ describe('AdminDialog', () => {
     await unban.click()
     expect(p.onban).toHaveBeenCalledWith('Kevin', false)
     await expect.element(screen.getByText('Kevin : bannissement levé')).toBeVisible()
-    p.onban.mockResolvedValueOnce('aucun compte avec ce pseudo')
+    p.onban.mockResolvedValueOnce('Aucun compte avec ce pseudo')
     await screen.getByRole('button', { name: 'Bannir' }).click()
-    await expect.element(screen.getByText('aucun compte avec ce pseudo')).toBeVisible()
+    await expect.element(screen.getByText('Aucun compte avec ce pseudo')).toBeVisible()
   })
 })
 
