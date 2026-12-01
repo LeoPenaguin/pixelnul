@@ -706,6 +706,8 @@ describe('keyboard', () => {
     press('0')
     press('g')
     await expect.poll(grid).toBe(false)
+    press('n')
+    await expect.poll(() => board().classList.contains('night')).toBe(true)
     press('c')
     await expect.element(page.getByRole('radio', { name: 'Noir' })).toHaveFocus()
     await userEvent.keyboard('{ArrowRight}') // handled by the palette, not the board
@@ -725,7 +727,9 @@ describe('keyboard', () => {
     await start()
     await page.getByRole('button', { name: 'Grille' }).click()
     await expect.element(page.getByRole('button', { name: 'Grille' })).toHaveAttribute('aria-pressed', 'false')
-    expect(JSON.parse(localStorage.getItem('pixels:settings') ?? '')).toEqual({ grid: false })
+    await page.getByRole('button', { name: 'Mode nuit' }).click()
+    await expect.poll(() => board().classList.contains('night')).toBe(true)
+    expect(JSON.parse(localStorage.getItem('pixels:settings') ?? '')).toEqual({ grid: false, night: true })
   })
 
   test('the statistics lead to the most disputed pixel', async () => {

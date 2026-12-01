@@ -80,16 +80,16 @@ test('account calls: refusals are explained, other failures throw', async () => 
 
 test('settings: defaults, remembered, safe when storage fails', () => {
   localStorage.clear()
-  expect(loadSettings()).toEqual({ grid: true })
-  saveSettings({ grid: false })
-  expect(loadSettings()).toEqual({ grid: false })
+  expect(loadSettings()).toEqual({ grid: true, night: false })
+  saveSettings({ grid: false, night: true })
+  expect(loadSettings()).toEqual({ grid: false, night: true })
   localStorage.setItem('pixels:settings', '{oops')
   expect(loadSettings().grid).toBe(true)
   const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
     throw new Error('blocked')
   })
   expect(() => {
-    saveSettings({ grid: true })
+    saveSettings({ grid: true, night: false })
   }).not.toThrow()
   set.mockRestore()
   localStorage.clear()

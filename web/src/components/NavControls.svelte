@@ -1,4 +1,4 @@
-<!-- Bottom-right controls: zoom, recenter, download, report a drawing or a bug (sign-in on), grid, keyboard help. -->
+<!-- Bottom-right controls: zoom, recenter, download, report a drawing or a bug (sign-in on), grid, night, keyboard help. -->
 <script lang="ts">
   import type { Component } from 'svelte'
   import Plus from '~icons/mingcute/add-fill'
@@ -8,6 +8,7 @@
   import Flag from '~icons/mingcute/flag-1-fill'
   import Keyboard from '~icons/mingcute/keyboard-fill'
   import Minus from '~icons/mingcute/minimize-fill'
+  import Moon from '~icons/mingcute/moon-fill'
   import Tip from './shared/Tip.svelte'
   import { Button } from './ui/button'
   import { Separator } from './ui/separator'
@@ -18,6 +19,8 @@
     onrecenter: () => void
     grid: boolean // grid shown: the button is pressed
     ongrid: () => void
+    night: boolean // board dimmed: the button is pressed
+    onnight: () => void
     ondownload: () => void
     onhelp: () => void
     onreport?: () => void // none: reports are off (no sign-in, so no moderator to read them)
@@ -30,6 +33,8 @@
     onrecenter,
     grid,
     ongrid,
+    night,
+    onnight,
     ondownload,
     onhelp,
     onreport,
@@ -84,6 +89,7 @@
   {#if onreport}{@render tool('Signaler un dessin', '', '', onreport, Flag, false, aiming)}{/if}
   {#if onbug}{@render tool('Signaler un bug', '', '', onbug, Bug, true)}{/if}
   {@render tool('Grille', 'G', 'G', ongrid, Grid, false, grid)}
+  {@render tool('Mode nuit', 'N', 'N', onnight, Moon, false, night)}
   <!-- No keyboard on small touch screens: the shortcut list is useless there. -->
   <Separator class="pointer-coarse:max-sm:hidden" />
   <span class="contents pointer-coarse:max-sm:hidden">

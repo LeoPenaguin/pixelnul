@@ -1,6 +1,7 @@
 // Keyboard shortcuts: maps a key to an action without running it (testable on its own).
 
-type Simple = 'place' | 'zoomIn' | 'zoomOut' | 'recenter' | 'grid' | 'palette' | 'template' | 'help' | 'escape'
+type Simple =
+  'place' | 'zoomIn' | 'zoomOut' | 'recenter' | 'grid' | 'night' | 'palette' | 'template' | 'help' | 'escape'
 export type Action = { type: 'move'; dx: number; dy: number } | { type: Simple }
 
 const ARROWS: Partial<Record<string, [number, number]>> = {
@@ -16,6 +17,7 @@ const KEYS: Partial<Record<string, Simple>> = {
   '-': 'zoomOut',
   '0': 'recenter',
   g: 'grid',
+  n: 'night',
   c: 'palette',
   m: 'template',
   '?': 'help',
@@ -88,6 +90,7 @@ export const SHORTCUTS: { title: string; items: { keys: HelpKey[]; joiner: strin
     title: 'Affichage',
     items: [
       { keys: ['G'], joiner: '', label: 'Grille' },
+      { keys: ['N'], joiner: '', label: 'Mode nuit' },
       { keys: ['M'], joiner: '', label: 'Modèle' },
     ],
   },

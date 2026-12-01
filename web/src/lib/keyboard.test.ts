@@ -28,6 +28,7 @@ describe('shortcut', () => {
     expect(shortcut(key('-'), false)).toEqual({ type: 'zoomOut' })
     expect(shortcut(key('0'), false)).toEqual({ type: 'recenter' })
     expect(shortcut(key('G'), false)).toEqual({ type: 'grid' })
+    expect(shortcut(key('n'), false)).toEqual({ type: 'night' })
     expect(shortcut(key('c'), false)).toEqual({ type: 'palette' })
     expect(shortcut(key('M'), false)).toEqual({ type: 'template' })
     expect(shortcut(key('?', { shiftKey: true }), false)).toEqual({ type: 'help' })

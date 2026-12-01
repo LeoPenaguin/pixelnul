@@ -24,14 +24,17 @@ describe('NavControls', () => {
       onzoomout: vi.fn(),
       onrecenter: vi.fn(),
       ongrid: vi.fn(),
+      onnight: vi.fn(),
       ondownload: vi.fn(),
       onhelp: vi.fn(),
       onreport: vi.fn(),
       onbug: vi.fn(),
     }
-    const screen = await render(NavControls, { ...props, grid: true })
+    const screen = await render(NavControls, { ...props, grid: true, night: false })
     await expect.element(screen.getByRole('button', { name: 'Grille' })).toHaveAttribute('aria-pressed', 'true')
     await screen.getByRole('button', { name: 'Grille' }).click()
+    await expect.element(screen.getByRole('button', { name: 'Mode nuit' })).toHaveAttribute('aria-pressed', 'false')
+    await screen.getByRole('button', { name: 'Mode nuit' }).click()
     await screen.getByRole('button', { name: 'Zoomer' }).click()
     await screen.getByRole('button', { name: 'Dézoomer' }).click()
     await screen.getByRole('button', { name: 'Recentrer sur 0, 0' }).click()
@@ -49,6 +52,8 @@ describe('NavControls', () => {
       onrecenter: vi.fn(),
       grid: false,
       ongrid: vi.fn(),
+      night: false,
+      onnight: vi.fn(),
       ondownload: vi.fn(),
       onhelp: vi.fn(),
       onreport: vi.fn(),
@@ -59,6 +64,7 @@ describe('NavControls', () => {
       Dézoomer: 'Dézoomer (-)',
       'Recentrer sur 0, 0': 'Recentrer sur 0, 0 (0)',
       Grille: 'Grille (G)',
+      'Mode nuit': 'Mode nuit (N)',
       'Signaler un dessin': 'Signaler un dessin',
       'Signaler un bug': 'Signaler un bug',
       'Raccourcis clavier': 'Raccourcis clavier (?)',
