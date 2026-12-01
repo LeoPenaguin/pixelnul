@@ -266,10 +266,10 @@ describe('AccountDialog', () => {
     const input = screen.getByRole('textbox', { name: 'Pseudo' })
     const save = screen.getByRole('button', { name: 'Enregistrer' })
     await expect.element(input).toHaveValue('Minou')
-    await expect.element(input).toHaveAccessibleDescription('3 à 20 caractères, en commençant par une lettre')
+    await expect.element(input).toHaveAccessibleDescription(/^3 à 20 lettres ou chiffres\. Unique.* réservés/)
     await expect.element(save).toBeDisabled() // unchanged
-    await input.fill('1abc')
-    await expect.element(input).toHaveAccessibleDescription(PSEUDO_RULE) // the full rule
+    await input.fill('ab')
+    await expect.element(input).toHaveAccessibleDescription(new RegExp(`^${PSEUDO_RULE}`)) // the same rule, now in red
     await expect.element(save).toBeDisabled()
     await input.fill('Minette')
     await expect.element(save).toBeEnabled()

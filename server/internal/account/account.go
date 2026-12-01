@@ -19,14 +19,14 @@ import (
 // SessionTTL is how long a sign-in lasts.
 const SessionTTL = 30 * 24 * time.Hour
 
-// PseudoCooldown is the time between two pseudo changes (a change of case or accents only is free):
+// PseudoCooldown is the time between two pseudo changes, whatever the change:
 // a vandal cannot hide behind new names, nor take someone else's name the moment it is freed.
 const PseudoCooldown = 7 * 24 * time.Hour
 
 // Errors of the operations made with a session token; the pseudo ones are shown to the user.
 var (
 	ErrNoSession     = errors.New("not signed in")
-	ErrPseudoInvalid = errors.New("3 à 20 lettres, chiffres, points, tirets ou soulignés, en commençant par une lettre")
+	ErrPseudoInvalid = errors.New("3 à 20 lettres ou chiffres")
 	ErrPseudoTaken   = errors.New("Ce pseudo est déjà pris")                  //nolint:staticcheck // shown to players
 	ErrPseudoTooSoon = errors.New("Un seul changement de pseudo par semaine") //nolint:staticcheck // shown to players
 	ErrBanned        = errors.New("Ce compte est banni")                      //nolint:staticcheck // shown to players
@@ -37,10 +37,11 @@ var (
 // for "e"), no combining accent (a decomposed "é" would look like another pseudo's).
 const letters = `a-zA-Zàâäçéèêëîïôöùûüÿæœ` + `ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸÆŒ`
 
-// 3 to 20 characters, starting with a letter: letters, digits, ".", "_" or "-".
-var pseudoRe = regexp.MustCompile(`^[` + letters + `][` + letters + `0-9._-]{2,19}$`)
+// 3 to 20 letters or digits.
+var pseudoRe = regexp.MustCompile(`^[` + letters + `0-9]{3,20}$`)
 
-// unaccent and the dropped separators make look-alike pseudos one: Léo, LEO and l.e_o share the key "leo".
+// unaccent makes look-alike pseudos one: Léo and LEO share the key "leo". Separators are no longer allowed
+// but are still dropped, for the pseudos chosen before (l.e_o keeps the key "leo").
 var unaccent = strings.NewReplacer(
 	"à", "a", "â", "a", "ä", "a", "ç", "c", "é", "e", "è", "e", "ê", "e", "ë", "e", "î", "i", "ï", "i",
 	"ô", "o", "ö", "o", "ù", "u", "û", "u", "ü", "u", "ÿ", "y", "æ", "ae", "œ", "oe",
@@ -197,19 +198,18 @@ local old = redis.call('HGET', u, 'pkey')
 if old and redis.call('HEXISTS', u, 'banned') == 1 then return 3 end
 local owner = redis.call('GET', 'pseudo:' .. ARGV[2])
 if owner and owner ~= id then return 1 end
-if old ~= ARGV[2] then
-  local at = tonumber(redis.call('HGET', u, 'renamed') or 0)
-  if old and tonumber(ARGV[3]) - at < tonumber(ARGV[4]) then return 4 end
-  if old then redis.call('DEL', 'pseudo:' .. old) end
-  redis.call('SET', 'pseudo:' .. ARGV[2], id)
-  redis.call('HSET', u, 'renamed', ARGV[3])
+if redis.call('HGET', u, 'pseudo') == ARGV[1] then return 2 end
+if old then
+  if tonumber(ARGV[3]) - tonumber(redis.call('HGET', u, 'renamed') or 0) < tonumber(ARGV[4]) then return 4 end
+  redis.call('DEL', 'pseudo:' .. old)
 end
-redis.call('HSET', u, 'pseudo', ARGV[1], 'pkey', ARGV[2])
+redis.call('SET', 'pseudo:' .. ARGV[2], id)
+redis.call('HSET', u, 'pseudo', ARGV[1], 'pkey', ARGV[2], 'renamed', ARGV[3])
 return 2
 `)
 
 // SetPseudo gives the user of a session a pseudo, unique by pseudoKey, and frees the previous one;
-// changing it again must wait PseudoCooldown, unless only the case or accents change.
+// changing it again must wait PseudoCooldown.
 func (s *Store) SetPseudo(ctx context.Context, tok, pseudo string, now time.Time) error {
 	if !pseudoRe.MatchString(pseudo) {
 		return ErrPseudoInvalid

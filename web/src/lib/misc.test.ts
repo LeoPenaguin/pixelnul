@@ -108,8 +108,8 @@ test('stats: painted share, colour shares, hour labels, percentages', () => {
 })
 
 test('validPseudo: the server rule', () => {
-  expect(['Léo', 'Minou_42', 'a.b-c', 'Œuf'].map(validPseudo)).toEqual([true, true, true, true])
-  expect(['ab', '1abc', 'a b c', 'x'.repeat(21), 'L\u0435o'].map(validPseudo)).toEqual([
+  expect(['Léo', 'Minou42', '42Minou', 'Œuf'].map(validPseudo)).toEqual([true, true, true, true])
+  expect(['ab', 'a b c', 'a.b-c', 'x'.repeat(21), 'L\u0435o'].map(validPseudo)).toEqual([
     false,
     false,
     false,
