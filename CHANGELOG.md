@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.15.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.14.0...v0.15.0) (2026-12-01)
+
+
+### Features
+
+* show the pseudo rules in the account dialog and simplify them ([#70](https://github.com/LeoPenaguin/pixelnul/issues/70)) ([b968c96](https://github.com/LeoPenaguin/pixelnul/commit/b968c96fc2638a1f6c5bda0c24d556c18b1f3731))
+
+
+### Bug Fixes
+
+* **web:** reword interface texts ([#68](https://github.com/LeoPenaguin/pixelnul/issues/68)) ([c030700](https://github.com/LeoPenaguin/pixelnul/commit/c0307005105e03240f5d642edc1ce5d240119299))
+
 ## [0.14.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.13.1...v0.14.0) (2026-12-01)
 
 
