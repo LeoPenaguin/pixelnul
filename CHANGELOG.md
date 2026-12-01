@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.13.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.12.0...v0.13.0) (2026-12-01)
+
+
+### Features
+
+* **web:** give the interface a handmade feel ([#59](https://github.com/LeoPenaguin/pixelnul/issues/59)) ([fbea85a](https://github.com/LeoPenaguin/pixelnul/commit/fbea85a66dc125461b619a43b6fdf30b7a42f040))
+* **web:** show the puzzled cat when the server is down, yellow link preview and icon ([#61](https://github.com/LeoPenaguin/pixelnul/issues/61)) ([9a88608](https://github.com/LeoPenaguin/pixelnul/commit/9a886088e095787e98b512ce9fd3e105aff63004))
+
 ## [0.12.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.11.0...v0.12.0) (2026-11-30)
 
 
