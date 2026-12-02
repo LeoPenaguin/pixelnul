@@ -126,6 +126,14 @@ describe('painting pixels', () => {
     await expect.element(page.getByRole('radiogroup')).not.toBeInTheDocument()
   })
 
+  test('paints with the colour picked on the last visit', async () => {
+    localStorage.setItem('pixels:settings', JSON.stringify({ color: 6 }))
+    const { ws } = await start()
+    const r = board().getBoundingClientRect()
+    click(r.left + r.width / 2, r.top + r.height / 2)
+    expect(ws.sent).toEqual([{ x: 0, y: 0, c: 6 }])
+  })
+
   test('quota exhausted, then refilled by the server', async () => {
     const { ws } = await start()
     board().dispatchEvent(new PointerEvent('pointermove', { clientX: 10, clientY: 10 }))
@@ -730,7 +738,7 @@ describe('keyboard', () => {
     await expect.element(page.getByRole('button', { name: 'Grille' })).toHaveAttribute('aria-pressed', 'false')
     await page.getByRole('button', { name: 'Mode nuit' }).click()
     await expect.poll(() => board().classList.contains('night')).toBe(true)
-    expect(JSON.parse(localStorage.getItem('pixels:settings') ?? '')).toEqual({ grid: false, night: true })
+    expect(JSON.parse(localStorage.getItem('pixels:settings') ?? '')).toEqual({ grid: false, night: true, color: 5 })
   })
 
   test('the statistics lead to the most disputed pixel', async () => {

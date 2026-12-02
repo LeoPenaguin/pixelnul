@@ -27,15 +27,12 @@
     </p>
   </div>
 
-  <h3>Pourquoi pixelnul ?</h3>
-  <p>
-    J'ai appelé ce site pixelnul parce que mon chat s'appelle Pixel et que quand j'ai choisi un nom de domaine, il m'a
-    mordu.
-  </p>
-  <p>Un projet perso, fait pour le plaisir et pour montrer ce que je sais faire.</p>
+  <h3>Pourquoi « pixelnul » et ce super logo ?</h3>
+  <p>Mon chat s'appelle Pixel hehehehehehehehe</p>
+  <p>Juste un petit projet perso inspiré de pixelwar de r/place</p>
 
   <h3>Soutenir et suivre</h3>
-  <p>Le serveur est payé de ma poche. Un café aide à garder la toile allumée. Merci !</p>
+  <p>Une petite pièce pour payer le serveur ?</p>
   <div class="my-3 flex flex-wrap gap-2">
     <Button
       class="kofi"

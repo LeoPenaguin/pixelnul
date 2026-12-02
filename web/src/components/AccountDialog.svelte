@@ -21,9 +21,10 @@
   }
   const { user, providers, onsave, onsignout, ondelete }: Props = $props()
 
-  const PROVIDERS: Record<string, { label: string; Icon: typeof Google } | undefined> = {
-    google: { label: 'Google', Icon: Google },
-    discord: { label: 'Discord', Icon: Discord },
+  // Brand colours on the icons only: the buttons keep the house look.
+  const PROVIDERS: Record<string, { label: string; Icon: typeof Google; color: string } | undefined> = {
+    google: { label: 'Google', Icon: Google, color: '#4285f4' },
+    discord: { label: 'Discord', Icon: Discord, color: '#5865f2' },
   }
 
   const id = $props.id()
@@ -74,19 +75,21 @@
 <!-- Straight to the pseudo, rather than the close button. -->
 <Modal bind:this={modal} {title} initialFocus={() => input ?? undefined}>
   {#if !user}
-    <p>Connecte-toi pour poser des pixels. Pas besoin de compte pour regarder.</p>
+    <p>
+      Il faut que tu te connectes pour poser un pixel, mais promis, on garde juste ton identifiant (pas ton nom, ni ton
+      e-mail).
+    </p>
     <!-- Links: the provider's page opens in this tab. -->
     <div class="flex flex-col gap-2">
       {#each providers as name (name)}
         {@const p = PROVIDERS[name]}
         {#if p}
           <Button href={`/api/auth/${name}/login`} size="lg">
-            <p.Icon aria-hidden="true" />{`Continuer avec ${p.label}`}
+            <p.Icon aria-hidden="true" style={`color: ${p.color}`} />{`Continuer avec ${p.label}`}
           </Button>
         {/if}
       {/each}
     </div>
-    <p class="hint mt-3 mb-0">Seul un identifiant de compte est gardé : ni ton nom, ni ton e-mail.</p>
   {:else}
     {#if user.pseudo}
       {@const p = PROVIDERS[user.provider]}
@@ -98,7 +101,7 @@
           <!-- Accounts are not linked across services: the other one would open a new account. -->
           {#if p}
             <p class="hint m-0 flex items-center gap-1.5 text-xs">
-              <p.Icon aria-hidden="true" />{`Connecté avec ${p.label}`}
+              <p.Icon aria-hidden="true" style={`color: ${p.color}`} />{`Connecté avec ${p.label}`}
             </p>
           {/if}
         </div>

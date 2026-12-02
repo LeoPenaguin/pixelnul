@@ -53,7 +53,7 @@
         {@const index = starts[r] + i}
         <Button
           variant="ghost"
-          class="size-6.5 rounded-md border-2 border-foreground p-0 hover:scale-110 aria-checked:outline-3 aria-checked:outline-offset-1 aria-checked:outline-ring aria-checked:outline-solid motion-reduce:hover:scale-100"
+          class="size-6.5 rounded-md border-2 border-foreground p-0 hover:scale-110 active:scale-90 aria-checked:outline-3 aria-checked:outline-offset-1 aria-checked:outline-ring aria-checked:outline-solid motion-reduce:hover:scale-100 motion-reduce:active:scale-100"
           style={`background: ${hex}; grid-row: ${String(lines.indexOf(r) + 1)}`}
           role="radio"
           aria-label={colorName(hex)}

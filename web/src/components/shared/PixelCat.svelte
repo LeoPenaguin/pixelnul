@@ -1,8 +1,8 @@
 <!-- Pixel the cat (favicon.svg, 10 × 10) with a mood drawn over it: a few changed pixels, plus a small sign
-     outside the head (z, ?, drop, anger mark). Decorative: the text next to it says what happened.
-     Moods: idle blinks, sleepy dozes, lost looks around, grumpy huffs, scared shivers. -->
+     outside the head (?, drop). Decorative: the text next to it says what happened.
+     Moods: idle blinks, lost looks around, scared trembles. -->
 <script lang="ts">
-  export type Mood = 'idle' | 'sleepy' | 'lost' | 'grumpy' | 'scared'
+  export type Mood = 'idle' | 'lost' | 'scared'
 
   type Props = { mood?: Mood; size?: number }
   const { mood = 'idle', size = 64 }: Props = $props()
@@ -14,23 +14,13 @@
   <svg viewBox="0 0 10 10" shape-rendering="crispEdges">
     {#if mood === 'idle'}
       <path class="blink" d="M2 4h1v1h-1zM7 4h1v1h-1z" />
-    {:else if mood === 'sleepy'}
-      <!-- Eyes shut: the pupils turn to slits. -->
-      <path fill="#a0703f" d="M2 4h1v1h-1zM7 4h1v1h-1z" />
-      <path fill="#373737" d="M2 4.5h2v.5h-2zM6 4.5h2v.5h-2z" />
-      <path class="z" fill="#373737" d="M10 -3h3v1h-3zM11 -2h1v1h-1zM10 -1h3v1h-3z" />
     {:else if mood === 'lost'}
       <!-- The pupils dart left and right, a question mark above. -->
       <path fill="#a0703f" d="M2 4h1v1h-1zM7 4h1v1h-1z" />
       <path class="look" fill="#000" d="M2 4h1v1h-1zM7 4h1v1h-1z" />
       <path class="ask" fill="#373737" d="M10 -5h3v1h-3zM12 -4h1v1h-1zM11 -3h1v1h-1zM11 -1h1v1h-1z" />
-    {:else if mood === 'grumpy'}
-      <!-- Brows drawn in over the eyes, an anger mark in the corner. -->
-      <path fill="#000" d="M2 3h2v1h-2zM6 3h2v1h-2z" />
-      <path class="mark" fill="#e52521" d="M10 -2h1v1h-1zM12 -2h1v1h-1zM11 -1h1v1h-1zM10 0h1v1h-1zM12 0h1v1h-1z" />
     {:else}
-      <!-- Eyes wide open, mouth open, a drop of sweat. -->
-      <path fill="#000" d="M2 3h1v1h-1zM7 3h1v1h-1zM4 7h2v1h-2z" />
+      <!-- The face stays as it is: just a drop of sweat. -->
       <path class="drop" fill="#1f5bff" d="M10 1h1v2h-1z" />
     {/if}
   </svg>
@@ -70,29 +60,6 @@
   }
 
   /* The signs move by whole grid pixels (steps), so they stay crisp. */
-  .z {
-    animation: doze 3s steps(1) infinite;
-  }
-  @keyframes doze {
-    0% {
-      opacity: 0;
-      transform: translate(-1px, 1px);
-    }
-    25% {
-      opacity: 1;
-      transform: translate(-1px, 1px);
-    }
-    50% {
-      transform: translate(0, 0);
-    }
-    75% {
-      opacity: 1;
-      transform: translate(1px, -1px);
-    }
-    100% {
-      opacity: 0;
-    }
-  }
   .look {
     animation: look 3.2s steps(1) infinite;
   }
@@ -119,37 +86,23 @@
       transform: translateY(-1px);
     }
   }
-  /* Grumpy: a huff now and then, the whole cat shifting by one screen pixel. */
-  .grumpy {
-    animation: huff 3s steps(1) infinite;
+  /* Scared: a short tremble every 2.4 s, then calm; the drop slides down meanwhile. */
+  .scared {
+    animation: tremble 2.4s steps(1) infinite;
   }
-  @keyframes huff {
-    80% {
-      transform: translateX(-1px);
-    }
-    84% {
-      transform: translateX(1px);
-    }
-    88%,
+  @keyframes tremble {
+    0%,
+    34%,
     100% {
       transform: none;
     }
-  }
-  .mark {
-    animation: throb 1.5s steps(1) infinite;
-  }
-  @keyframes throb {
-    50% {
-      opacity: 0;
-    }
-  }
-  /* Scared: a constant small shiver, and the drop slides down. */
-  .scared {
-    animation: shiver 0.24s steps(1) infinite;
-  }
-  @keyframes shiver {
-    50% {
+    18%,
+    26% {
       transform: translateX(1px);
+    }
+    22%,
+    30% {
+      transform: translateX(-1px);
     }
   }
   .drop {

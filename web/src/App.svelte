@@ -77,7 +77,6 @@
 
   let cfg = $state<Config>()
   let user = $state<User | null>(null) // signed-in user (sign-in on only)
-  let color = $state(5) // black
   let paletteOpen = $state(false)
   let settings = $state(loadSettings())
   let hover = $state<Point | null>(null) // targeted pixel (mouse or keyboard cursor)
@@ -177,8 +176,8 @@
       }
       quota = { n: q.tokens - 1, at: now } // optimistic, corrected by the server's answer
     }
-    live.send(x, y, color)
-    announce(`${colorName(colors[color])} posé en ${String(x)}, ${String(y)}`)
+    live.send(x, y, settings.color)
+    announce(`${colorName(colors[settings.color])} posé en ${String(x)}, ${String(y)}`)
   }
 
   function moveCursor(dx: number, dy: number) {
@@ -539,8 +538,8 @@
       <SelectionBar
         rects={sel.rects}
         corner={sel.corner}
-        colorName={colorName(conf.palette.flat()[color])}
-        onfill={() => fillZones(sel.rects, color, (left) => world?.setRects(left))}
+        colorName={colorName(conf.palette.flat()[settings.color])}
+        onfill={() => fillZones(sel.rects, settings.color, (left) => world?.setRects(left))}
         onerase={() => fillZones(sel.rects, 0, (left) => world?.setRects(left))}
         onclear={() => world?.setRects([])}
         ondone={stopSelecting}
@@ -590,7 +589,7 @@
   <Toolbar
     bind:this={toolbar}
     rows={cfg.palette}
-    bind:color
+    bind:color={settings.color}
     bind:open={paletteOpen}
     quota={needsAccount ? null : limits}
     snapshot={quota}
