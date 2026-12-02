@@ -624,6 +624,31 @@ describe('template', () => {
     expect(saved()).toBeNull()
   })
 
+  test('following it paints its colour over it, the picked one elsewhere', async () => {
+    const { ws } = await start()
+    await page.getByRole('button', { name: 'Modèle' }).click()
+    await userEvent.upload(page.getByLabelText('Choisir une image'), await png())
+    await expect.element(page.getByRole('button', { name: 'Suivre le modèle' })).toBeDisabled() // placing it
+    await page.getByRole('button', { name: 'Valider' }).click()
+    await page.getByRole('button', { name: 'Suivre le modèle' }).click()
+    await announced('Un clic pose la couleur du modèle')
+    await expect.element(page.getByRole('button', { name: 'Suivre le modèle' })).toHaveAttribute('aria-pressed', 'true')
+    const r = board().getBoundingClientRect()
+    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2]
+    click(cx, cy) // 0, 0: the template's red pixel
+    await announced('Rouge posé en 0, 0 (modèle)')
+    click(cx, cy + 100) // off the template
+    expect(ws.sent).toEqual([
+      { x: 0, y: 0, c: 6 },
+      { x: 0, y: expect.any(Number) as number, c: 5 },
+    ])
+    await page.getByRole('button', { name: 'Masquer le modèle' }).click()
+    await expect.element(page.getByRole('button', { name: 'Suivre le modèle' })).toBeDisabled() // nothing to follow
+    await page.getByRole('button', { name: 'Masquer le modèle' }).click()
+    await page.getByRole('button', { name: 'Suivre le modèle' }).click()
+    await announced('Un clic pose la couleur choisie')
+  })
+
   test('remembered in this browser across visits', async () => {
     const first = await start()
     await page.getByRole('button', { name: 'Modèle' }).click()
@@ -707,6 +732,16 @@ describe('keyboard', () => {
     await announced('-1, 10 : Blanc')
   })
 
+  test('the arrows take the focus from the button clicked last, so Enter paints', async () => {
+    const { ws } = await start()
+    await page.getByRole('button', { name: 'Grille' }).click()
+    press('ArrowRight')
+    expect(document.activeElement).toBe(board())
+    press('Enter')
+    expect(ws.sent).toHaveLength(1)
+    await expect.element(page.getByRole('button', { name: 'Grille' })).toHaveAttribute('aria-pressed', 'false') // clicked once only
+  })
+
   test('view, grid, palette and help shortcuts', async () => {
     await start()
     board().focus()
@@ -738,7 +773,12 @@ describe('keyboard', () => {
     await expect.element(page.getByRole('button', { name: 'Grille' })).toHaveAttribute('aria-pressed', 'false')
     await page.getByRole('button', { name: 'Mode nuit' }).click()
     await expect.poll(() => board().classList.contains('night')).toBe(true)
-    expect(JSON.parse(localStorage.getItem('pixels:settings') ?? '')).toEqual({ grid: false, night: true, color: 5 })
+    expect(JSON.parse(localStorage.getItem('pixels:settings') ?? '')).toEqual({
+      grid: false,
+      night: true,
+      color: 5,
+      follow: false,
+    })
   })
 
   test('the statistics lead to the most disputed pixel', async () => {
