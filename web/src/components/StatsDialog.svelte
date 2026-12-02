@@ -74,7 +74,7 @@
       <p class="hint note">Sans compter le blanc du fond.</p>
     {:else}
       <div class="mood">
-        <PixelCat mood="sleepy" size={40} />
+        <PixelCat size={40} />
         <p class="hint note">Aucun pixel posé pour l'instant.</p>
       </div>
     {/if}

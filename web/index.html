@@ -26,7 +26,8 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
-  <body>
+  <!-- ontouchstart: without a touch listener, iOS Safari never applies :active, so buttons would not react to a press. -->
+  <body ontouchstart="">
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

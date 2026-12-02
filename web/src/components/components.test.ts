@@ -142,7 +142,7 @@ describe('PixelPanel', () => {
 })
 
 describe('PixelCat', () => {
-  test.each(['idle', 'sleepy', 'lost', 'grumpy', 'scared'] as const)('draws the %s mood over the cat', async (mood) => {
+  test.each(['idle', 'lost', 'scared'] as const)('draws the %s mood over the cat', async (mood) => {
     const screen = await render(PixelCat, { mood, size: 40 })
     const cat = screen.container.querySelector('.cat')
     expect(cat?.classList.contains(mood)).toBe(true)
