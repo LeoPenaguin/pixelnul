@@ -129,9 +129,9 @@
     gap: 12px;
     align-items: center;
     justify-content: space-between;
-    margin-top: 16px;
-    padding-top: 12px;
-    border-top: 2px dashed var(--ink);
+    margin: 16px calc(-1 * var(--pad-x)) 0;
+    padding: 12px var(--pad-x) 0;
+    border-top: var(--stroke) dashed var(--ink);
   }
   a:not([data-slot]) {
     color: var(--active);

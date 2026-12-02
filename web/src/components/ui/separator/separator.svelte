@@ -14,7 +14,7 @@
   bind:ref
   data-slot={dataSlot}
   class={cn(
-    'shrink-0 bg-foreground data-horizontal:h-0.5 data-horizontal:w-full data-vertical:w-0.5 data-vertical:self-stretch',
+    'shrink-0 bg-foreground data-horizontal:h-(--stroke) data-horizontal:w-full data-vertical:w-(--stroke) data-vertical:self-stretch',
     className,
   )}
   {...restProps}

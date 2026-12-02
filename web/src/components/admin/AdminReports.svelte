@@ -20,7 +20,7 @@
 {:else}
   <ul class="flex flex-col gap-2.5">
     {#each reports as r (r.id)}
-      <li class="border-b-2 border-foreground pb-2.5">
+      <li class="-mx-(--pad-x) border-b-(length:--stroke) border-foreground px-(--pad-x) pb-2.5">
         <strong class="block font-bold">{REASONS[r.reason]}</strong>
         <span class="text-xs text-muted-foreground">
           {`${String(r.x)}, ${String(r.y)} · ${ago(r.at, now)} · ${r.by || 'anonyme'}`}

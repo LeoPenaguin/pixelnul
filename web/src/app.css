@@ -113,13 +113,20 @@ body {
   color: var(--muted-foreground);
 }
 
-/* Separators inside a panel (not a dialog) join its border: they cancel the panel's 4 px padding. */
-.panel:not(.modal) [data-slot='separator'][data-orientation='vertical'] {
-  margin: -4px 4px;
+/* Rules (solid or dashed) are as thick as the panel border and run from edge to edge: they cancel the side padding,
+   which each panel or dialog gives in --pad-x. */
+.panel {
+  --pad-x: 4px;
+}
+.panel [data-slot='separator'][data-orientation='horizontal'] {
+  width: auto;
+  margin-inline: calc(-1 * var(--pad-x));
 }
 .panel:not(.modal) [data-slot='separator'][data-orientation='horizontal'] {
-  width: auto;
-  margin: 2px -4px;
+  margin-block: 2px;
+}
+.panel:not(.modal) [data-slot='separator'][data-orientation='vertical'] {
+  margin: -4px 4px;
 }
 
 @layer base {
