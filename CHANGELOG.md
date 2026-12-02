@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.16.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.15.0...v0.16.0) (2026-12-02)
+
+
+### Features
+
+* remember the last colour and polish touch and texts ([#71](https://github.com/LeoPenaguin/pixelnul/issues/71)) ([15d08a1](https://github.com/LeoPenaguin/pixelnul/commit/15d08a174a7b57b82d5d3c139f879e5aee45eea3))
+* **web:** condense the pixel panel and run every rule edge to edge ([#74](https://github.com/LeoPenaguin/pixelnul/issues/74)) ([af4f393](https://github.com/LeoPenaguin/pixelnul/commit/af4f3934312d12bc49d2ab5031a82467fed958bf))
+* **web:** follow the template's colours with a pipette ([#73](https://github.com/LeoPenaguin/pixelnul/issues/73)) ([66ad58f](https://github.com/LeoPenaguin/pixelnul/commit/66ad58f257b2f76a78a7d3f7853f1adcb36e7db6))
+
 ## [0.15.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.14.0...v0.15.0) (2026-12-01)
 
 
