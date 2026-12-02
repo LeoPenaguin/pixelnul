@@ -6,8 +6,6 @@ test.beforeEach(async ({ context }) => {
   await signIn(context, 'player')
 })
 
-const changes = (n: number) => `· ${String(n)} changement${n > 1 ? 's' : ''}`
-
 /** Moves the keyboard cursor from the view centre (0, 0 on a fresh page) to a pixel. */
 async function cursorTo(page: Page, { x, y }: { x: number; y: number }) {
   await page.getByRole('application', { name: 'Toile de pixels' }).focus()
@@ -41,8 +39,8 @@ test('painting with the keyboard: stored and broadcast', async ({ page, browser 
   const res = await page.request.get(`/api/pixels/${String(target.x)}/${String(target.y)}`)
   expect(await res.json()).toMatchObject({ ...target, changes: before.changes + 1 })
 
-  // The broadcast pixel reloads the history for the other player.
-  await expect(other.getByText(changes(before.changes + 1))).toBeVisible()
+  // The broadcast pixel reloads the history for the other player: painted just now.
+  await expect(other.getByText(/^(maintenant|il y a \d+\s+s) par Joueur$/)).toBeVisible()
 })
 
 test('palette, grid and help from the keyboard', async ({ page }) => {

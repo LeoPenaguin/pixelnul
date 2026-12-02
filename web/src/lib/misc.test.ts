@@ -20,9 +20,9 @@ test('colorName: French name, or hex if unknown', () => {
 
 test('ago: relative time in French', () => {
   const now = 1_000_000_000
-  expect(ago(now - 5_000, now)).toBe('il y a 5 secondes')
-  expect(ago(now - 3 * 60_000, now)).toBe('il y a 3 minutes')
-  expect(ago(now - 2 * 3_600_000, now)).toBe('il y a 2 heures')
+  expect(ago(now - 5_000, now)).toBe('il y a 5\u00A0s') // no-break space before the unit
+  expect(ago(now - 3 * 60_000, now)).toBe('il y a 3\u00A0min')
+  expect(ago(now - 2 * 3_600_000, now)).toBe('il y a 2\u00A0h')
   expect(ago(now - 86_400_000, now)).toBe('hier')
 })
 

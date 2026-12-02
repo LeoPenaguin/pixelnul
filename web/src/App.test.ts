@@ -671,20 +671,20 @@ describe('template', () => {
 describe('targeted pixel history', () => {
   test('shown on hover, reloaded when the pixel changes', async () => {
     const { ws } = await start()
-    info = { c: 5, changes: 2, lastChange: Date.now() - 5000 }
+    info = { c: 5, changes: 2, lastChange: Date.now() - 5000, by: 'Minou' }
     const r = board().getBoundingClientRect()
     board().dispatchEvent(
       new PointerEvent('pointermove', { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }),
     )
-    await expect.element(page.getByText('Noir · 2 changements')).toBeVisible()
+    await expect.element(page.getByText('il y a 5\u00A0s par Minou')).toBeVisible()
     expect(fields()).toEqual([0, 0])
 
-    info = { c: 2, changes: 3, lastChange: Date.now() }
+    info = { c: 2, changes: 3, lastChange: Date.now(), by: 'Pixel' }
     ws.receive({ t: 'b', p: [5, 5, 1, 0, 0, 2] })
-    await expect.element(page.getByText(/· 3 changements$/)).toBeVisible()
+    await expect.element(page.getByText('maintenant par Pixel')).toBeVisible()
 
     board().dispatchEvent(new PointerEvent('pointerleave'))
-    await expect.element(page.getByText(/changements/)).not.toBeInTheDocument()
+    await expect.element(page.getByText(/ par /)).not.toBeInTheDocument()
   })
 
   test('names the colour of the pixel', async () => {
@@ -694,7 +694,7 @@ describe('targeted pixel history', () => {
     board().dispatchEvent(
       new PointerEvent('pointermove', { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }),
     )
-    await expect.element(page.getByText('Noir · 1 changement')).toBeVisible()
+    await expect.element(page.getByText('Noir', { exact: true })).toBeVisible()
   })
 
   test('hover too short, or server down: nothing is shown', async () => {

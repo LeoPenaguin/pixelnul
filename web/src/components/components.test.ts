@@ -119,12 +119,13 @@ describe('PixelPanel', () => {
       color: '#000000',
       info: { x: 3, y: -4, c: 5, changes: 3, lastChange: 100_000 - 120_000, by: 'Minou' },
     })
-    await expect.element(screen.getByText('Noir · 3 changements')).toBeVisible()
-    await expect.element(screen.getByText('il y a 2 minutes par Minou')).toBeVisible()
+    await expect.element(screen.getByText('Noir')).toBeVisible()
+    await expect.element(screen.getByText('il y a 2 min par Minou')).toBeVisible()
     await screen.rerender({ info: { x: 3, y: -4, c: 5, changes: 1, lastChange: 40_000, by: null } })
-    await expect.element(screen.getByText('il y a 1 minute')).toBeVisible()
+    await expect.element(screen.getByText('il y a 1 min', { exact: true })).toBeVisible()
     await screen.rerender({ color: null }) // colour not known (yet): no name, no swatch
-    await expect.element(screen.getByText('· 1 changement')).toBeVisible()
+    await expect.element(screen.getByText('Noir')).not.toBeInTheDocument()
+    expect(screen.container.querySelector('i')).toBeNull()
     await screen.rerender({ color: '#000000' })
     await screen.rerender({ info: { x: 3, y: -4, c: 5, changes: 0, lastChange: null, by: null } })
     await expect.element(screen.getByText('Posé avant le suivi des changements')).toBeVisible()
@@ -132,12 +133,15 @@ describe('PixelPanel', () => {
     await expect.element(screen.getByText('Jamais posé')).toBeVisible()
   })
 
-  test('shows the colour the template wants there', async () => {
+  test('shows the colour the template wants there, or that the pixel has it', async () => {
     const screen = await render(PixelPanel, { ...base, wanted: '#E52521' })
-    await expect.element(screen.getByText('Modèle')).toBeVisible()
+    await expect.element(screen.getByText('modèle :')).toBeInTheDocument()
     await expect.element(screen.getByText('Rouge')).toBeVisible()
+    await screen.rerender({ color: '#E52521' })
+    await expect.element(screen.getByText('conforme au modèle')).toBeInTheDocument()
+    await expect.element(screen.getByText('modèle :')).not.toBeInTheDocument()
     await screen.rerender({ wanted: null })
-    await expect.element(screen.getByText('Modèle')).not.toBeInTheDocument()
+    await expect.element(screen.getByText('conforme au modèle')).not.toBeInTheDocument()
   })
 })
 
