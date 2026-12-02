@@ -165,7 +165,7 @@
     min-width: 2px;
   }
   .segment + .segment {
-    border-left: 2px solid var(--ink);
+    border-left: var(--stroke) solid var(--ink);
   }
   .colors {
     display: grid;
