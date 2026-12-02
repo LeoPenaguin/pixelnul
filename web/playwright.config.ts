@@ -35,7 +35,8 @@ export default defineConfig({
       },
     },
     {
-      command: `pnpm exec vite --port ${String(WEB_PORT)} --strictPort`,
+      // --bypass-lock: runs next to the developer's own `pnpm dev` (Vite 8 allows one dev server per project).
+      command: `pnpm exec vite --port ${String(WEB_PORT)} --strictPort --bypass-lock`,
       url: `http://localhost:${String(WEB_PORT)}`,
       env: { API_PORT: String(API_PORT) },
     },

@@ -4,10 +4,11 @@ export type Settings = {
   grid: boolean
   night: boolean // board dimmed, easier on tired eyes
   color: number // last colour picked, index in the flattened palette
+  follow: boolean // a click over the template paints the template's colour there
 }
 
 const KEY = 'pixels:settings'
-const DEFAULTS: Settings = { grid: true, night: false, color: 5 } // black
+const DEFAULTS: Settings = { grid: true, night: false, color: 5, follow: false } // black
 
 export function loadSettings(): Settings {
   try {

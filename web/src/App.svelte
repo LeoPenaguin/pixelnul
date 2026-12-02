@@ -176,8 +176,11 @@
       }
       quota = { n: q.tokens - 1, at: now } // optimistic, corrected by the server's answer
     }
-    live.send(x, y, settings.color)
-    announce(`${colorName(colors[settings.color])} posé en ${String(x)}, ${String(y)}`)
+    // Following the template: its colour where it covers the pixel (always a palette colour), the picked one elsewhere.
+    const want = settings.follow && template ? templateColor(template, { x, y }) : null
+    const c = want ? colors.indexOf(want) : settings.color
+    live.send(x, y, c)
+    announce(`${colorName(colors[c])} posé en ${String(x)}, ${String(y)}${want ? ' (modèle)' : ''}`)
   }
 
   function moveCursor(dx: number, dy: number) {
@@ -377,6 +380,9 @@
     const a = shortcut(e, e.target === canvas || e.target === document.body)
     if (!a) return
     e.preventDefault()
+    // The arrows move the board's cursor from anywhere: the board takes the focus, so Enter then paints instead of
+    // pressing the button clicked last.
+    if (a.type === 'move') canvas.focus()
     run(a)
   }
 
@@ -601,6 +607,13 @@
     }}
     hidden={template?.hidden}
     onhide={template ? toggleTemplate : undefined}
+    follow={settings.follow}
+    onfollow={template
+      ? () => {
+          settings.follow = !settings.follow
+          announce(settings.follow ? 'Un clic pose la couleur du modèle' : 'Un clic pose la couleur choisie')
+        }
+      : undefined}
   />
 {/if}
 

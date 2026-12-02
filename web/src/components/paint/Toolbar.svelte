@@ -1,6 +1,8 @@
-<!-- Bottom toolbar, for painting only: the current colour (opens the palette above), the quota, then the template and its eye. -->
+<!-- Bottom toolbar, for painting only: the current colour (opens the palette above), the quota, then the template, its
+     eye and the pipette (follow the template's colours). -->
 <script lang="ts">
   import { tick } from 'svelte'
+  import Picker from '~icons/mingcute/color-picker-fill'
   import Eye from '~icons/mingcute/eye-2-fill'
   import EyeOff from '~icons/mingcute/eye-close-fill'
   import Layers from '~icons/mingcute/layers-2-fill'
@@ -24,6 +26,8 @@
     ontemplate: () => void
     hidden?: boolean // the template is hidden: the eye is pressed
     onhide?: () => void // none: no eye (no template); greyed while the bar is open, since editing shows it
+    follow?: boolean // clicks over the template paint its colours: the pipette is pressed
+    onfollow?: () => void // none: no pipette (no template)
   }
   let {
     rows,
@@ -36,6 +40,8 @@
     ontemplate,
     hidden = false,
     onhide,
+    follow = false,
+    onfollow,
   }: Props = $props()
 
   let button = $state<HTMLElement | null>(null)
@@ -124,6 +130,23 @@
                 class="size-5.5"
                 aria-hidden="true"
               />{/if}
+          </Button>
+        {/snippet}
+      </Tip>
+    {/if}
+    {#if onfollow}
+      <Tip label="Suivre le modèle : un clic pose la couleur du modèle">
+        {#snippet children(props)}
+          <Button
+            {...props}
+            variant="ghost"
+            size="icon-lg"
+            aria-label="Suivre le modèle"
+            aria-pressed={follow}
+            disabled={template || hidden}
+            onclick={onfollow}
+          >
+            <Picker class="size-5.5" aria-hidden="true" />
           </Button>
         {/snippet}
       </Tip>
