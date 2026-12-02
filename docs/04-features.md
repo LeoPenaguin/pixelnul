@@ -31,11 +31,11 @@ The « Modèle » button (layers icon, right of the quota gauge) lays any image 
 - « Valider » (or Escape, or the button again) lays it: clicks paint again. « Annuler » puts it back as it was before this edit, or drops a new one; a laid one can also be deleted (bin icon).
 - `M` opens the template tool while there is no template. Once laid, an eye button next to « Modèle » (or `M`) hides or shows it, pressed while hidden (remembered; the next edit shows it again, the eye greyed meanwhile).
 - A pipette button after the eye (« Suivre le modèle », pressed while on, remembered; greyed while the template is hidden or being placed): a click on a pixel the template covers paints the template's colour there, announced « … (modèle) »; elsewhere the picked colour. The palette stays as it is.
-- Over a pixel it covers, the pixel panel (top left) shows « Modèle » with the colour it wants there, and the keyboard cursor's announcement ends with « modèle : » and its name.
+- Over a pixel it covers that has another colour, the pixel panel (top left) shows an arrow to the colour it wants there, drawn like the template on the board (the wanted colour as a dot in the middle of the pixel's), and the keyboard cursor's announcement ends with « modèle : » and its name.
 
 ## 4.4 Pixel history, stats and download
 
-- Hovering a pixel shows how many times it was painted, when it was last painted and by whom (pseudo).
+- Hovering a pixel shows its colour, when it was last painted and by whom (pseudo). How many times it was painted is only announced to screen readers, to keep the panel short.
 - Stats (site panel): paints in total, share of the board painted (« de pixels pas nuls »), colours on the board, the day's top 10 (« Top du jour », UTC day), the most disputed pixel.
 - Download: an image of the whole board, ×1 to ×4 (pixels stay square), in PNG (lossless: pixels stay sharp). Built in the browser from the chunks.
 - No heatmap view in the front any more, but the server still counts every pixel's paints and serves them (`GET /api/heat/{cx}/{cy}`): the view can come back (it was removed after commit `1c6208e`).

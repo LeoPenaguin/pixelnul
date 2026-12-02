@@ -10,7 +10,7 @@
   bind:ref
   data-slot="tabs-trigger"
   class={cn(
-    '-mb-0.5 cursor-pointer rounded-t-md border-2 border-transparent px-2.5 py-1 text-sm disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-foreground data-[state=active]:border-b-background data-[state=active]:bg-background data-[state=active]:font-bold',
+    '-mb-(--stroke) cursor-pointer rounded-t-md border-(length:--stroke) border-transparent px-2.5 py-1 text-sm disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-foreground data-[state=active]:border-b-background data-[state=active]:bg-background data-[state=active]:font-bold',
     className,
   )}
   {...restProps}

@@ -4,6 +4,8 @@
 
 **A pixel canvas, painted live.**
 
+> 🇫🇷 Une toile de pixels collaborative, en direct : choisis une couleur, pose ton pixel. C'est sur [pixelnul.com](https://pixelnul.com).
+
 Pick a colour, click the canvas, and the pixel is there.
 
 It is free. [A coffee on Ko-fi](https://ko-fi.com/pixelnul) helps pay for the server. Thank you!

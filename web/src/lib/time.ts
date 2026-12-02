@@ -1,4 +1,4 @@
-const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto' })
+const rtf = new Intl.RelativeTimeFormat('fr', { numeric: 'auto', style: 'short' }) // short: fits the narrow panels
 
 const UNITS = [
   ['day', 86400],
@@ -6,7 +6,7 @@ const UNITS = [
   ['minute', 60],
 ] as const
 
-/** Relative time in French (UI language): « il y a 3 minutes », « hier »… */
+/** Relative time in French (UI language): « il y a 3 min », « hier »… */
 export function ago(ms: number, now: number): string {
   const s = Math.round((ms - now) / 1000)
   for (const [unit, size] of UNITS) {

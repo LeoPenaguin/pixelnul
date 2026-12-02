@@ -70,7 +70,8 @@
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 16px 18px;
+    --pad-x: 18px;
+    padding: 16px var(--pad-x);
   }
   /* With an aside: it spans the title and the element after it; anything further takes the full width. */
   .with-aside {

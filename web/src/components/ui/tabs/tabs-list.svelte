@@ -9,6 +9,9 @@
 <TabsPrimitive.List
   bind:ref
   data-slot="tabs-list"
-  class={cn('mb-3.5 flex flex-wrap gap-1 border-b-2 border-foreground', className)}
+  class={cn(
+    '-mx-(--pad-x) mb-3.5 flex flex-wrap gap-1 border-b-(length:--stroke) border-foreground px-(--pad-x)',
+    className,
+  )}
   {...restProps}
 />

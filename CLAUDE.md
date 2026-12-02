@@ -108,6 +108,7 @@ Tone of voice (when to use `tu`, the infinitive or neither) and the look are in 
 - `ghost` is only for icon buttons sitting flat in a panel (toolbar, navigation, palette) and the site panel's links. Never for a text action: without a border it does not read as a button.
 - Closing is the round cross in the corner (`CloseButton`), on dialogs and on board bars alike, plus Escape. No « Fermer » / « Terminer » / « Annuler » text button just to close.
 - Board tools use `TopBar`: what to do, the tool's buttons, a status line only when there is a message, the cross. While the tool changes what a click on the board does (`mode`), an accent frame goes round the screen.
+- Rules (separators, tab bars, list dividers, dividers inside a bar), solid or dashed, are as thick as the panel and dialog border (`--stroke`), never a fixed width, and run from edge to edge of their panel or dialog: they cancel its side padding, which the panel gives in `--pad-x`.
 - Picking a file goes through `FilePicker` (a real button, French text), never the browser's native file control.
 
 ## Principles
