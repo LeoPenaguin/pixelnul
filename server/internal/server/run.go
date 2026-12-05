@@ -44,8 +44,9 @@ func Run(ctx context.Context, getenv func(string) string) error {
 
 	o := Options{
 		Burst: burst, Refill: time.Duration(refillMs) * time.Millisecond,
-		PublicURL: env("PUBLIC_URL", "http://localhost:5173"),
-		Admins:    map[string]bool{},
+		PublicURL:  env("PUBLIC_URL", "http://localhost:5173"),
+		Admins:     map[string]bool{},
+		JournalDir: env("JOURNAL_DIR", "journal"),
 	}
 	for _, id := range strings.FieldsFunc(getenv("ADMIN_IDS"), func(r rune) bool { return r == ',' || r == ' ' }) {
 		o.Admins[id] = true
@@ -71,7 +72,7 @@ func Run(ctx context.Context, getenv func(string) string) error {
 		}
 		o.Providers = append(o.Providers, p)
 	}
-	s := New(board.NewStore(rdb), account.NewStore(rdb), o)
+	s := New(board.NewStore(rdb), account.NewStore(rdb), &o)
 	srv := &http.Server{Addr: env("ADDR", ":3007"), Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go s.Loop(ctx)
 	go func() {

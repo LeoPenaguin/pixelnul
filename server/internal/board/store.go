@@ -25,6 +25,7 @@ import (
 //	stats:hourly hash, "{Unix hour}" = paints during that hour (counted since this key exists)
 //	top:{day}    sorted set, user id → paints during that UTC day (Unix ms / 86,400,000); kept 2 days
 //	visitors:{day} HyperLogLog of the visitors of that UTC day (~1 % error, 12 KB a day, kept)
+//	journal      stream of every paint and fill, without user id (see ArchiveJournal)
 type Store struct{ rdb redis.UniversalClient }
 
 // NewStore stores the world in the given Redis.
@@ -64,8 +65,9 @@ end
 
 // Atomic paint: writes the byte, bumps the count, timestamps the change and records the painter.
 // Every paint counts, same colour included: repainting a pixel is a deliberate (and paid) move.
-// No per-paint history: moderation paints over.
-// KEYS: chunk, count, time, painter, stats:hourly, top:{day}. ARGV: offset, colour, now, hour, padded painter, user.
+// No per-pixel history: moderation paints over. The journal gets the change, without the user.
+// KEYS: chunk, count, time, painter, stats:hourly, top:{day}, journal.
+// ARGV: offset, colour, now, hour, padded painter, user, journal entry.
 // ponytail: stats:hourly keeps one field per hour forever (~9k a year, a few hundred KB).
 var paintScript = redis.NewScript(luaBytes + `
 local off = tonumber(ARGV[1])
@@ -79,6 +81,7 @@ if ARGV[6] ~= '' then
   redis.call('EXPIRE', KEYS[6], 172800)
 end
 redis.call('HINCRBY', KEYS[5], ARGV[4], 1)
+redis.call('XADD', KEYS[7], '*', 'p', ARGV[7])
 return 1
 `)
 
@@ -106,9 +109,10 @@ func (s *Store) Paint(ctx context.Context, p Pixel, at int64, user string) error
 		return fmt.Errorf("user id %q: longer than %d bytes", user, PainterLen)
 	}
 	id, off := Locate(p.X, p.Y)
-	keys := append(chunkKeys(id), "stats:hourly", "top:"+strconv.FormatInt(at/dayMs, 10))
+	keys := append(chunkKeys(id), "stats:hourly", "top:"+strconv.FormatInt(at/dayMs, 10), journalKey)
 	padded := user + strings.Repeat("\x00", PainterLen-len(user))
-	return paintScript.Run(ctx, s.rdb, keys, off, p.C, at, at/hourMs, padded, user).Err()
+	entry := fmt.Sprintf("%d,%d,%d", p.X, p.Y, p.C)
+	return paintScript.Run(ctx, s.rdb, keys, off, p.C, at, at/hourMs, padded, user, entry).Err()
 }
 
 // KEYS: chunk, count, time, painter. ARGV: colour, then one (offset, width) pair per row segment.
@@ -142,7 +146,8 @@ func (s *Store) Fill(ctx context.Context, x0, y0, x1, y1, c int) error {
 			return err
 		}
 	}
-	return nil
+	entry := fmt.Sprintf("%d,%d,%d,%d,%d", x0, y0, x1, y1, c)
+	return s.rdb.XAdd(ctx, &redis.XAddArgs{Stream: journalKey, Values: []string{"p", entry}}).Err()
 }
 
 // Chunk returns a chunk's raw bytes; empty if it was never painted.

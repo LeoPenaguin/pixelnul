@@ -16,11 +16,12 @@ Production runs on an OVH VPS (Ubuntu 26.04, x86_64), reached by `ssh pixelnul-v
 
 `apt install redis-server caddy`. Redis listens on loopback only, with `appendonly yes` (at most one second of pixels lost on a crash).
 
-One user per app, so other sites on the same VPS cannot touch it: `adduser --disabled-password pixelnul`, owner of `/opt/pixelnul` (mode 750). Caddy joins its group (`usermod -aG pixelnul caddy`) to read the front; `.env` stays 600.
+One user per app, so other sites on the same VPS cannot touch it: `adduser --disabled-password pixelnul`, owner of `/opt/pixelnul` (mode 750). Caddy joins its group (`usermod -aG pixelnul caddy`) to read the front; `.env` stays 600. The paint journal archives go to `/opt/pixelnul/journal` (`install -d -o pixelnul -g pixelnul -m 750 /opt/pixelnul/journal`), the one folder the service may write.
 
 ```text
 /opt/pixelnul/
   .env                 server configuration (see 8. Configuration), read from the working directory
+  journal/             paint journal archives, one file per UTC day (owned by pixelnul, writable)
   current -> releases/v1.2.0
   releases/v1.2.0/     pixelnul (binary), web/ (static front); the last 5 are kept
 ```
@@ -42,6 +43,7 @@ Restart=on-failure
 NoNewPrivileges=yes
 ProtectSystem=strict
 ReadOnlyPaths=/opt/pixelnul
+ReadWritePaths=/opt/pixelnul/journal
 ProtectHome=yes
 PrivateTmp=yes
 

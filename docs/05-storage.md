@@ -2,7 +2,7 @@
 
 [Contents](README.md) · Previous: [4. Features and controls](04-features.md) · Next: [6. API and protocol](06-api.md)
 
-Everything lives in Redis.
+Everything lives in Redis, except the paint journal's finished days (files, see 5.3).
 
 ## 5.1 World
 
@@ -20,15 +20,22 @@ The size is `WorldWidth` / `WorldHeight` in `server/internal/board/pixel.go`. Re
 
 A full chunk takes under 2 MB, and the stats read the counts as one string per chunk.
 
-Painting runs an atomic Lua script: it writes the byte (`SETRANGE`), bumps the counter, timestamps the paint and records the painter. There is no per-paint history. Repainting the same colour counts too: it costs a pixel and is broadcast like any other.
+Painting runs an atomic Lua script: it writes the byte (`SETRANGE`), bumps the counter, timestamps the paint, records the painter and adds the paint to the journal. There is no per-pixel history beyond the last paint. Repainting the same colour counts too: it costs a pixel and is broadcast like any other.
 
-## 5.3 Statistics
+## 5.3 Paint journal
+
+Every change in order, to replay the board (time-lapses), and nothing about who made it: no user id, no IP.
+
+- `journal` (stream): one entry per paint or moderation fill, added by the same script. The entry id is the Redis time in ms; field `p` = `x,y,c` for a paint, `x0,y0,x1,y1,c` for a fill.
+- Every hour, the UTC days that ended more than 10 minutes ago move to `{JOURNAL_DIR}/YYYY-MM-DD.csv.gz`, one line per change, time first (`ms,x,y,c` or `ms,x0,y0,x1,y1,c`), then leave Redis. If writing fails, the day stays in Redis and the next hour tries again.
+
+## 5.4 Statistics
 
 - `top:{day}` (sorted set, UTC day = Unix ms / 86,400,000): each user's paints that day; expires after 2 days.
 - `stats:hourly` (hash): paints per Unix hour (`{hour}` = count), from the moment it was introduced.
 - `visitors:{day}` (HyperLogLog): estimated visitors of the UTC day, kept for every day.
 
-## 5.4 Accounts and sessions
+## 5.5 Accounts and sessions
 
 - `{provider}:{sub}` → user id (`google:{sub}`, `discord:{id}`; the same person through two providers is two accounts).
 - `user:{id}` (hash): `google` or `discord` = that id, `pseudo`, `pkey`, `created`, `renamed` = time of the last pseudo change, `banned` = `1` when banned.
@@ -38,6 +45,6 @@ Painting runs an atomic Lua script: it writes the byte (`SETRANGE`), bumps the c
 
 Only the account id is requested from the provider (Google: scope `openid`; Discord: scope `identify`, of which only `id` is kept): no name, no e-mail.
 
-## 5.5 Reports
+## 5.6 Reports
 
 `reports` (hash): id → JSON, with the reporter's pseudo, or empty when signed out. No IP is kept.

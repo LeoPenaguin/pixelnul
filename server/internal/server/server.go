@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"log"
 	"mime"
 	"net"
 	"net/http"
@@ -46,9 +47,10 @@ type Options struct {
 	Refill time.Duration // time to regain one pixel; 0 = unlimited
 	// Sign-in providers; none = sign-in off. PublicURL is where the site is served (e.g.
 	// https://pixels.example): the providers call back under it, and https makes cookies Secure.
-	Providers []*Provider
-	PublicURL string
-	Admins    map[string]bool // user ids allowed to moderate (fill a rectangle, ban); needs sign-in
+	Providers  []*Provider
+	PublicURL  string
+	Admins     map[string]bool // user ids allowed to moderate (fill a rectangle, ban); needs sign-in
+	JournalDir string          // where the paint journal's finished days are archived
 }
 
 // Server is the state shared by the routes (storage, quotas, connections, broadcast).
@@ -75,13 +77,15 @@ type Server struct {
 
 	flushEvery   time.Duration // batch broadcast interval
 	forgetEvery  time.Duration // quota cleanup interval
+	archiveEvery time.Duration // paint journal archive interval
 	pingEvery    time.Duration // WebSocket liveness check interval
 	writeTimeout time.Duration // a WebSocket write or ping slower than this closes the connection
 	now          func() time.Time
 }
 
 // New creates a server; Loop must run for pixels to be broadcast.
-func New(store *board.Store, accounts *account.Store, o Options) *Server {
+func New(store *board.Store, accounts *account.Store, opts *Options) *Server {
+	o := *opts
 	o.Burst = max(o.Burst, 1)
 	every := rate.Inf
 	if o.Refill > 0 {
@@ -103,6 +107,7 @@ func New(store *board.Store, accounts *account.Store, o Options) *Server {
 		hub:          newHub(),
 		flushEvery:   100 * time.Millisecond,
 		forgetEvery:  time.Minute,
+		archiveEvery: time.Hour,
 		pingEvery:    30 * time.Second,
 		writeTimeout: 10 * time.Second,
 		now:          time.Now,
@@ -136,6 +141,7 @@ func (s *Server) Handler() http.Handler {
 
 // Loop broadcasts batches and cleans up quotas until ctx is cancelled.
 func (s *Server) Loop(ctx context.Context) {
+	go s.archiveLoop(ctx) // writing a day's archive can take a while: not in the way of the broadcast
 	flush := time.NewTicker(s.flushEvery)
 	forget := time.NewTicker(s.forgetEvery)
 	defer flush.Stop()
@@ -148,6 +154,22 @@ func (s *Server) Loop(ctx context.Context) {
 			s.quotas.forgetIdle(s.conns.connected)
 			s.lookups.forgetIdle(func(string) bool { return false })
 			s.reportQuotas.forgetIdle(func(string) bool { return false })
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+// archiveLoop moves the paint journal's finished days from Redis to files, every archiveEvery.
+func (s *Server) archiveLoop(ctx context.Context) {
+	t := time.NewTicker(s.archiveEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-t.C:
+			if err := s.store.ArchiveJournal(ctx, s.opts.JournalDir, s.now().UnixMilli()); err != nil {
+				log.Println("journal archive:", err)
+			}
 		case <-ctx.Done():
 			return
 		}
