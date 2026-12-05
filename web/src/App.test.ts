@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 import './app.css'
@@ -519,11 +519,6 @@ describe('template', () => {
   const saved = () =>
     JSON.parse(localStorage.getItem('pixels:template') ?? 'null') as { x: number; hidden: boolean } | null
 
-  /** What the live region says, once it matches. */
-  const announcedLike = (re: RegExp) =>
-    vi.waitFor(() => {
-      expect(document.querySelector('[aria-live]')?.textContent).toMatch(re)
-    })
   const drag = (from: [number, number], to: [number, number]) => {
     for (const [type, [x, y]] of [
       ['pointerdown', from],
@@ -533,7 +528,7 @@ describe('template', () => {
       board().dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, button: 0, bubbles: true }))
   }
 
-  test('a new one: placed by hand or Enter instead of painting, resized, cancelled', async () => {
+  test('a new one: placed by hand or the arrows instead of painting, resized, cancelled', async () => {
     const { ws } = await start()
     await page.getByRole('button', { name: 'Modèle' }).click()
     await userEvent.upload(page.getByLabelText('Choisir une image'), new File(['nope'], 'nope.png'))
@@ -542,27 +537,18 @@ describe('template', () => {
     await announced('Modèle ajouté : place-le sur la toile, puis valide')
     await expect.element(page.getByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument() // new: nothing to delete
     board().focus()
-    press('Enter') // shows the cursor on 0, 0
-    press('ArrowRight')
-    press('Enter')
-    await announced('Modèle centré en 1, 0') // on pixels 0 and 1
+    press('ArrowRight') // the arrows move it, not the cursor
+    await announced('Modèle en 0, 0') // on pixels 0 and 1
     const r = board().getBoundingClientRect()
     const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2] // the corner of pixel 0, 0
     drag([cx + 6, cy + 3], [cx + 106, cy + 3]) // from its middle (6 px a pixel), by hand
     await vi.waitFor(() => {
       expect((saved()?.x ?? 0) > 0).toBe(true)
     })
-    board().dispatchEvent(
-      new PointerEvent('pointerdown', { clientX: cx, clientY: cy + 200, pointerId: 1, button: 0, bubbles: true }),
-    )
-    board().dispatchEvent(
-      new PointerEvent('pointerup', { clientX: cx, clientY: cy + 200, pointerId: 1, button: 0, bubbles: true }),
-    )
-    await announcedLike(/^Modèle centré en -?\d+, \d+$/) // a click off it brings it there
     expect(ws.sent).toEqual([]) // nothing painted
     await page.getByRole('button', { name: 'Agrandir' }).click()
     await announced('Modèle de 3 × 2 pixels')
-    await page.getByRole('button', { name: 'Annuler' }).click()
+    await page.getByRole('button', { name: 'Fermer' }).click() // the cross: a new one goes away
     await announced('Modèle retiré')
     expect(saved()).toBeNull()
     await page.getByRole('button', { name: 'Modèle' }).click()
@@ -579,13 +565,48 @@ describe('template', () => {
     await expect.element(page.getByText('× 12')).toBeVisible()
   })
 
-  test('one laid before: edited again, cancelled back, hidden by the eye or M, laid with Escape, deleted', async () => {
+  test('shared: sent with where to lay it, and laid there by whoever opens the file', async () => {
+    await start()
+    await page.getByRole('button', { name: 'Modèle' }).click()
+    const file = await blownUp()
+    await userEvent.upload(
+      page.getByLabelText('Choisir une image'),
+      new File([file], 'pixelnul-modele-x30-y-5-l6.png', { type: 'image/png' }),
+    )
+    await announced('Modèle partagé placé en 30, -5 : valide pour le poser')
+    await expect.element(page.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(6)
+
+    // Not in headless Chromium: added for this test only.
+    const share = vi.fn(() => Promise.resolve())
+    const canShare = vi.fn(() => true)
+    Object.defineProperties(navigator, {
+      share: { value: share, configurable: true },
+      canShare: { value: canShare, configurable: true },
+    })
+    onTestFinished(() => {
+      Reflect.deleteProperty(navigator, 'share')
+      Reflect.deleteProperty(navigator, 'canShare')
+    })
+    await page.getByRole('button', { name: 'Partager' }).click()
+    await vi.waitFor(() => {
+      expect(JSON.stringify(share.mock.calls)).toContain('x 30, y -5, largeur 6')
+    })
+    canShare.mockReturnValue(false) // desktop Firefox
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+    await page.getByRole('button', { name: 'Partager' }).click()
+    await announced('Image du modèle téléchargée, position copiée')
+  })
+
+  test('one laid before: edited again, cancelled back, laid with Enter, hidden by the eye or M, deleted', async () => {
     const { ws } = await start()
     await page.getByRole('button', { name: 'Modèle' }).click()
     await userEvent.upload(page.getByLabelText('Choisir une image'), await png())
-    await page.getByRole('button', { name: 'Valider' }).click()
-    await announced('Modèle posé en -1, 0')
     const r = board().getBoundingClientRect()
+    click(r.left + r.width / 2, r.top + r.height / 2 + 200) // off it: lays it, paints nothing
+    await announced('Modèle posé en -1, 0')
+    await expect.element(page.getByRole('region', { name: 'Modèle' })).not.toBeInTheDocument()
+    expect(ws.sent).toEqual([])
     click(r.left + r.width / 2, r.top + r.height / 2)
     expect(ws.sent).toHaveLength(1) // laid: clicks paint again
     const edit = () => page.getByRole('button', { name: 'Modèle' }).click()
@@ -597,13 +618,15 @@ describe('template', () => {
     await vi.waitFor(() => {
       expect(saved()).toMatchObject({ x: 40, y: 0 })
     })
-    await page.getByRole('button', { name: 'Annuler' }).click()
+    await page.getByRole('button', { name: 'Fermer' }).click()
     await announced('Modifications annulées')
     await edit()
     await expect.element(page.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(2) // as it was
     await expect.element(page.getByRole('spinbutton', { name: 'x' })).toHaveValue(-1)
     await expect.element(page.getByRole('button', { name: 'Masquer le modèle' })).toBeDisabled() // editing shows it
-    await page.getByRole('button', { name: 'Valider' }).click()
+    board().focus()
+    press('Enter') // lays it
+    await announced('Modèle posé en -1, 0')
     await page.getByRole('button', { name: 'Masquer le modèle' }).click()
     await announced('Modèle masqué')
     expect(saved()).toMatchObject({ hidden: true })
@@ -615,9 +638,11 @@ describe('template', () => {
     expect(saved()).toMatchObject({ hidden: true })
     await edit() // shown again
     expect(saved()).toMatchObject({ hidden: false })
+    await page.getByRole('button', { name: 'Agrandir' }).click()
     board().focus()
-    press('Escape')
-    await announced('Modèle posé en -1, 0')
+    press('Escape') // like the cross
+    await announced('Modifications annulées')
+    expect(saved()).toMatchObject({ x: -1, placing: false })
     await edit()
     board().focus()
     press('m') // editing: M does nothing

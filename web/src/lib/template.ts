@@ -1,6 +1,7 @@
 // Template: an image of the player's choice over the board, a guide to paint by. Only in this browser: nothing is sent.
 
 import { hexToRgb } from './colors'
+import { saveFile } from './download'
 import { context2d } from './engine/canvas'
 import { nearestColor, readImage, type Picture } from './stamp'
 
@@ -88,5 +89,49 @@ export async function loadTemplate(palette: string[]): Promise<Template | null> 
     return { picture, x: saved.x, y: saved.y, placing: saved.placing, hidden: saved.hidden }
   } catch {
     return null
+  }
+}
+
+const SHARE_WIDTH = 1000 // image px at least, so the picture is not a speck in a chat; whole multiples keep it sharp
+
+/** « pixelnul-modele-x30-y7-l16.png »: the shared file carries where to lay the template, read back by `sharedPlace`. */
+export const shareName = (t: Template) =>
+  `pixelnul-modele-x${String(t.x)}-y${String(t.y)}-l${String(t.picture.width)}.png`
+
+/** Position and width from a shared file's name, or null for any other name. */
+export function sharedPlace(name: string): { x: number; y: number; width: number } | null {
+  const m = /pixelnul-modele-x(-?\d+)-y(-?\d+)-l(\d+)/.exec(name)
+  return m ? { x: Number(m[1]), y: Number(m[2]), width: Number(m[3]) } : null
+}
+
+/** Shares the template: the system share sheet with the image (blown up, square pixels) and where to lay it; where
+ *  files cannot be shared (desktop Firefox), downloads the image and copies the text. Resolves to what to announce,
+ *  or null when the player closed the share sheet. */
+export async function shareTemplate(t: Template, site: string): Promise<string | null> {
+  const { width, height } = t.picture
+  const scale = Math.ceil(SHARE_WIDTH / width)
+  const from = new OffscreenCanvas(width, height)
+  context2d(from).putImageData(new ImageData(t.picture.data, width, height), 0, 0)
+  const out = new OffscreenCanvas(width * scale, height * scale)
+  const ctx = context2d(out)
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(from, 0, 0, out.width, out.height)
+  const file = new File([await out.convertToBlob({ type: 'image/png' })], shareName(t), { type: 'image/png' })
+  const text = `Modèle pixelnul : x ${String(t.x)}, y ${String(t.y)}, largeur ${String(width)} · ${site}`
+  if ('canShare' in navigator && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], text })
+      return null
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return null
+      // refused (no user gesture left, policy): fall back to the download
+    }
+  }
+  saveFile(file, file.name)
+  try {
+    await navigator.clipboard.writeText(text)
+    return 'Image du modèle téléchargée, position copiée'
+  } catch {
+    return 'Image du modèle téléchargée'
   }
 }

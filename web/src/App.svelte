@@ -48,6 +48,8 @@
     loadTemplate,
     pixelate,
     saveTemplate,
+    shareTemplate,
+    sharedPlace,
     templateColor,
     type Template,
     type TemplateChange,
@@ -249,14 +251,18 @@
     }
     const unscaled = unscale(image)
     const source = unscaled ?? image
-    const picture = pixelate(source, Math.min(source.width, unscaled ? 2 * half.w : TEMPLATE_WIDTH), colors)
-    const [x, y] = [center.x - (picture.width >> 1), center.y - (picture.height >> 1)]
+    const shared = sharedPlace(file.name) // shared by another player: laid where they laid it
+    const width = shared?.width ?? Math.min(source.width, unscaled ? 2 * half.w : TEMPLATE_WIDTH)
+    const picture = pixelate(source, Math.min(width, 2 * half.w), colors)
+    const { x, y } = shared ?? { x: center.x - (picture.width >> 1), y: center.y - (picture.height >> 1) }
     setTemplate({ source, picture, x, y, placing: true, hidden: false })
     const size = `${String(picture.width)} × ${String(picture.height)}`
     announce(
-      unscaled
-        ? `Pixel art de ${size} pixels détecté : place-le sur la toile, puis valide`
-        : 'Modèle ajouté : place-le sur la toile, puis valide',
+      shared
+        ? `Modèle partagé placé en ${String(x)}, ${String(y)} : valide pour le poser`
+        : unscaled
+          ? `Pixel art de ${size} pixels détecté : place-le sur la toile, puis valide`
+          : 'Modèle ajouté : place-le sur la toile, puis valide',
     )
     return null
   }
@@ -277,13 +283,13 @@
     if (template) setTemplate({ ...template, placing: true, hidden: false })
   }
 
-  /** Closes the template bar (« Valider », the cross, Escape); placing, lays the template where it is. */
+  /** Closes the template bar (« Valider », a click off the template); placing, lays the template where it is. */
   function closeTemplate() {
     if (template?.placing) changeTemplate({ placing: false })
     templateOpen = false
   }
 
-  /** « Annuler »: the template as it was before this edit; a new one goes away. */
+  /** The cross (or Escape): the template as it was before this edit; a new one goes away. */
   function cancelTemplate() {
     setTemplate(editStart)
     templateOpen = false
@@ -304,10 +310,10 @@
     announce(template.hidden ? 'Modèle masqué' : 'Modèle affiché')
   }
 
-  /** Placing: a click (or Enter) off the template centres it there. */
-  function moveTemplate(t: Template, x: number, y: number) {
-    changeTemplate({ x: x - (t.picture.width >> 1), y: y - (t.picture.height >> 1) })
-    announce(`Modèle centré en ${String(x)}, ${String(y)}`)
+  /** Placing: the arrows move the template instead of the cursor. */
+  function nudgeTemplate(t: Template, dx: number, dy: number) {
+    changeTemplate({ x: t.x + dx, y: t.y + dy })
+    announce(`Modèle en ${String(t.x + dx)}, ${String(t.y + dy)}`)
   }
 
   /** The flag: the next click on the board picks the drawing to report; again: gives up. */
@@ -326,14 +332,16 @@
   function run(a: Action) {
     switch (a.type) {
       case 'move':
-        moveCursor(a.dx, a.dy)
+        if (template?.placing) nudgeTemplate(template, a.dx, a.dy)
+        else moveCursor(a.dx, a.dy)
         break
       case 'place':
-        if (!world?.hover)
+        if (template?.placing)
+          closeTemplate() // lays it, like a click off it
+        else if (!world?.hover)
           moveCursor(0, 0) // first press: shows the cursor
         else if (selection) world.mark(world.hover)
         else if (aiming) report(world.hover)
-        else if (template?.placing) moveTemplate(template, world.hover.x, world.hover.y)
         else place(world.hover.x, world.hover.y)
         break
       case 'zoomIn':
@@ -368,7 +376,8 @@
         else if (selection) stopSelecting()
         else {
           aiming = false
-          closeTemplate()
+          if (template && templateOpen) cancelTemplate()
+          else closeTemplate()
         }
         break
     }
@@ -407,7 +416,8 @@
       w.onPlace = (x, y) => {
         paletteOpen = false // a click on the board closes the palette
         if (aiming) report({ x, y })
-        else if (template?.placing) moveTemplate(template, x, y)
+        else if (template?.placing)
+          closeTemplate() // a click off it lays it, like leaving a selection
         else place(x, y)
       }
       w.onSelect = () => {
@@ -562,6 +572,10 @@
       }}
       onmove={(x: number, y: number) => {
         changeTemplate({ x, y })
+      }}
+      onshare={async () => {
+        const said = await shareTemplate(template as Template, location.origin)
+        if (said) announce(said)
       }}
       oncancel={cancelTemplate}
       onvalidate={closeTemplate}

@@ -178,6 +178,7 @@ describe('TemplateBar', () => {
     onimport: vi.fn(() => Promise.resolve<string | null>('Image illisible')),
     onresize: vi.fn(),
     onmove: vi.fn(),
+    onshare: vi.fn(),
     oncancel: vi.fn(),
     onvalidate: vi.fn(),
     onremove: vi.fn(),
@@ -217,7 +218,7 @@ describe('TemplateBar', () => {
     await screen.getByRole('button', { name: 'Réduire' }).click()
     await screen.getByRole('button', { name: 'Agrandir' }).click()
     expect(cb.onresize.mock.calls).toEqual([[3], [5]]) // at least a pixel a step
-    await screen.getByRole('button', { name: 'Annuler' }).click()
+    await screen.getByRole('button', { name: 'Fermer' }).click() // the cross cancels
     await screen.getByRole('button', { name: 'Valider' }).click()
     expect(cb.oncancel).toHaveBeenCalledOnce()
     expect(cb.onvalidate).toHaveBeenCalledOnce()
@@ -236,6 +237,11 @@ describe('TemplateBar', () => {
     const width = screen.getByRole('spinbutton', { name: 'Largeur' })
     await expect.element(x).toHaveValue(-12)
     await expect.element(y).toHaveValue(7)
+    // As wide as what they hold, while typing too.
+    await expect.poll(() => (x.element() as HTMLInputElement).style.width).toBe('calc(3ch + 16px)')
+    await expect.poll(() => (width.element() as HTMLInputElement).style.width).toBe('calc(1ch + 4px)')
+    await userEvent.fill(x, '-3200')
+    await expect.poll(() => (x.element() as HTMLInputElement).style.width).toBe('calc(5ch + 16px)')
     await userEvent.fill(x, '30')
     await userEvent.keyboard('{Enter}')
     await userEvent.fill(y, '-4.4') // whole pixels only
@@ -253,6 +259,7 @@ describe('TemplateBar', () => {
     await userEvent.fill(x, '')
     await userEvent.keyboard('{Enter}')
     await expect.element(x).toHaveValue(-12)
+    await expect.poll(() => (x.element() as HTMLInputElement).style.width).toBe('calc(3ch + 16px)') // refitted
     await userEvent.fill(width, '4')
     await userEvent.keyboard('{Enter}')
     expect(cb.onmove).toHaveBeenCalledTimes(2)
@@ -269,5 +276,16 @@ describe('TemplateBar', () => {
     const screen = await render(TemplateBar, { template, existing: true, ...cb })
     await screen.getByRole('button', { name: 'Supprimer' }).click()
     expect(cb.onremove).toHaveBeenCalledOnce()
+  })
+
+  test('shared', async () => {
+    const cb = callbacks()
+    const template = { picture, x: 1, y: 2, placing: true, hidden: false }
+    const screen = await render(TemplateBar, { template, existing: false, ...cb })
+    await expect
+      .element(screen.getByText('Envoyer le modèle avec sa position, pour le poser au même endroit.'))
+      .toBeVisible()
+    await screen.getByRole('button', { name: 'Partager' }).click()
+    expect(cb.onshare).toHaveBeenCalledOnce()
   })
 })
