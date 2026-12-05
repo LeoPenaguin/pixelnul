@@ -4,7 +4,7 @@
 
 ## 1.1 Purpose
 
-pixelnul is a shared pixel canvas of 1280 × 720 pixels (921,600 in all), in the spirit of r/place. Draw something alone and it lasts a minute; draw it with friends and it might survive the night. It is named after Pixel, a tabby cat with a white blaze and a short temper: he is the logo, and he does not care about your drawing.
+pixelnul is a shared pixel canvas of 640 × 360 pixels (230,400 in all), in the spirit of r/place. Draw something alone and it lasts a minute; draw it with friends and it might survive the night. It is named after Pixel, a tabby cat with a white blaze and a short temper: he is the logo, and he does not care about your drawing.
 
 How a player uses it:
 

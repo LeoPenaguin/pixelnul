@@ -212,7 +212,7 @@ describe('rendering', () => {
 
   test('chunks sticking out of the world are clipped at its edge', async () => {
     stubFetch({
-      '/api/chunks/-3/0': () => new Response(new Uint8Array(256 * 256).fill(1)), // all black, x from -768
+      '/api/chunks/-2/0': () => new Response(new Uint8Array(256 * 256).fill(1)), // all black, x from -512
       '/api/chunks/': () => new Response(new Uint8Array()),
     })
     const w = setup()
@@ -261,7 +261,7 @@ describe('camera', () => {
     const w = setup()
     w.zoomBy(1.5)
     w.jumpTo(1e9, -1e9) // clamped to the world; zoom taken from the running animation
-    expect(w.cam.x).toBeGreaterThan(300) // teleported near the target
+    expect(w.cam.x).toBeGreaterThan(100) // teleported near the target
     await settle()
     expect(w.cam).toEqual({ x: HX - 0.5, y: -HY + 0.5, zoom: 9 })
     w.jumpTo(3, 4) // replaces the current highlight

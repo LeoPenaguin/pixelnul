@@ -23,8 +23,8 @@ func TestLocate(t *testing.T) {
 }
 
 func TestValid(t *testing.T) {
-	valid := []Pixel{{-5, 7, 0}, {639, -360, len(Palette) - 1}, {-640, 359, 0}}
-	invalid := []Pixel{{0, 0, len(Palette)}, {0, 0, -1}, {640, 0, 1}, {-641, 0, 1}, {0, 360, 1}, {0, -361, 1}}
+	valid := []Pixel{{-5, 7, 0}, {319, -180, len(Palette) - 1}, {-320, 179, 0}}
+	invalid := []Pixel{{0, 0, len(Palette)}, {0, 0, -1}, {320, 0, 1}, {-321, 0, 1}, {0, 180, 1}, {0, -181, 1}}
 	for _, p := range valid {
 		if !p.Valid() {
 			t.Errorf("%v should be valid", p)
@@ -38,11 +38,11 @@ func TestValid(t *testing.T) {
 }
 
 func TestChunkInWorld(t *testing.T) {
-	// x in [-640, 640) → chunks -3..2 (border ones partly outside); y in [-360, 360) → chunks -2..1.
-	if !ChunkInWorld(-3, -2) || !ChunkInWorld(2, 1) {
+	// x in [-320, 320) → chunks -2..1 (border ones partly outside); y in [-180, 180) → chunks -1..0.
+	if !ChunkInWorld(-2, -1) || !ChunkInWorld(1, 0) {
 		t.Error("border chunks must be in the world")
 	}
-	if ChunkInWorld(-4, 0) || ChunkInWorld(3, 0) || ChunkInWorld(0, -3) || ChunkInWorld(0, 2) {
+	if ChunkInWorld(-3, 0) || ChunkInWorld(2, 0) || ChunkInWorld(0, -2) || ChunkInWorld(0, 1) {
 		t.Error("chunks past the edges must be outside the world")
 	}
 }

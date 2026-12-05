@@ -11,10 +11,10 @@ import (
 const (
 	ChunkShift = 8 // a chunk is 2^8 = 256 pixels wide
 	ChunkSize  = 1 << ChunkShift
-	// The world is 16:9 and centred on 0, 0: x in [-640, 640), y in [-360, 360).
+	// The world is 16:9 and centred on 0, 0: x in [-320, 320), y in [-180, 180).
 	// Edges do not fall on chunk boundaries: border chunks are partly outside.
-	WorldWidth  = 1280
-	WorldHeight = 720
+	WorldWidth  = 640
+	WorldHeight = 360
 )
 
 // PaletteRows are displayed as-is by the front: neutrals, then light, vivid and dark rows aligned by hue

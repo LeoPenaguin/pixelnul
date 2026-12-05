@@ -19,18 +19,18 @@ async function rgbAt(blob: Blob, x: number, y: number) {
 
 test('the image is the whole world, border chunks clipped, enlarged without blur', async () => {
   stubFetch({
-    '/api/chunks/-3/-2': () => new Response(new Uint8Array(256 * 256).fill(1)), // top-left chunk: all black
+    '/api/chunks/-2/-1': () => new Response(new Uint8Array(256 * 256).fill(1)), // top-left chunk: all black
     '/api/chunks/': () => new Response(new Uint8Array()), // never painted: white
   })
   const blob = await boardImage(config)
   expect(blob.type).toBe('image/png')
-  // World x -640 is chunk -3 (from -768) at offset 128: the top-left image pixel is black.
-  expect(await rgbAt(blob, 0, 0)).toEqual({ size: [1280, 720], rgb: [0, 0, 0] })
-  expect((await rgbAt(blob, 128, 0)).rgb).toEqual([255, 255, 255]) // next chunk
+  // World x -320 is chunk -2 (from -512) at offset 192: the top-left image pixel is black.
+  expect(await rgbAt(blob, 0, 0)).toEqual({ size: [640, 360], rgb: [0, 0, 0] })
+  expect((await rgbAt(blob, 64, 0)).rgb).toEqual([255, 255, 255]) // next chunk
 
   const big = await boardImage(config, 3)
-  expect(await rgbAt(big, 383, 0)).toEqual({ size: [3840, 2160], rgb: [0, 0, 0] }) // last column of a 3 × 3 pixel
-  expect((await rgbAt(big, 384, 0)).rgb).toEqual([255, 255, 255]) // sharp edge, no grey in between
+  expect(await rgbAt(big, 191, 0)).toEqual({ size: [1920, 1080], rgb: [0, 0, 0] }) // last column of a 3 × 3 pixel
+  expect((await rgbAt(big, 192, 0)).rgb).toEqual([255, 255, 255]) // sharp edge, no grey in between
 })
 
 test('no image when a chunk cannot be loaded', async () => {

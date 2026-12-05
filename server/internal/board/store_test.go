@@ -139,12 +139,13 @@ func TestStats(t *testing.T) {
 	paint(-5, 1, 4, now)
 	paint(9, 1, 2, now-2*hourMs) // 2 hours ago, tied with (-5, 1) on the same row but further right
 	paint(9, 1, 2, now-2*hourMs)
-	// Left by a former, larger world: outside the current one, ignored.
-	_, off := Locate(-700, 0)
-	_ = mr.Set("count:-3:0", strings.Repeat("\x00\x00\x00\x32", int(off)+1))
-	_ = mr.Set("chunk:-3:0", strings.Repeat("\x03", int(off)+1))
-	// A byte that is not a palette colour (corruption) at (256, 256): ignored.
-	_ = mr.Set("chunk:1:1", "\xff")
+	// Left by a former, larger world in a border chunk: outside the current one, ignored.
+	id, off := Locate(-400, 0)
+	_ = mr.Set("count:"+id, strings.Repeat("\x00\x00\x00\x32", int(off)+1))
+	_ = mr.Set("chunk:"+id, strings.Repeat("\x03", int(off)+1))
+	// A byte that is not a palette colour (corruption) at (256, -180): ignored.
+	id, off = Locate(256, -180)
+	_ = mr.Set("chunk:"+id, strings.Repeat("\x00", int(off))+"\xff")
 
 	st, err = s.Stats(ctx, now)
 	if err != nil {

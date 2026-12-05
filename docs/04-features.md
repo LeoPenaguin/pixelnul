@@ -13,7 +13,7 @@
 
 ## 4.2 Painting
 
-- Click (without dragging): paint a pixel with the selected colour. Outside the 1280 × 720 world (grey area), nothing is painted.
+- Click (without dragging): paint a pixel with the selected colour. Outside the 640 × 360 world (grey area), nothing is painted.
 - The cursor shows what a click would do: pointing hand = paint, open hand = outside the world (pan only), forbidden = no pixel left or offline, closed hand while dragging, crosshair = drawing a moderation zone, move / resize arrows on a template being placed.
 - Keyboard: arrows move a cursor (Shift: 10 pixels, the view follows), Enter or Space paints. The arrows give the board the focus, so Enter paints even right after a click on a button.
 - Bottom toolbar: palette button (`C`), showing the current colour and its name (never colour alone); the colour is remembered in the browser (black the first time). Clicking a colour picks it and closes the palette; arrow keys browse it, Escape closes it. Quota gauge, then the template button.

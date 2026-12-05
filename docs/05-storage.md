@@ -6,7 +6,7 @@ Everything lives in Redis.
 
 ## 5.1 World
 
-The world is 1280 × 720 (16:9) and centred on 0, 0: x from -640 to 639, y from -360 to 359. It is stored in 256 × 256 chunks (6 × 4, the border ones partly outside).
+The world is 640 × 360 (16:9) and centred on 0, 0: x from -320 to 319, y from -180 to 179. It is stored in 256 × 256 chunks (4 × 2, the border ones partly outside).
 
 The size is `WorldWidth` / `WorldHeight` in `server/internal/board/pixel.go`. Resizing needs no data migration: pixels outside a smaller world stay in Redis, hidden, and come back if it grows again.
 

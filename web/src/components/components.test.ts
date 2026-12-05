@@ -354,14 +354,14 @@ describe('DownloadDialog', () => {
           finish = resolve
         }),
     )
-    const screen = await render(DownloadDialog, { width: 1280, height: 720, ondownload })
+    const screen = await render(DownloadDialog, { width: 640, height: 360, ondownload })
     screen.component.open()
     // Each option says the image size it gives.
-    await expect.element(screen.getByRole('radio', { name: '×1 1280 × 720' })).toBeChecked()
-    const x3 = screen.getByRole('radio', { name: '×3 3840 × 2160' })
+    await expect.element(screen.getByRole('radio', { name: '×1 640 × 360' })).toBeChecked()
+    const x3 = screen.getByRole('radio', { name: '×3 1920 × 1080' })
     await x3.click()
     await x3.click() // the chosen option again: stays chosen
-    const button = screen.getByRole('button', { name: 'Télécharger · 3840 × 2160' })
+    const button = screen.getByRole('button', { name: 'Télécharger · 1920 × 1080' })
     const status = screen.getByRole('status')
     await button.click()
     expect(ondownload).toHaveBeenCalledWith(3)

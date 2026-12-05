@@ -86,15 +86,15 @@ func TestConfig(t *testing.T) {
 
 func TestChunkRoute(t *testing.T) {
 	e := newTestEnv(t, Options{Burst: 1})
-	_ = e.mr.Set("chunk:-3:1", "\x05")
-	if code, body := get(t, e.url+"/api/chunks/-3/1"); code != 200 || string(body) != "\x05" {
+	_ = e.mr.Set("chunk:-2:0", "\x05")
+	if code, body := get(t, e.url+"/api/chunks/-2/0"); code != 200 || string(body) != "\x05" {
 		t.Errorf("chunk = %d %q", code, body)
 	}
 	if code, body := get(t, e.url+"/api/chunks/0/0"); code != 200 || len(body) != 0 {
 		t.Errorf("never-painted chunk = %d %q; want empty 200", code, body)
 	}
 	// Without gzip support, raw bytes (the client above negotiates gzip transparently).
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, e.url+"/api/chunks/-3/1", http.NoBody)
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, e.url+"/api/chunks/-2/0", http.NoBody)
 	req.Header.Set("Accept-Encoding", "identity")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -105,7 +105,7 @@ func TestChunkRoute(t *testing.T) {
 	if res.Header.Get("Content-Encoding") != "" || string(raw) != "\x05" {
 		t.Errorf("identity chunk = %q %q", res.Header.Get("Content-Encoding"), raw)
 	}
-	for _, bad := range []string{"x/0", "0/y", "4/0", "-5/0", "0/3", "0/-4"} {
+	for _, bad := range []string{"x/0", "0/y", "2/0", "-3/0", "0/1", "0/-2"} {
 		if code, _ := get(t, e.url+"/api/chunks/"+bad); code != 400 {
 			t.Errorf("/api/chunks/%s = %d; want 400", bad, code)
 		}
@@ -349,9 +349,9 @@ func TestFillRoute(t *testing.T) {
 		want int
 	}{
 		{`pas du json`, http.StatusBadRequest},
-		{`{"x0":0,"y0":0,"x1":640,"y1":0,"c":1}`, http.StatusBadRequest},
+		{`{"x0":0,"y0":0,"x1":320,"y1":0,"c":1}`, http.StatusBadRequest},
 		{`{"x0":0,"y0":0,"x1":0,"y1":0,"c":999}`, http.StatusBadRequest},
-		{`{"x0":-640,"y0":-360,"x1":639,"y1":359,"c":1}`, http.StatusRequestEntityTooLarge},
+		{`{"x0":-320,"y0":-180,"x1":319,"y1":179,"c":1}`, http.StatusRequestEntityTooLarge},
 	} {
 		if res := request(t, http.MethodPost, e.url+"/api/admin/fill", c.body, "session="+adminTok); res.code != c.want {
 			t.Errorf("%s = %d; want %d", c.body, res.code, c.want)
