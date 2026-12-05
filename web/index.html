@@ -9,21 +9,19 @@
     <title>pixelnul · une toile de pixels, en direct</title>
     <meta name="description" content="Une toile de pixels à peindre, en direct." />
     <link rel="canonical" href="https://pixelnul.com/" />
-    <!-- Link previews (Discord, WhatsApp, Instagram, …): absolute URLs. og.png is the cat and the name in the board's
-         3×5 pixel font (tools/pixeltext.py), in ink on the yellow of the home screen icon. -->
+    <!-- Link previews (Discord, WhatsApp, Instagram, …): absolute URLs. The image is the board as it is now (served by the
+         Go server, redrawn at most every 10 s); robots.txt lets crawlers read it. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="pixelnul" />
     <meta property="og:locale" content="fr_FR" />
     <meta property="og:url" content="https://pixelnul.com/" />
     <meta property="og:title" content="pixelnul · une toile de pixels, en direct" />
     <meta property="og:description" content="Une toile de pixels à peindre, en direct." />
-    <meta property="og:image" content="https://pixelnul.com/og.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta
-      property="og:image:alt"
-      content="Pixel, le chat tigré de pixelnul, à côté du nom pixelnul en lettres de pixels, sur fond rouge"
-    />
+    <meta property="og:image" content="https://pixelnul.com/api/board.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="640" />
+    <meta property="og:image:height" content="360" />
+    <meta property="og:image:alt" content="La toile de pixelnul en ce moment" />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <!-- ontouchstart: without a touch listener, iOS Safari never applies :active, so buttons would not react to a press. -->

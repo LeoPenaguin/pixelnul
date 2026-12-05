@@ -69,6 +69,15 @@ func ChunkInWorld(cx, cy int) bool {
 // ChunkID returns the "cx:cy" chunk identifier used in Redis keys.
 func ChunkID(cx, cy int) string { return strconv.Itoa(cx) + ":" + strconv.Itoa(cy) }
 
+// worldChunks calls f for every chunk that overlaps the world, row by row.
+func worldChunks(f func(cx, cy int)) {
+	for cy := (-WorldHeight / 2) >> ChunkShift; cy <= (WorldHeight/2-1)>>ChunkShift; cy++ {
+		for cx := (-WorldWidth / 2) >> ChunkShift; cx <= (WorldWidth/2-1)>>ChunkShift; cx++ {
+			f(cx, cy)
+		}
+	}
+}
+
 // Locate returns a pixel's chunk and its byte offset within that chunk.
 // Arithmetic shifts round towards -∞: x = -1 lands in chunk -1, offset 255.
 func Locate(x, y int) (id string, offset int64) {

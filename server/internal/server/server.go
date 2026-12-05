@@ -25,6 +25,7 @@ const (
 	lookupsBurst = 20               // pixel history lookups in a row per IP
 	lookupsRate  = 10               // per second after that: the front asks at most ~5/s (after a 200 ms pause)
 	statsMaxAge  = 10 * time.Second // the stats scan the whole world: computed at most this often
+	imageMaxAge  = 10 * time.Second // same for the board image
 	reportsBurst = 3                // reports in a row per IP, then one more per reportEvery
 	reportEvery  = time.Minute
 )
@@ -75,6 +76,10 @@ type Server struct {
 	stats     []byte // last /api/stats answer
 	statsTime time.Time
 
+	imageMu   sync.Mutex
+	image     []byte // last /api/board.png answer
+	imageTime time.Time
+
 	flushEvery   time.Duration // batch broadcast interval
 	forgetEvery  time.Duration // quota cleanup interval
 	archiveEvery time.Duration // paint journal archive interval
@@ -121,6 +126,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/chunks/{cx}/{cy}", s.chunkRoute(s.store.Chunk))
 	mux.HandleFunc("GET /api/heat/{cx}/{cy}", s.chunkRoute(s.store.Heat))
 	mux.HandleFunc("GET /api/stats", s.statsRoute)
+	mux.HandleFunc("GET /api/board.png", s.boardImage)
 	mux.HandleFunc("GET /api/pixels/{x}/{y}", s.pixelInfo)
 	mux.HandleFunc("GET /ws", s.ws)
 	mux.HandleFunc("GET /api/me", s.me)
@@ -237,6 +243,23 @@ func (s *Server) chunkRoute(get func(ctx context.Context, cx, cy int) ([]byte, e
 		}
 		writeBytes(w, r, data)
 	}
+}
+
+// boardImage returns the whole board as a PNG (link previews, posts), redrawn at most every imageMaxAge.
+func (s *Server) boardImage(w http.ResponseWriter, r *http.Request) {
+	s.imageMu.Lock()
+	defer s.imageMu.Unlock()
+	if now := s.now(); s.image == nil || now.Sub(s.imageTime) >= imageMaxAge {
+		img, err := s.store.PNG(r.Context())
+		if err != nil {
+			http.Error(w, "redis error", http.StatusInternalServerError)
+			return
+		}
+		s.image, s.imageTime = img, now
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "public, max-age="+strconv.Itoa(int(imageMaxAge.Seconds())))
+	_, _ = w.Write(s.image)
 }
 
 // statsRoute returns the world statistics and the number of connected clients, recomputed at
