@@ -23,7 +23,7 @@ import { context2d } from './canvas'
 import { Chunks } from './chunks'
 import { MINIMAP_SPAN, smoothSpan, stepSpan } from './minimap'
 import type { Picture } from '../stamp'
-import { dots, type Template } from '../template'
+import { dots, onBoard, type Template } from '../template'
 
 const DRAG_THRESHOLD = 4 // px: below this, it is a click
 // A template's dots: a third of a pixel, half a pixel once zoomed out below FAR_ZOOM (CSS px per board pixel), where a
@@ -40,7 +40,7 @@ const CORNERS = [
   [0, 1],
 ] as const // top left, then clockwise: a corner's index is its handle
 
-type Box = { x: number; y: number; w: number; h: number }
+export type Box = { x: number; y: number; w: number; h: number }
 /** What a press on a template being placed grabs: a corner (index in CORNERS) resizes it, its inside moves it. */
 type Grip = number | 'move'
 // Lines every pixel, every 10 and every 100, darker as they get rarer: once the pixel lines are too dense,
@@ -102,6 +102,8 @@ export class World {
   private overGrip: Grip | null = null // under the pointer, for the cursor
   /** The template was moved or resized by hand: its new top-left pixel and width. */
   onTemplateChange: (x: number, y: number, width: number) => void = () => undefined
+  /** While the template is dragged, where it is (h may be fractional while resizing); null once the drag ends. */
+  onTemplateDrag: (box: Box | null) => void = () => undefined
   corner: Point | null = null // first corner of a zone drawn by clicks
   /** The zones or the pending corner changed. */
   onSelect: () => void = () => undefined
@@ -191,6 +193,17 @@ export class World {
       this.target = { x: p.x, y: p.y }
       this.targetTimer = setTimeout(() => this.clearTarget(), TARGET_MS)
     })
+  }
+
+  /** Animates to show a box whole, centred in the band of the view left free between `top` and `bottom` (CSS px
+   *  covered by bars): zoomed out as needed, in no further than now (or the default zoom), so a tiny template does
+   *  not fill the screen. */
+  showBox(b: Box, top = 0, bottom = 0) {
+    this.clearTarget()
+    const fit = Math.min(this.vp.w / b.w, (this.vp.h - top - bottom) / b.h) * 0.8 // room for the handles
+    const zoom = clampZoom(Math.min(fit, Math.max(this.cam.zoom, HOME.zoom)))
+    const y = b.y + b.h / 2 - (top - bottom) / 2 / zoom // the camera sits at the screen centre, the box mid-band
+    this.animateTo(clampCam({ x: b.x + b.w / 2, y, zoom }, this.half))
   }
 
   /** Animated zoom around the centre (buttons, keyboard). Rapid presses add up. */
@@ -504,9 +517,15 @@ export class World {
     return p.x >= box.x && p.x < box.x + box.w && p.y >= box.y && p.y < box.y + box.h ? { grip: 'move', box } : null
   }
 
-  /** Where the dragged template goes with the pointer at p: moved by whole pixels, or resized from a corner with
-   *  the opposite one fixed, keeping its proportions (at least 1 pixel wide, at most the world's width). */
+  /** Where the dragged template goes with the pointer at p, kept on the board. */
   private dragBox(ed: { grip: Grip; from: Point; orig: Box }, p: Point): Box {
+    const b = this.dragTo(ed, p)
+    return { ...b, ...onBoard(b.x, b.y, b.w, b.h, this.half.x, this.half.y) }
+  }
+
+  /** Moved by whole pixels, or resized from a corner with the opposite one fixed, keeping its proportions (at least
+   *  1 pixel wide, at most the world's width). */
+  private dragTo(ed: { grip: Grip; from: Point; orig: Box }, p: Point): Box {
     const o = ed.orig
     if (ed.grip === 'move') return { ...o, x: Math.round(o.x + p.x - ed.from.x), y: Math.round(o.y + p.y - ed.from.y) }
     const [fx, fy] = CORNERS[ed.grip]
@@ -515,6 +534,11 @@ export class World {
     const w = Math.min(Math.max(1, Math.round(o.w * scale)), this.cfg.worldWidth)
     const h = (o.h * w) / o.w
     return { x: fx ? ax : ax - w, y: fy ? ay : Math.round(ay - h), w, h }
+  }
+
+  private endEdit() {
+    this.edit = null
+    this.onTemplateDrag(null)
   }
 
   /** Distance and midpoint of the two fingers. */
@@ -530,7 +554,7 @@ export class World {
       this.canvas.setPointerCapture(e.pointerId)
       this.drag = null
       this.sketch = null
-      this.edit = null
+      if (this.edit) this.endEdit()
       this.pinch = this.measurePinch()
       this.redraw()
       return
@@ -564,6 +588,7 @@ export class World {
     const ed = this.edit
     if (ed?.id === e.pointerId) {
       ed.box = this.dragBox(ed, this.toWorld(e.offsetX, e.offsetY))
+      this.onTemplateDrag(ed.box)
       this.redraw()
       return
     }
@@ -610,7 +635,7 @@ export class World {
     }
     const ed = this.edit
     if (ed?.id === e.pointerId) {
-      this.edit = null
+      this.endEdit()
       this.updateCursor()
       const b = ed.box
       if (b !== ed.orig) this.onTemplateChange(b.x, b.y, b.w)
@@ -637,7 +662,7 @@ export class World {
     this.fingers.delete(e.pointerId)
     if (!this.fingers.size) this.pinch = null
     if (this.drag?.id === e.pointerId) this.drag = null
-    if (this.edit?.id === e.pointerId) this.edit = null
+    if (this.edit?.id === e.pointerId) this.endEdit()
     this.sketch = null
     this.updateCursor()
     this.redraw()

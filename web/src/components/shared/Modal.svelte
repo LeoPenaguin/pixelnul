@@ -43,7 +43,7 @@
 </script>
 
 <Dialog.Root bind:open={shown} onOpenChange={closed}>
-  <Dialog.Content class={['panel modal', wide && 'wide']} onOpenAutoFocus={autofocus}>
+  <Dialog.Content class={['panel modal sheet', wide && 'wide']} onOpenAutoFocus={autofocus}>
     <!-- The body scrolls, not the panel: the close cross straddles its corner. -->
     <div class={['body', aside && 'with-aside']}>
       {#if aside}<div class="aside">{@render aside()}</div>{/if}
@@ -58,11 +58,6 @@
   :global(.modal) {
     max-width: min(440px, calc(100vw - 32px));
   }
-  /* Dialogs are for reading: bigger text than the board's panels (.panel says 13 px). */
-  :global(.panel.modal) {
-    font-size: var(--text-base);
-    line-height: 1.5;
-  }
   :global(.modal.wide) {
     max-width: min(720px, calc(100vw - 32px));
   }
@@ -70,8 +65,7 @@
     max-height: calc(100dvh - 32px);
     overflow-y: auto;
     overscroll-behavior: contain;
-    --pad-x: 18px;
-    padding: 16px var(--pad-x);
+    padding: var(--pad-y) var(--pad-x); /* .sheet's */
   }
   /* With an aside: it spans the title and the element after it; anything further takes the full width. */
   .with-aside {
@@ -89,11 +83,6 @@
   .with-aside :global(.title) {
     align-self: end;
     margin-bottom: 6px;
-  }
-  :global(.modal) :global(.title) {
-    margin: 4px 8px 16px 0;
-    font-size: 28px; /* 4 screen pixels per font pixel */
-    line-height: 1.2;
   }
   /* Section titles of every dialog; the first one sits right under the title. */
   :global(.modal) :global(h3) {

@@ -93,10 +93,10 @@ test('a template is moved by hand, laid, and still there after a reload; nothing
   await open(page)
   await page.getByRole('button', { name: 'Modèle', exact: true }).click()
   await page
-    .getByLabel('Choisir une image')
+    .getByLabel('Choisir un modèle')
     .setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
   const live = page.locator('.sr-only[aria-live]')
-  await expect(live).toHaveText('Modèle ajouté : place-le sur la toile, puis valide')
+  await expect(live).toHaveText('Modèle ajouté : place-le sur la toile')
   const before: unknown = await (await page.request.get('/api/pixels/0/0')).json()
   // Centred on the view: pixels -1 and 0, 6 px each, the view centre on their top edge.
   const box = await page.getByRole('application', { name: 'Toile de pixels' }).boundingBox()
@@ -105,14 +105,15 @@ test('a template is moved by hand, laid, and still there after a reload; nothing
   await page.mouse.down()
   await page.mouse.move(cx + 60, cy + 3, { steps: 4 }) // 10 pixels right
   await page.mouse.up()
-  await page.getByRole('button', { name: 'Valider' }).click()
+  await page.getByRole('button', { name: 'Fermer' }).click() // it is on the board already: closing lays it
   await expect(live).toHaveText('Modèle posé en 9, 0')
   expect(await (await page.request.get('/api/pixels/0/0')).json()).toEqual(before)
 
   await page.reload()
   await open(page)
   await page.getByRole('button', { name: 'Modèle', exact: true }).click()
-  await expect(page.getByText('2 × 1')).toBeVisible()
-  await page.getByRole('button', { name: 'Valider' }).click()
+  await expect(page.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue('2')
+  await expect(page.getByRole('spinbutton', { name: 'x' })).toHaveValue('9') // where it was laid
+  await page.getByRole('button', { name: 'Fermer' }).click() // it is on the board already: closing lays it
   await expect(live).toHaveText('Modèle posé en 9, 0')
 })

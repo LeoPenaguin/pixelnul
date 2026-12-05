@@ -129,6 +129,20 @@ body {
   margin: -4px 4px;
 }
 
+/* Dialogs and board bars (Modal, TopBar) share one structure, wherever they show: padding, reading text, a title in
+   the pixel font. */
+.sheet {
+  --pad-x: 18px;
+  --pad-y: 16px;
+  font-size: var(--text-base);
+  line-height: 1.5;
+}
+.sheet .title {
+  margin: 0 0 8px;
+  font-size: 28px; /* 4 screen pixels per font pixel */
+  line-height: 1;
+}
+
 @layer base {
   /* Keyboard focus, on every control: the red outline. In the base layer, so a component's own rule wins. */
   :focus-visible {

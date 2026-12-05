@@ -40,10 +40,14 @@ export async function boardImage(cfg: Config, scale = 1): Promise<Blob> {
 
 /** Downloads the board image, named after today's date. */
 export async function downloadBoard(cfg: Config, scale: number, now = new Date()) {
-  const blob = await boardImage(cfg, scale)
+  saveFile(await boardImage(cfg, scale), `pixels-${now.toISOString().slice(0, 10)}.png`)
+}
+
+/** Saves a file through the browser's download. */
+export function saveFile(blob: Blob, name: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `pixels-${now.toISOString().slice(0, 10)}.png`
+  a.download = name
   a.click()
   setTimeout(() => {
     URL.revokeObjectURL(a.href)

@@ -1,4 +1,4 @@
-<!-- Bar at the top centre, over the board, while a board tool is on (report, zones, template): what to do,
+<!-- Bar at the top centre, over the board, while a board tool is on (report, zones, template): its name, what to do,
      the tool's buttons, what the last action did, and the close cross. While it changes what a click on the board
      does (`mode`), a frame in the accent colour goes round the whole screen: hard to miss. -->
 <script lang="ts">
@@ -7,36 +7,34 @@
 
   type Props = {
     label: string
-    text: string
+    text?: string // what to do; none: the tool says it in its own layout
     live?: boolean // the text changes as the user acts: read it out
     status?: string // what the last action did; empty: no line
     mode?: boolean // a click on the board does something else than painting
     onclose?: () => void // the close cross; none: the tool's own buttons end it
     children?: Snippet // the tool's buttons; none: only the cross
   }
-  const { label, text, live = false, status = '', mode = true, onclose, children }: Props = $props()
+  const { label, text = '', live = false, status = '', mode = true, onclose, children }: Props = $props()
 </script>
 
 {#if mode}<div class="mode-frame" aria-hidden="true"></div>{/if}
-<div class="panel bar" role="region" aria-label={label}>
+<div class="panel bar sheet" role="region" aria-label={label}>
   {#if onclose}<CloseButton onclick={onclose} />{/if}
-  <p class="font-normal" role={live ? 'status' : undefined}>{text}</p>
-  {#if children}<div class="mt-2 flex flex-wrap items-center gap-1.5">{@render children()}</div>{/if}
+  <h2 class="title pixel">{label}</h2>
+  {#if text}<p class="mb-2 font-normal" role={live ? 'status' : undefined}>{text}</p>{/if}
+  {#if children}<div class="flex flex-wrap items-center gap-1.5">{@render children()}</div>{/if}
   {#if status}<small class="mt-2 block text-sm" role="status">{status}</small>{/if}
 </div>
 
 <style>
   .bar {
-    top: 16px;
+    top: 32px; /* clear of the screen edge: it drops in, it is not a toolbar */
     left: 50%;
     translate: -50% 0;
     width: max-content; /* left: 50% alone would cap it at half the screen */
     max-width: calc(100vw - 40px);
-    padding: 10px 12px;
+    padding: var(--pad-y) var(--pad-x); /* .sheet's, like the dialogs */
     animation: drop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoots a little: hard to miss */
-  }
-  .bar p {
-    padding-right: 20px; /* clear of the close cross */
   }
   .mode-frame {
     position: fixed;
