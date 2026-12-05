@@ -177,59 +177,132 @@ describe('TemplateBar', () => {
   const callbacks = () => ({
     onimport: vi.fn(() => Promise.resolve<string | null>('Image illisible')),
     onresize: vi.fn(),
-    oncancel: vi.fn(),
-    onvalidate: vi.fn(),
+    onmove: vi.fn(),
+    onshare: vi.fn(),
     onremove: vi.fn(),
     onclose: vi.fn(),
   })
 
-  test('without a template, picks an image; a refusal says why', async () => {
+  test('without a template, picks one; a refusal says why', async () => {
     const cb = callbacks()
-    const screen = await render(TemplateBar, { template: null, existing: false, ...cb })
+    const screen = await render(TemplateBar, { template: null, ...cb })
     expect(document.querySelector('.mode-frame')).toBeNull() // clicks still paint
+    await expect.element(screen.getByRole('heading', { name: 'Modèle' })).toBeVisible()
+    await expect.element(screen.getByText('Quel modèle reproduire ?')).toBeVisible()
+    await expect.element(screen.getByText('Visible pour toi seulement.')).toBeVisible()
     const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => undefined)
-    await screen.getByText('Choisir une image', { exact: true }).click() // the button opens the hidden field
+    await screen.getByText('Choisir un modèle', { exact: true }).click() // the button opens the hidden field
     expect(click).toHaveBeenCalledOnce()
     click.mockRestore()
-    await expect.element(screen.getByText('Choisir une image à reproduire. Visible pour toi seulement.')).toBeVisible()
     const file = new File(['x'], 'cat.png', { type: 'image/png' })
-    await userEvent.upload(screen.getByLabelText('Choisir une image'), file)
+    await userEvent.upload(screen.getByLabelText('Choisir un modèle'), file)
     expect(cb.onimport).toHaveBeenCalledWith(file)
     await expect.element(screen.getByText('Image illisible')).toBeVisible()
     await expect.element(screen.getByText('cat.png')).toBeVisible()
     cb.onimport.mockResolvedValueOnce(null)
-    await userEvent.upload(screen.getByLabelText('Choisir une image'), file)
+    await userEvent.upload(screen.getByLabelText('Choisir un modèle'), file)
     await expect.element(screen.getByText('Image illisible')).not.toBeInTheDocument()
-    await userEvent.upload(screen.getByLabelText('Choisir une image'), []) // no file: nothing
+    await userEvent.upload(screen.getByLabelText('Choisir un modèle'), []) // no file: nothing
     expect(cb.onimport).toHaveBeenCalledTimes(2)
     await screen.getByRole('button', { name: 'Fermer' }).click()
     expect(cb.onclose).toHaveBeenCalledOnce()
   })
 
-  test('a new one: resized by steps, cancelled or validated; nothing to hide or delete yet', async () => {
+  test('with one: resized by round scales, closed by the cross, deleted back to picking one', async () => {
     const cb = callbacks()
-    const template = { picture, x: 1, y: 2, placing: true, hidden: false }
-    const screen = await render(TemplateBar, { template, existing: false, ...cb })
-    expect(document.querySelector('.mode-frame')).not.toBeNull() // a click moves it: the screen says so
-    await expect.element(screen.getByText('4 × 6')).toBeVisible()
+    const template = { picture, source: picture, x: 1, y: 2, placing: true, hidden: false }
+    const screen = await render(TemplateBar, { template, ...cb })
+    expect(document.querySelector('.mode-frame')).not.toBeNull() // a click does something else: the screen says so
+    await expect.element(screen.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(4)
+    await expect.element(screen.getByText('× 6')).toBeVisible()
     await screen.getByRole('button', { name: 'Réduire' }).click()
     await screen.getByRole('button', { name: 'Agrandir' }).click()
-    expect(cb.onresize.mock.calls).toEqual([[3], [5]]) // at least a pixel a step
-    await screen.getByRole('button', { name: 'Annuler' }).click()
-    await screen.getByRole('button', { name: 'Valider' }).click()
-    expect(cb.oncancel).toHaveBeenCalledOnce()
-    expect(cb.onvalidate).toHaveBeenCalledOnce()
-    await expect.element(screen.getByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument()
-    await screen.rerender({ template: { ...template, picture: { ...picture, width: 1 } } })
+    expect(cb.onresize.mock.calls).toEqual([[2], [8]]) // ½ and ×2 of the image, 4 wide
+    await screen.getByRole('button', { name: 'Fermer' }).click()
+    expect(cb.onclose).toHaveBeenCalledOnce()
+    const thin = { data: new Uint8ClampedArray(4 * 6), width: 1, height: 6 }
+    await screen.rerender({ template: { ...template, picture: thin } })
     await screen.getByRole('button', { name: 'Réduire' }).click()
     expect(cb.onresize).toHaveBeenLastCalledWith(1) // never under a pixel
-  })
-
-  test('one laid before: deleted', async () => {
-    const cb = callbacks()
-    const template = { picture, x: 1, y: 2, placing: true, hidden: false }
-    const screen = await render(TemplateBar, { template, existing: true, ...cb })
     await screen.getByRole('button', { name: 'Supprimer' }).click()
     expect(cb.onremove).toHaveBeenCalledOnce()
+    await screen.rerender({ template: null })
+    await expect.element(screen.getByText('Choisir un modèle', { exact: true })).toHaveFocus() // not lost
+  })
+
+  test('shows its position and width, and takes typed ones to lay a shared template exactly', async () => {
+    const cb = callbacks()
+    const template = { picture, source: picture, x: -12, y: 7, placing: true, hidden: false }
+    const screen = await render(TemplateBar, { template, ...cb })
+    const x = screen.getByRole('spinbutton', { name: 'x' })
+    const y = screen.getByRole('spinbutton', { name: 'y' })
+    const width = screen.getByRole('spinbutton', { name: 'Largeur' })
+    await expect.element(x).toHaveValue(-12)
+    await expect.element(y).toHaveValue(7)
+    // As wide as what they hold, while typing too.
+    await expect.poll(() => (x.element() as HTMLInputElement).style.width).toBe('calc(3ch + 16px)')
+    await expect.poll(() => (width.element() as HTMLInputElement).style.width).toBe('calc(1ch + 4px)')
+    await userEvent.fill(x, '-3200')
+    await expect.poll(() => (x.element() as HTMLInputElement).style.width).toBe('calc(5ch + 16px)')
+    await userEvent.fill(x, '30')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.fill(y, '-4.4') // whole pixels only
+    await userEvent.keyboard('{Enter}')
+    expect(cb.onmove.mock.calls).toEqual([
+      [30, 7],
+      [-12, -4],
+    ])
+    await userEvent.fill(width, '64')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.fill(width, '-3')
+    await userEvent.keyboard('{Enter}')
+    expect(cb.onresize.mock.calls).toEqual([[64], [1]]) // never under a pixel
+    // Emptied, or the same value: nothing changes and the field shows the template again.
+    await userEvent.fill(x, '')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(x).toHaveValue(-12)
+    await expect.poll(() => (x.element() as HTMLInputElement).style.width).toBe('calc(3ch + 16px)') // refitted
+    await userEvent.fill(width, '4')
+    await userEvent.keyboard('{Enter}')
+    expect(cb.onmove).toHaveBeenCalledTimes(2)
+    expect(cb.onresize).toHaveBeenCalledTimes(2)
+    // Moved on the board: the fields follow.
+    await screen.rerender({ template: { ...template, x: 100, y: -50 } })
+    await expect.element(x).toHaveValue(100)
+    await expect.element(y).toHaveValue(-50)
+  })
+
+  test('its fields follow it while it is dragged on the board', async () => {
+    const template = { picture, source: picture, x: 1, y: 2, placing: true, hidden: false }
+    const screen = await render(TemplateBar, { template, ...callbacks() })
+    await screen.rerender({ dragged: { x: 30, y: -5, w: 8, h: 11.6 } })
+    await expect.element(screen.getByRole('spinbutton', { name: 'x' })).toHaveValue(30)
+    await expect.element(screen.getByRole('spinbutton', { name: 'y' })).toHaveValue(-5)
+    await expect.element(screen.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(8)
+    await expect.element(screen.getByText('× 12')).toBeVisible()
+    await expect.element(screen.getByRole('spinbutton', { name: /^Échelle/ })).toHaveValue(2) // 8 for an image 4 wide
+  })
+
+  test('its scale against the original image: shown, and typed to resize it', async () => {
+    const cb = callbacks()
+    const source = { ...picture, width: 3 } // only its width counts
+    const template = { picture, source, x: 1, y: 2, placing: true, hidden: false }
+    const screen = await render(TemplateBar, { template, ...cb })
+    const scale = screen.getByRole('spinbutton', { name: /^Échelle/ })
+    await expect.element(scale).toHaveValue(1.33) // 4 pixels for an image 3 wide
+    await userEvent.fill(scale, '2')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.fill(scale, '0.001')
+    await userEvent.keyboard('{Enter}')
+    expect(cb.onresize.mock.calls).toEqual([[6], [1]]) // never under a pixel
+  })
+
+  test('shows a picture of it, and shares it', async () => {
+    const cb = callbacks()
+    const template = { picture, source: picture, x: 1, y: 2, placing: true, hidden: false }
+    const screen = await render(TemplateBar, { template, ...cb })
+    expect(screen.container.querySelector('img')?.src).toMatch(/^data:image\/png/)
+    await screen.getByRole('button', { name: 'Partager' }).click()
+    expect(cb.onshare).toHaveBeenCalledOnce()
   })
 })
