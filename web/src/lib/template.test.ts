@@ -2,9 +2,11 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 import {
   dots,
   loadTemplate,
+  onBoard,
   pixelate,
   saveTemplate,
   shareName,
+  stepWidth,
   sharedPlace,
   shareTemplate,
   templateColor,
@@ -101,6 +103,21 @@ describe('storage', () => {
       saveTemplate(template)
     }).not.toThrow()
   })
+})
+
+test('stepWidth goes through round scales of the image, by a tenth below ¼ or past the last one', () => {
+  expect([stepWidth(12, 12, 1), stepWidth(12, 12, -1)]).toEqual([24, 6]) // ×2, ½
+  expect([stepWidth(13, 12, 1), stepWidth(13, 12, -1)]).toEqual([24, 12]) // in between: the next one, ×1
+  expect([stepWidth(48, 12, 1), stepWidth(6, 12, -1)]).toEqual([60, 4]) // ×5; ⅓
+  expect([stepWidth(100, 4000, 1), stepWidth(100, 4000, -1)]).toEqual([110, 91]) // a photo: a tenth
+  expect(stepWidth(3, 12, -1)).toBe(2) // ¼ already: a tenth, at least a pixel
+})
+
+test('onBoard keeps a template on the board, one bigger than it pinned to its top-left edge', () => {
+  expect(onBoard(-5, 3, 4, 2, 320, 180)).toEqual({ x: -5, y: 3 }) // already on it
+  expect(onBoard(-400, 200, 4, 2, 320, 180)).toEqual({ x: -320, y: 178 })
+  expect(onBoard(400, -200, 4, 2.4, 320, 180)).toEqual({ x: 316, y: -180 })
+  expect(onBoard(10, 10, 640, 400, 320, 180)).toEqual({ x: -320, y: -180 })
 })
 
 describe('sharing', () => {

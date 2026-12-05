@@ -528,14 +528,13 @@ describe('template', () => {
       board().dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 1, button: 0, bubbles: true }))
   }
 
-  test('a new one: placed by hand or the arrows instead of painting, resized, cancelled', async () => {
+  test('a new one: placed by hand or the arrows instead of painting, kept on the board, resized, deleted', async () => {
     const { ws } = await start()
     await page.getByRole('button', { name: 'Modèle' }).click()
-    await userEvent.upload(page.getByLabelText('Choisir une image'), new File(['nope'], 'nope.png'))
+    await userEvent.upload(page.getByLabelText('Choisir un modèle'), new File(['nope'], 'nope.png'))
     await expect.element(page.getByText('Image illisible')).toBeVisible()
-    await userEvent.upload(page.getByLabelText('Choisir une image'), await png())
-    await announced('Modèle ajouté : place-le sur la toile, puis valide')
-    await expect.element(page.getByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument() // new: nothing to delete
+    await userEvent.upload(page.getByLabelText('Choisir un modèle'), await png())
+    await announced('Modèle ajouté : place-le sur la toile')
     board().focus()
     press('ArrowRight') // the arrows move it, not the cursor
     await announced('Modèle en 0, 0') // on pixels 0 and 1
@@ -546,21 +545,32 @@ describe('template', () => {
       expect((saved()?.x ?? 0) > 0).toBe(true)
     })
     expect(ws.sent).toEqual([]) // nothing painted
+    const x = page.getByRole('spinbutton', { name: 'x' })
+    await userEvent.fill(x, '9999')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(x).toHaveValue(318) // stopped at the board's right edge (320), 2 pixels wide
+    board().focus()
+    press('ArrowRight')
+    await announced('Modèle en 318, 0') // the arrows stop there too
     await page.getByRole('button', { name: 'Agrandir' }).click()
-    await announced('Modèle de 3 × 2 pixels')
-    await page.getByRole('button', { name: 'Fermer' }).click() // the cross: a new one goes away
-    await announced('Modèle retiré')
+    await announced('Modèle de 4 × 2 pixels') // ×2 of the image
+    await page.getByRole('button', { name: 'Fermer' }).click() // changes are made already: the cross only closes
+    await announced('Modèle posé en 316, 0')
+    expect(saved()).toMatchObject({ x: 316 })
+    await page.getByRole('button', { name: 'Modèle' }).click() // the view comes onto it
+    await page.getByRole('button', { name: 'Supprimer' }).click()
+    await announced('Modèle supprimé')
     expect(saved()).toBeNull()
-    await page.getByRole('button', { name: 'Modèle' }).click()
+    await expect.element(page.getByText('Quel modèle reproduire ?')).toBeVisible() // back to picking one
     await page.getByRole('button', { name: 'Modèle' }).click() // no template: the bar just closes
-    await expect.element(page.getByLabelText('Choisir une image')).not.toBeInTheDocument()
+    await expect.element(page.getByLabelText('Choisir un modèle')).not.toBeInTheDocument()
   })
 
   test('blown-up pixel art comes back at its own pixels', async () => {
     await start()
     await page.getByRole('button', { name: 'Modèle' }).click()
-    await userEvent.upload(page.getByLabelText('Choisir une image'), await blownUp())
-    await announced('Pixel art de 12 × 12 pixels détecté : place-le sur la toile, puis valide')
+    await userEvent.upload(page.getByLabelText('Choisir un modèle'), await blownUp())
+    await announced('Pixel art de 12 × 12 pixels détecté : place-le sur la toile')
     await expect.element(page.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(12)
     await expect.element(page.getByText('× 12')).toBeVisible()
   })
@@ -570,10 +580,10 @@ describe('template', () => {
     await page.getByRole('button', { name: 'Modèle' }).click()
     const file = await blownUp()
     await userEvent.upload(
-      page.getByLabelText('Choisir une image'),
+      page.getByLabelText('Choisir un modèle'),
       new File([file], 'pixelnul-modele-x30-y-5-l6.png', { type: 'image/png' }),
     )
-    await announced('Modèle partagé placé en 30, -5 : valide pour le poser')
+    await announced('Modèle partagé placé en 30, -5')
     await expect.element(page.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(6)
 
     // Not in headless Chromium: added for this test only.
@@ -598,10 +608,10 @@ describe('template', () => {
     await announced('Image du modèle téléchargée, position copiée')
   })
 
-  test('one laid before: edited again, cancelled back, laid with Enter, hidden by the eye or M, deleted', async () => {
+  test('one laid before: edited again, closed by the cross, Enter or Escape, hidden by the eye or M, deleted', async () => {
     const { ws } = await start()
     await page.getByRole('button', { name: 'Modèle' }).click()
-    await userEvent.upload(page.getByLabelText('Choisir une image'), await png())
+    await userEvent.upload(page.getByLabelText('Choisir un modèle'), await png())
     const r = board().getBoundingClientRect()
     click(r.left + r.width / 2, r.top + r.height / 2 + 200) // off it: lays it, paints nothing
     await announced('Modèle posé en -1, 0')
@@ -612,21 +622,20 @@ describe('template', () => {
     const edit = () => page.getByRole('button', { name: 'Modèle' }).click()
     await edit()
     await page.getByRole('button', { name: 'Agrandir' }).click()
-    await expect.element(page.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(3)
-    await userEvent.fill(page.getByRole('spinbutton', { name: 'x' }), '40') // a position shared by a friend
+    await expect.element(page.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(4)
+    await userEvent.fill(page.getByRole('spinbutton', { name: 'x' }), '40') // a position shared by someone else
     await userEvent.keyboard('{Enter}')
     await vi.waitFor(() => {
       expect(saved()).toMatchObject({ x: 40, y: 0 })
     })
     await page.getByRole('button', { name: 'Fermer' }).click()
-    await announced('Modifications annulées')
+    await announced('Modèle posé en 40, 0')
     await edit()
-    await expect.element(page.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(2) // as it was
-    await expect.element(page.getByRole('spinbutton', { name: 'x' })).toHaveValue(-1)
+    await expect.element(page.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(4) // kept
     await expect.element(page.getByRole('button', { name: 'Masquer le modèle' })).toBeDisabled() // editing shows it
     board().focus()
-    press('Enter') // lays it
-    await announced('Modèle posé en -1, 0')
+    press('Enter') // closes too
+    await announced('Modèle posé en 40, 0')
     await page.getByRole('button', { name: 'Masquer le modèle' }).click()
     await announced('Modèle masqué')
     expect(saved()).toMatchObject({ hidden: true })
@@ -638,11 +647,10 @@ describe('template', () => {
     expect(saved()).toMatchObject({ hidden: true })
     await edit() // shown again
     expect(saved()).toMatchObject({ hidden: false })
-    await page.getByRole('button', { name: 'Agrandir' }).click()
     board().focus()
     press('Escape') // like the cross
-    await announced('Modifications annulées')
-    expect(saved()).toMatchObject({ x: -1, placing: false })
+    await announced('Modèle posé en 40, 0')
+    expect(saved()).toMatchObject({ x: 40, placing: false })
     await edit()
     board().focus()
     press('m') // editing: M does nothing
@@ -651,17 +659,19 @@ describe('template', () => {
     await announced('Modèle supprimé')
     expect(saved()).toBeNull()
     board().focus()
+    press('Escape')
+    await expect.element(page.getByText('Quel modèle reproduire ?')).not.toBeInTheDocument()
     press('m') // nothing to hide: opens the tool to pick one
-    await expect.element(page.getByText('Choisir une image à reproduire. Visible pour toi seulement.')).toBeVisible()
+    await expect.element(page.getByText('Quel modèle reproduire ?')).toBeVisible()
     expect(saved()).toBeNull()
   })
 
   test('following it paints its colour over it, the picked one elsewhere', async () => {
     const { ws } = await start()
     await page.getByRole('button', { name: 'Modèle' }).click()
-    await userEvent.upload(page.getByLabelText('Choisir une image'), await png())
+    await userEvent.upload(page.getByLabelText('Choisir un modèle'), await png())
     await expect.element(page.getByRole('button', { name: 'Suivre le modèle' })).toBeDisabled() // placing it
-    await page.getByRole('button', { name: 'Valider' }).click()
+    await page.getByRole('button', { name: 'Fermer' }).click()
     await page.getByRole('button', { name: 'Suivre le modèle' }).click()
     await announced('Un clic pose la couleur du modèle')
     await expect.element(page.getByRole('button', { name: 'Suivre le modèle' })).toHaveAttribute('aria-pressed', 'true')
@@ -684,7 +694,7 @@ describe('template', () => {
   test('remembered in this browser across visits', async () => {
     const first = await start()
     await page.getByRole('button', { name: 'Modèle' }).click()
-    await userEvent.upload(page.getByLabelText('Choisir une image'), await png())
+    await userEvent.upload(page.getByLabelText('Choisir un modèle'), await png())
     await page.getByRole('button', { name: 'Modèle' }).click() // closing while placing lays it
     await announced('Modèle posé en -1, 0')
     expect(saved()?.x).toBe(-1)

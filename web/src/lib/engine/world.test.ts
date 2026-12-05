@@ -128,8 +128,11 @@ describe('rendering', () => {
       await frames()
       pointer(canvas, 'pointerup', ...to)
     }
+    const dragged: unknown[] = []
+    w.onTemplateDrag = (box) => dragged.push(box)
     await drag([300, 250], [340, 270]) // 2 pixels right, 1 down
     expect(changes.at(-1)).toEqual([7, 6, 2])
+    expect(dragged).toEqual([{ x: 7, y: 6, w: 2, h: 2 }, null]) // followed while dragged, then over
     await drag([320, 270], [360, 310]) // bottom-right corner, twice as far from the top-left one
     expect(changes.at(-1)).toEqual([5, 5, 4])
     await drag([280, 230], [260, 210]) // top-left corner: the bottom-right one stays
@@ -143,6 +146,9 @@ describe('rendering', () => {
     pointer(canvas, 'pointerup', 100, 100) // off it: a click, as usual
     expect(changes).toHaveLength(3)
     expect(placed).toEqual([[-4, -2]])
+
+    await drag([290, 240], [290 + 20 * 1000, 240 + 20 * 1000]) // far past the corner of the board: stopped there
+    expect(changes.at(-1)).toEqual([HX - 2, HY - 2, 2]) // the engine still has the 2 × 2 one on (5, 5)
   })
 
   test('a template drag is dropped by a second finger or a cancelled pointer; laid, it has no grip', () => {

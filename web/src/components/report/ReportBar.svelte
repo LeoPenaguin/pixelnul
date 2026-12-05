@@ -6,4 +6,4 @@
   const { oncancel }: Props = $props()
 </script>
 
-<TopBar label="Signaler" text="Cliquer sur le dessin à signaler." onclose={oncancel} />
+<TopBar label="Signaler un dessin" text="Cliquer sur le dessin à signaler." onclose={oncancel} />

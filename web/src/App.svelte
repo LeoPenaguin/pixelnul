@@ -1,6 +1,6 @@
 <!-- Application: wires the board engine, the real-time connection, the keyboard and the panels. -->
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { onMount, tick } from 'svelte'
   import AboutDialog from './components/AboutDialog.svelte'
   import AccountDialog from './components/AccountDialog.svelte'
   import AdminDialog from './components/admin/AdminDialog.svelte'
@@ -36,7 +36,7 @@
   import { plural } from './lib/format'
   import { downloadBoard } from './lib/download'
   import type { Point, Rect } from './lib/engine/camera'
-  import { World } from './lib/engine/world'
+  import { World, type Box } from './lib/engine/world'
   import { shortcut, type Action } from './lib/keyboard'
   import { Live } from './lib/live'
   import { quotaAt } from './lib/quota'
@@ -47,6 +47,7 @@
   import {
     loadTemplate,
     pixelate,
+    onBoard,
     saveTemplate,
     shareTemplate,
     sharedPlace,
@@ -93,7 +94,7 @@
   // The player's template, and the image it was made from: resizing starts from it (after a reload, from the template).
   let template = $state.raw<(Template & { source: Picture }) | null>(null)
   let templateOpen = $state(false)
-  let editStart = $state.raw<(Template & { source: Picture }) | null>(null) // as it was before this edit; null: new
+  let dragged = $state.raw<Box | null>(null) // the template while dragged on the board: its bar follows
   let half = { w: 0, h: 0 } // half the world's size, once the configuration loads
 
   let colors: string[] = [] // flattened palette, filled when the configuration loads
@@ -235,9 +236,10 @@
     return refusal
   }
 
+  /** Every change goes through here: the template stays on the board (arrows, typed position, resizing, shared file). */
   function setTemplate(t: (Template & { source: Picture }) | null) {
-    template = t
-    saveTemplate(t)
+    template = t && { ...t, ...onBoard(t.x, t.y, t.picture.width, t.picture.height, half.w, half.h) }
+    saveTemplate(template)
   }
 
   /** A new template, from any image: in palette colours, centred on the view, to be placed. Blown-up pixel art is
@@ -259,10 +261,10 @@
     const size = `${String(picture.width)} × ${String(picture.height)}`
     announce(
       shared
-        ? `Modèle partagé placé en ${String(x)}, ${String(y)} : valide pour le poser`
+        ? `Modèle partagé placé en ${String(x)}, ${String(y)}`
         : unscaled
-          ? `Pixel art de ${size} pixels détecté : place-le sur la toile, puis valide`
-          : 'Modèle ajouté : place-le sur la toile, puis valide',
+          ? `Pixel art de ${size} pixels détecté : place-le sur la toile`
+          : 'Modèle ajouté : place-le sur la toile',
     )
     return null
   }
@@ -276,30 +278,32 @@
     if (change.placing === false) announce(`Modèle posé en ${String(t.x)}, ${String(t.y)}`)
   }
 
-  /** Opens the template bar: with a template, shown and back to being placed, by hand. */
+  /** Opens the template bar: with a template, shown, back to being placed by hand, and brought into view. */
   function openTemplate() {
     templateOpen = true
-    editStart = template
-    if (template) setTemplate({ ...template, placing: true, hidden: false })
+    if (!template) return
+    setTemplate({ ...template, placing: true, hidden: false })
+    const { x, y, picture } = template
+    // Wherever it is on the board, it comes into view, between the bar (once drawn) and the bottom toolbar.
+    void tick().then(() => {
+      const [bar] = document.querySelectorAll<HTMLElement>('.bar') // its layout box: it is still dropping in
+      const [bottomBar] = document.querySelectorAll<HTMLElement>('.toolbar')
+      const top = bar.offsetTop + bar.offsetHeight
+      const bottom = innerHeight - bottomBar.offsetTop
+      world?.showBox({ x, y, w: picture.width, h: picture.height }, top, bottom)
+    })
   }
 
-  /** Closes the template bar (« Valider », a click off the template); placing, lays the template where it is. */
+  /** Closes the template bar (the cross, Escape, Enter, a click off the template): changes apply as they are made, it
+   *  only lays the template where it is. */
   function closeTemplate() {
     if (template?.placing) changeTemplate({ placing: false })
     templateOpen = false
   }
 
-  /** The cross (or Escape): the template as it was before this edit; a new one goes away. */
-  function cancelTemplate() {
-    setTemplate(editStart)
-    templateOpen = false
-    announce(editStart ? 'Modifications annulées' : 'Modèle retiré')
-  }
-
-  /** « Supprimer »: ends the edit without a template. */
+  /** « Supprimer »: no template, the bar offers to pick another image. */
   function removeTemplate() {
-    setTemplate(null)
-    templateOpen = false
+    setTemplate(null) // the bar stays, back to picking an image
     announce('Modèle supprimé')
   }
 
@@ -313,7 +317,8 @@
   /** Placing: the arrows move the template instead of the cursor. */
   function nudgeTemplate(t: Template, dx: number, dy: number) {
     changeTemplate({ x: t.x + dx, y: t.y + dy })
-    announce(`Modèle en ${String(t.x + dx)}, ${String(t.y + dy)}`)
+    const { x, y } = template as Template // where it went: the board's edge stops it
+    announce(`Modèle en ${String(x)}, ${String(y)}`)
   }
 
   /** The flag: the next click on the board picks the drawing to report; again: gives up. */
@@ -376,8 +381,7 @@
         else if (selection) stopSelecting()
         else {
           aiming = false
-          if (template && templateOpen) cancelTemplate()
-          else closeTemplate()
+          closeTemplate()
         }
         break
     }
@@ -429,6 +433,7 @@
       w.onTemplateChange = (x, y, width) => {
         changeTemplate({ x, y, width })
       }
+      w.onTemplateDrag = (box) => (dragged = box)
       w.setMinimap(minimap)
       void loadTemplate(colors).then((t) => {
         if (!t) return
@@ -565,7 +570,7 @@
   {#if templateOpen}
     <TemplateBar
       {template}
-      existing={editStart !== null}
+      {dragged}
       onimport={importTemplate}
       onresize={(width: number) => {
         changeTemplate({ width })
@@ -577,8 +582,6 @@
         const said = await shareTemplate(template as Template, location.origin)
         if (said) announce(said)
       }}
-      oncancel={cancelTemplate}
-      onvalidate={closeTemplate}
       onremove={removeTemplate}
       onclose={closeTemplate}
     />

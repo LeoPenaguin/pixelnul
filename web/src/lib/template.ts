@@ -46,6 +46,25 @@ export function dots(p: Picture, cells: number): Picture {
   return { data, width: w, height: p.height * cells }
 }
 
+/** The width after « − » (dir -1) or « + » (dir 1): the next round scale against the original image (¼, ⅓, ½, then
+ *  whole numbers), so pixel art keeps whole pixels. Below ¼ (a photo brought down to the board) or where no round
+ *  scale is left, a tenth. */
+export function stepWidth(w: number, sourceWidth: number, dir: 1 | -1): number {
+  const tenth = dir > 0 ? Math.max(w + 1, Math.round(w * 1.1)) : Math.max(1, Math.min(w - 1, Math.round(w / 1.1)))
+  const k = w / sourceWidth
+  if (k < 1 / 4) return tenth
+  const scales = [1 / 4, 1 / 3, 1 / 2, ...Array.from({ length: Math.ceil(k) + 1 }, (_, i) => i + 1)]
+  const widths = scales.map((s) => Math.round(sourceWidth * s))
+  return (dir > 0 ? widths.find((x) => x > w) : widths.findLast((x) => x < w && x >= 1)) ?? tenth
+}
+
+/** Top-left pixel that keeps a w × h template on a board of 2·halfW × 2·halfH centred on 0, 0; one bigger than the
+ *  board is pinned to its top-left edge. */
+export const onBoard = (x: number, y: number, w: number, h: number, halfW: number, halfH: number) => ({
+  x: Math.max(-halfW, Math.min(x, halfW - w)),
+  y: Math.max(-halfH, Math.min(y, halfH - Math.round(h))),
+})
+
 /** Hex colour the template wants at board pixel p, or null where it has none (outside it, transparent, hidden). */
 export function templateColor(t: Template, p: { x: number; y: number }): string | null {
   const [x, y] = [p.x - t.x, p.y - t.y]
@@ -56,6 +75,15 @@ export function templateColor(t: Template, p: { x: number; y: number }): string 
   return `#${[...data.subarray(i, i + 3)].map((v) => v.toString(16).padStart(2, '0')).join('')}`.toUpperCase()
 }
 
+/** The picture as a PNG data URL: stored, or shown as an image. */
+export function pngUrl(p: Picture) {
+  const c = document.createElement('canvas')
+  c.width = p.width
+  c.height = p.height
+  context2d(c).putImageData(new ImageData(p.data, p.width, p.height), 0, 0)
+  return c.toDataURL()
+}
+
 /** Remembers the template in this browser (as a PNG: a few kB); null forgets it. */
 export function saveTemplate(t: Template | null) {
   try {
@@ -63,13 +91,9 @@ export function saveTemplate(t: Template | null) {
       localStorage.removeItem(KEY)
       return
     }
-    const c = document.createElement('canvas')
-    c.width = t.picture.width
-    c.height = t.picture.height
-    context2d(c).putImageData(new ImageData(t.picture.data, c.width, c.height), 0, 0)
     localStorage.setItem(
       KEY,
-      JSON.stringify({ x: t.x, y: t.y, placing: t.placing, hidden: t.hidden, png: c.toDataURL() }),
+      JSON.stringify({ x: t.x, y: t.y, placing: t.placing, hidden: t.hidden, png: pngUrl(t.picture) }),
     )
   } catch {
     // storage blocked or full: the template lasts for this visit only
