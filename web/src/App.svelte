@@ -289,7 +289,7 @@
       const [bar] = document.querySelectorAll<HTMLElement>('.bar') // its layout box: it is still dropping in
       const [bottomBar] = document.querySelectorAll<HTMLElement>('.toolbar')
       const top = bar.offsetTop + bar.offsetHeight
-      const bottom = innerHeight - bottomBar.offsetTop
+      const bottom = innerHeight - bottomBar.getBoundingClientRect().top // fixed to the bottom: offsetTop says 0
       world?.showBox({ x, y, w: picture.width, h: picture.height }, top, bottom)
     })
   }

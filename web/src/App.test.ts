@@ -557,7 +557,13 @@ describe('template', () => {
     await page.getByRole('button', { name: 'Fermer' }).click() // changes are made already: the cross only closes
     await announced('Modèle posé en 316, 0')
     expect(saved()).toMatchObject({ x: 316 })
-    await page.getByRole('button', { name: 'Modèle' }).click() // the view comes onto it
+    await page.getByRole('button', { name: 'Modèle' }).click()
+    await vi.waitFor(() => {
+      // The view comes onto it (on 316-319, 0): centred across, a little above it so the bar leaves it whole.
+      const [, vx, vy] = /X\s*(-?\d+)\s*Y\s*(-?\d+)/.exec(document.querySelector('.coords')?.textContent ?? '') ?? []
+      expect(Number(vx)).toBe(318)
+      expect(Math.abs(Number(vy))).toBeLessThan(40)
+    })
     await page.getByRole('button', { name: 'Supprimer' }).click()
     await announced('Modèle supprimé')
     expect(saved()).toBeNull()

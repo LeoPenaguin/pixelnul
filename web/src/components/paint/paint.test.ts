@@ -297,11 +297,10 @@ describe('TemplateBar', () => {
     expect(cb.onresize.mock.calls).toEqual([[6], [1]]) // never under a pixel
   })
 
-  test('shared from its own part, with a picture of it', async () => {
+  test('shows a picture of it, and shares it', async () => {
     const cb = callbacks()
     const template = { picture, source: picture, x: 1, y: 2, placing: true, hidden: false }
     const screen = await render(TemplateBar, { template, ...cb })
-    await expect.element(screen.getByText("Envoie ce modèle à d'autres.")).toBeVisible()
     expect(screen.container.querySelector('img')?.src).toMatch(/^data:image\/png/)
     await screen.getByRole('button', { name: 'Partager' }).click()
     expect(cb.onshare).toHaveBeenCalledOnce()

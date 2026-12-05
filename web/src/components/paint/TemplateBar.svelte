@@ -75,139 +75,142 @@
   {@const w = box.w}
   {@const sourceWidth = template.source.width}
   {@const scale = hundredths(w / sourceWidth)}
-  <TopBar label="Modèle" text="Glisser pour déplacer, tirer un coin pour redimensionner." {onclose}>
+  <TopBar label="Modèle" {onclose}>
     <span class="sr-only">Au clavier : les flèches déplacent le modèle, Entrée le pose.</span>
-    <div class="flex items-center gap-2" role="group" aria-label="Position du coin en haut à gauche">
-      {#each [['x', box.x], ['y', box.y]] as const as [axis, value] (axis)}
-        <label class="flex items-center gap-1">
-          <span>{axis}</span>
-          <Input
-            type="number"
-            step="1"
-            class={`px-1.5 tabular-nums ${NO_SPIN}`}
-            style={`width: ${fit(String(value), '16px')}`}
-            {value}
-            oninput={(e: Event & { currentTarget: HTMLInputElement }) => {
-              e.currentTarget.style.width = fit(e.currentTarget.value, '16px')
-            }}
-            onchange={(e: Event & { currentTarget: HTMLInputElement }) => {
-              void typed(
-                e.currentTarget,
-                () => value,
-                (n) => {
-                  onmove(axis === 'x' ? n : template.x, axis === 'y' ? n : template.y)
-                },
-              )
-            }}
-          />
-        </label>
-      {/each}
-    </div>
-    <!-- As tall as the fields beside it (32 px with its border): smaller buttons inside. -->
-    <div class="flex h-8 items-center rounded-md border-2 border-foreground" role="group" aria-label="Taille">
-      <Tip label="Réduire" side="bottom">
-        {#snippet children(props)}
-          <Button
-            {...props}
-            variant="ghost"
-            size="icon"
-            class="size-7"
-            aria-label="Réduire"
-            onclick={() => onresize(stepWidth(w, sourceWidth, -1))}
-          >
-            <Minus aria-hidden="true" />
-          </Button>
-        {/snippet}
-      </Tip>
-      <Input
-        type="number"
-        min="1"
-        step="1"
-        aria-label="Largeur"
-        class={`border-0 bg-transparent px-0.5 text-center tabular-nums ${NO_SPIN}`}
-        style={`width: ${fit(String(w), '4px')}`}
-        value={w}
-        oninput={(e: Event & { currentTarget: HTMLInputElement }) => {
-          e.currentTarget.style.width = fit(e.currentTarget.value, '4px')
-        }}
-        onchange={(e: Event & { currentTarget: HTMLInputElement }) => {
-          void typed(
-            e.currentTarget,
-            () => w,
-            (n) => {
-              onresize(Math.max(1, n))
-            },
-          )
-        }}
-      />
-      <span class="pr-1 tabular-nums">{`× ${String(Math.round(box.h))}`}</span>
-      <Tip label="Agrandir" side="bottom">
-        {#snippet children(props)}
-          <Button
-            {...props}
-            variant="ghost"
-            size="icon"
-            class="size-7"
-            aria-label="Agrandir"
-            onclick={() => onresize(stepWidth(w, sourceWidth, 1))}
-          >
-            <Plus aria-hidden="true" />
-          </Button>
-        {/snippet}
-      </Tip>
-    </div>
-    <label class="flex items-center gap-1" title="Échelle par rapport à l'image d'origine">
-      <span aria-hidden="true">×</span>
-      <Input
-        type="number"
-        min="0.01"
-        step="any"
-        aria-label="Échelle par rapport à l'image d'origine"
-        class={`px-1.5 tabular-nums ${NO_SPIN}`}
-        style={`width: ${fit(String(scale), '16px')}`}
-        value={scale}
-        oninput={(e: Event & { currentTarget: HTMLInputElement }) => {
-          e.currentTarget.style.width = fit(e.currentTarget.value, '16px')
-        }}
-        onchange={(e: Event & { currentTarget: HTMLInputElement }) => {
-          void typed(
-            e.currentTarget,
-            () => scale,
-            (k) => {
-              onresize(Math.max(1, Math.round(sourceWidth * k)))
-            },
-            hundredths,
-          )
-        }}
-      />
-    </label>
-    <Tip label="Supprimer" side="bottom">
-      {#snippet children(props)}
+    <!-- One column: in the bar's wrapping row, several items would size it as if side by side. -->
+    <div class="flex flex-col gap-3">
+      <div class="flex gap-3">
+        <!-- The template itself, as tall as the rows beside it. -->
+        <div class="relative shrink-0 rounded-sm border-2 border-foreground bg-white" style:width={`${String(side)}px`}>
+          <img class="absolute inset-0 size-full object-contain [image-rendering:pixelated]" src={thumb} alt="" />
+        </div>
+        <div class="grid grid-cols-[auto_auto] items-center gap-x-3 gap-y-2" bind:offsetHeight={side}>
+          <span aria-hidden="true">Position</span>
+          <div class="flex items-center gap-2" role="group" aria-label="Position du coin en haut à gauche">
+            {#each [['x', box.x], ['y', box.y]] as const as [axis, value] (axis)}
+              <label class="flex items-center gap-1">
+                <span>{axis}</span>
+                <Input
+                  type="number"
+                  step="1"
+                  class={`px-1.5 tabular-nums ${NO_SPIN}`}
+                  style={`width: ${fit(String(value), '16px')}`}
+                  {value}
+                  oninput={(e: Event & { currentTarget: HTMLInputElement }) => {
+                    e.currentTarget.style.width = fit(e.currentTarget.value, '16px')
+                  }}
+                  onchange={(e: Event & { currentTarget: HTMLInputElement }) => {
+                    void typed(
+                      e.currentTarget,
+                      () => value,
+                      (n) => {
+                        onmove(axis === 'x' ? n : template.x, axis === 'y' ? n : template.y)
+                      },
+                    )
+                  }}
+                />
+              </label>
+            {/each}
+          </div>
+          <span aria-hidden="true">Taille</span>
+          <div class="flex items-center gap-2">
+            <!-- As tall as the fields beside it (32 px with its border): smaller buttons inside. -->
+            <div class="flex h-8 items-center rounded-md border-2 border-foreground" role="group" aria-label="Taille">
+              <Tip label="Réduire" side="bottom">
+                {#snippet children(props)}
+                  <Button
+                    {...props}
+                    variant="ghost"
+                    size="icon"
+                    class="size-7"
+                    aria-label="Réduire"
+                    onclick={() => onresize(stepWidth(w, sourceWidth, -1))}
+                  >
+                    <Minus aria-hidden="true" />
+                  </Button>
+                {/snippet}
+              </Tip>
+              <Input
+                type="number"
+                min="1"
+                step="1"
+                aria-label="Largeur"
+                class={`border-0 bg-transparent px-0.5 text-center tabular-nums ${NO_SPIN}`}
+                style={`width: ${fit(String(w), '4px')}`}
+                value={w}
+                oninput={(e: Event & { currentTarget: HTMLInputElement }) => {
+                  e.currentTarget.style.width = fit(e.currentTarget.value, '4px')
+                }}
+                onchange={(e: Event & { currentTarget: HTMLInputElement }) => {
+                  void typed(
+                    e.currentTarget,
+                    () => w,
+                    (n) => {
+                      onresize(Math.max(1, n))
+                    },
+                  )
+                }}
+              />
+              <span class="pr-1 tabular-nums">{`× ${String(Math.round(box.h))}`}</span>
+              <Tip label="Agrandir" side="bottom">
+                {#snippet children(props)}
+                  <Button
+                    {...props}
+                    variant="ghost"
+                    size="icon"
+                    class="size-7"
+                    aria-label="Agrandir"
+                    onclick={() => onresize(stepWidth(w, sourceWidth, 1))}
+                  >
+                    <Plus aria-hidden="true" />
+                  </Button>
+                {/snippet}
+              </Tip>
+            </div>
+            <label class="flex items-center gap-1" title="Échelle par rapport à l'image d'origine">
+              <span aria-hidden="true">×</span>
+              <Input
+                type="number"
+                min="0.01"
+                step="any"
+                aria-label="Échelle par rapport à l'image d'origine"
+                class={`px-1.5 tabular-nums ${NO_SPIN}`}
+                style={`width: ${fit(String(scale), '16px')}`}
+                value={scale}
+                oninput={(e: Event & { currentTarget: HTMLInputElement }) => {
+                  e.currentTarget.style.width = fit(e.currentTarget.value, '16px')
+                }}
+                onchange={(e: Event & { currentTarget: HTMLInputElement }) => {
+                  void typed(
+                    e.currentTarget,
+                    () => scale,
+                    (k) => {
+                      onresize(Math.max(1, Math.round(sourceWidth * k)))
+                    },
+                    hundredths,
+                  )
+                }}
+              />
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="mt-2 flex items-center justify-between gap-3">
         <Button
-          {...props}
           variant="destructive"
-          size="icon"
-          aria-label="Supprimer"
           onclick={() => {
             removed = true
             onremove()
           }}
         >
-          <Trash aria-hidden="true" />
+          <Trash aria-hidden="true" />Supprimer
         </Button>
-      {/snippet}
-    </Tip>
-    {#snippet footer()}
-      <div class="flex gap-3">
-        <div class="relative shrink-0 rounded-sm border-2 border-foreground bg-white" style:width={`${String(side)}px`}>
-          <img class="absolute inset-0 size-full object-contain [image-rendering:pixelated]" src={thumb} alt="" />
-        </div>
-        <!-- No width of its own: it wraps to the controls above instead of stretching the bar. -->
-        <div class="w-0 grow" bind:offsetHeight={side}>
-          <p class="leading-snug font-normal">Envoie ce modèle à d'autres.</p>
-          <Button class="mt-2" onclick={onshare}><Share aria-hidden="true" />Partager</Button>
-        </div>
+        <Tip label="Envoie ce modèle à d'autres." side="bottom">
+          {#snippet children(props)}
+            <Button {...props} onclick={onshare}><Share aria-hidden="true" />Partager</Button>
+          {/snippet}
+        </Tip>
       </div>
-    {/snippet}
+    </div>
   </TopBar>
 {/if}

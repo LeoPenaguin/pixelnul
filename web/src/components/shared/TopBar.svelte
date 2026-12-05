@@ -7,25 +7,23 @@
 
   type Props = {
     label: string
-    text: string
+    text?: string // what to do; none: the tool says it in its own layout
     live?: boolean // the text changes as the user acts: read it out
     status?: string // what the last action did; empty: no line
     mode?: boolean // a click on the board does something else than painting
     onclose?: () => void // the close cross; none: the tool's own buttons end it
     children?: Snippet // the tool's buttons; none: only the cross
-    footer?: Snippet // a part of its own, under a rule
   }
-  const { label, text, live = false, status = '', mode = true, onclose, children, footer }: Props = $props()
+  const { label, text = '', live = false, status = '', mode = true, onclose, children }: Props = $props()
 </script>
 
 {#if mode}<div class="mode-frame" aria-hidden="true"></div>{/if}
 <div class="panel bar sheet" role="region" aria-label={label}>
   {#if onclose}<CloseButton onclick={onclose} />{/if}
   <h2 class="title pixel">{label}</h2>
-  <p class="font-normal" role={live ? 'status' : undefined}>{text}</p>
-  {#if children}<div class="mt-2 flex flex-wrap items-center gap-1.5">{@render children()}</div>{/if}
+  {#if text}<p class="mb-2 font-normal" role={live ? 'status' : undefined}>{text}</p>{/if}
+  {#if children}<div class="flex flex-wrap items-center gap-1.5">{@render children()}</div>{/if}
   {#if status}<small class="mt-2 block text-sm" role="status">{status}</small>{/if}
-  {#if footer}<div class="footer">{@render footer()}</div>{/if}
 </div>
 
 <style>
@@ -37,11 +35,6 @@
     max-width: calc(100vw - 40px);
     padding: var(--pad-y) var(--pad-x); /* .sheet's, like the dialogs */
     animation: drop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); /* overshoots a little: hard to miss */
-  }
-  .footer {
-    margin: var(--pad-y) calc(-1 * var(--pad-x)) 0;
-    padding: var(--pad-y) var(--pad-x) 0;
-    border-top: var(--stroke) solid var(--ink);
   }
   .mode-frame {
     position: fixed;
