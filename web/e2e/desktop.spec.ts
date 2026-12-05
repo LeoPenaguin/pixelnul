@@ -112,7 +112,8 @@ test('a template is moved by hand, laid, and still there after a reload; nothing
   await page.reload()
   await open(page)
   await page.getByRole('button', { name: 'Modèle', exact: true }).click()
-  await expect(page.getByText('2 × 1')).toBeVisible()
+  await expect(page.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue('2')
+  await expect(page.getByRole('spinbutton', { name: 'x' })).toHaveValue('9') // where it was laid
   await page.getByRole('button', { name: 'Valider' }).click()
   await expect(live).toHaveText('Modèle posé en 9, 0')
 })

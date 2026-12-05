@@ -560,6 +560,9 @@
       onresize={(width: number) => {
         changeTemplate({ width })
       }}
+      onmove={(x: number, y: number) => {
+        changeTemplate({ x, y })
+      }}
       oncancel={cancelTemplate}
       onvalidate={closeTemplate}
       onremove={removeTemplate}

@@ -177,6 +177,7 @@ describe('TemplateBar', () => {
   const callbacks = () => ({
     onimport: vi.fn(() => Promise.resolve<string | null>('Image illisible')),
     onresize: vi.fn(),
+    onmove: vi.fn(),
     oncancel: vi.fn(),
     onvalidate: vi.fn(),
     onremove: vi.fn(),
@@ -211,7 +212,8 @@ describe('TemplateBar', () => {
     const template = { picture, x: 1, y: 2, placing: true, hidden: false }
     const screen = await render(TemplateBar, { template, existing: false, ...cb })
     expect(document.querySelector('.mode-frame')).not.toBeNull() // a click moves it: the screen says so
-    await expect.element(screen.getByText('4 × 6')).toBeVisible()
+    await expect.element(screen.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(4)
+    await expect.element(screen.getByText('× 6')).toBeVisible()
     await screen.getByRole('button', { name: 'Réduire' }).click()
     await screen.getByRole('button', { name: 'Agrandir' }).click()
     expect(cb.onresize.mock.calls).toEqual([[3], [5]]) // at least a pixel a step
@@ -223,6 +225,42 @@ describe('TemplateBar', () => {
     await screen.rerender({ template: { ...template, picture: { ...picture, width: 1 } } })
     await screen.getByRole('button', { name: 'Réduire' }).click()
     expect(cb.onresize).toHaveBeenLastCalledWith(1) // never under a pixel
+  })
+
+  test('shows its position and width, and takes typed ones to lay a shared template exactly', async () => {
+    const cb = callbacks()
+    const template = { picture, x: -12, y: 7, placing: true, hidden: false }
+    const screen = await render(TemplateBar, { template, existing: false, ...cb })
+    const x = screen.getByRole('spinbutton', { name: 'x' })
+    const y = screen.getByRole('spinbutton', { name: 'y' })
+    const width = screen.getByRole('spinbutton', { name: 'Largeur' })
+    await expect.element(x).toHaveValue(-12)
+    await expect.element(y).toHaveValue(7)
+    await userEvent.fill(x, '30')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.fill(y, '-4.4') // whole pixels only
+    await userEvent.keyboard('{Enter}')
+    expect(cb.onmove.mock.calls).toEqual([
+      [30, 7],
+      [-12, -4],
+    ])
+    await userEvent.fill(width, '64')
+    await userEvent.keyboard('{Enter}')
+    await userEvent.fill(width, '-3')
+    await userEvent.keyboard('{Enter}')
+    expect(cb.onresize.mock.calls).toEqual([[64], [1]]) // never under a pixel
+    // Emptied, or the same value: nothing changes and the field shows the template again.
+    await userEvent.fill(x, '')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(x).toHaveValue(-12)
+    await userEvent.fill(width, '4')
+    await userEvent.keyboard('{Enter}')
+    expect(cb.onmove).toHaveBeenCalledTimes(2)
+    expect(cb.onresize).toHaveBeenCalledTimes(2)
+    // Moved on the board: the fields follow.
+    await screen.rerender({ template: { ...template, x: 100, y: -50 } })
+    await expect.element(x).toHaveValue(100)
+    await expect.element(y).toHaveValue(-50)
   })
 
   test('one laid before: deleted', async () => {

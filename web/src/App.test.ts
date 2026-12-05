@@ -575,7 +575,8 @@ describe('template', () => {
     await page.getByRole('button', { name: 'Modèle' }).click()
     await userEvent.upload(page.getByLabelText('Choisir une image'), await blownUp())
     await announced('Pixel art de 12 × 12 pixels détecté : place-le sur la toile, puis valide')
-    await expect.element(page.getByText('12 × 12')).toBeVisible()
+    await expect.element(page.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(12)
+    await expect.element(page.getByText('× 12')).toBeVisible()
   })
 
   test('one laid before: edited again, cancelled back, hidden by the eye or M, laid with Escape, deleted', async () => {
@@ -590,11 +591,17 @@ describe('template', () => {
     const edit = () => page.getByRole('button', { name: 'Modèle' }).click()
     await edit()
     await page.getByRole('button', { name: 'Agrandir' }).click()
-    await expect.element(page.getByText('3 × 2')).toBeVisible()
+    await expect.element(page.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(3)
+    await userEvent.fill(page.getByRole('spinbutton', { name: 'x' }), '40') // a position shared by a friend
+    await userEvent.keyboard('{Enter}')
+    await vi.waitFor(() => {
+      expect(saved()).toMatchObject({ x: 40, y: 0 })
+    })
     await page.getByRole('button', { name: 'Annuler' }).click()
     await announced('Modifications annulées')
     await edit()
-    await expect.element(page.getByText('2 × 1')).toBeVisible() // as it was
+    await expect.element(page.getByRole('spinbutton', { name: 'Largeur' })).toHaveValue(2) // as it was
+    await expect.element(page.getByRole('spinbutton', { name: 'x' })).toHaveValue(-1)
     await expect.element(page.getByRole('button', { name: 'Masquer le modèle' })).toBeDisabled() // editing shows it
     await page.getByRole('button', { name: 'Valider' }).click()
     await page.getByRole('button', { name: 'Masquer le modèle' }).click()
