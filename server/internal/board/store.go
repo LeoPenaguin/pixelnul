@@ -238,7 +238,7 @@ type Score struct {
 const TopSize = 20
 
 // Stats reads the whole world. Pixels outside the world (left by a former, larger size) are ignored.
-// ponytail: reads every chunk's colours and counts (~7.5 MB for 1280 × 720); callers cache it. A much
+// ponytail: reads every chunk's colours and counts (~2.5 MB for 640 × 360); callers cache it. A much
 // bigger world would need running totals kept by the paint script.
 func (s *Store) Stats(ctx context.Context, now int64) (Stats, error) {
 	type chunk struct {

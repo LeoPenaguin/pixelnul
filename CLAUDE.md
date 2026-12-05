@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-1280 × 720 collaborative pixel canvas (r/place-like, navigated like Figma). Go + Redis server, Svelte 5 front.
+640 × 360 collaborative pixel canvas (r/place-like, navigated like Figma). Go + Redis server, Svelte 5 front.
 User-facing behaviour, protocol and configuration are described in [docs/](docs/README.md) (numbered parts, contents in its README); this file is about how to work on the code.
 
 ## Layout
