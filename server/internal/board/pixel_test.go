@@ -1,6 +1,9 @@
 package board
 
-import "testing"
+import (
+	"regexp"
+	"testing"
+)
 
 func TestLocate(t *testing.T) {
 	cases := []struct {
@@ -73,5 +76,11 @@ func TestPalette(t *testing.T) {
 	}
 	if len(Palette) > 256 {
 		t.Error("a pixel is stored in one byte: 256 colours at most")
+	}
+	hex := regexp.MustCompile(`^#[0-9A-F]{6}$`)
+	for i, c := range Palette {
+		if !hex.MatchString(c) {
+			t.Errorf("colour %d = %q; want #RRGGBB in upper case", i, c)
+		}
 	}
 }

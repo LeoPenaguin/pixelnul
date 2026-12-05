@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -386,5 +387,35 @@ func TestBanStopsPaintingAtOnce(t *testing.T) {
 	send(t, modo, `{"x":2,"y":2,"c":5}`)
 	if m := read(t, modo); m.T != "b" || len(m.P) != 3 || m.P[0] != 2 {
 		t.Errorf("only the admin's pixel must be painted: %+v", m)
+	}
+}
+
+func TestBoardImageRoute(t *testing.T) {
+	e := newTestEnv(t, &Options{Burst: 1})
+	clock := time.UnixMilli(42)
+	e.s.now = func() time.Time { return clock } // the route is called directly below: no concurrent reader
+	ctx := context.Background()
+	image := func() (*httptest.ResponseRecorder, []byte) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		e.s.boardImage(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/board.png", http.NoBody))
+		return w, w.Body.Bytes()
+	}
+	w, blank := image()
+	if w.Code != 200 || w.Header().Get("Content-Type") != "image/png" || w.Header().Get("Cache-Control") != "public, max-age=10" {
+		t.Fatalf("board.png = %d %v", w.Code, w.Header())
+	}
+	_ = e.s.store.Paint(ctx, board.Pixel{C: 5}, 42, "")
+	if _, cached := image(); !bytes.Equal(cached, blank) {
+		t.Error("within 10 s: want the cached image")
+	}
+	clock = clock.Add(imageMaxAge)
+	if _, fresh := image(); bytes.Equal(fresh, blank) {
+		t.Error("after 10 s: want the painted pixel")
+	}
+	clock = clock.Add(imageMaxAge)
+	e.mr.Close()
+	if w, _ := image(); w.Code != 500 {
+		t.Errorf("Redis down = %d; want 500", w.Code)
 	}
 }

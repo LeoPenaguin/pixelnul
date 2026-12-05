@@ -1,0 +1,66 @@
+package board
+
+import (
+	"bytes"
+	"context"
+	"image"
+	"image/color"
+	"image/png"
+	"strings"
+	"testing"
+)
+
+func decodePNG(t *testing.T, data []byte) image.Image {
+	t.Helper()
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return img
+}
+
+func TestPNGDrawsTheWholeWorld(t *testing.T) {
+	s, mr := newTestStore(t)
+	ctx := context.Background()
+	_ = s.Paint(ctx, Pixel{-WorldWidth / 2, -WorldHeight / 2, 5}, 1, "")    // top-left corner: black
+	_ = s.Paint(ctx, Pixel{WorldWidth/2 - 1, WorldHeight/2 - 1, 14}, 1, "") // bottom-right corner: red
+	// Left by a former, larger world in a border chunk: outside, not drawn.
+	id, off := Locate(-WorldWidth/2-1, 0)
+	_ = mr.Set("chunk:"+id, strings.Repeat("\x05", int(off)+1))
+	// A byte that is not a palette colour (corruption) at (1, 1): drawn white.
+	id, off = Locate(1, 1)
+	_ = mr.Set("chunk:"+id, strings.Repeat("\x00", int(off))+"\xff")
+
+	data, err := s.PNG(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := decodePNG(t, data)
+	if b := img.Bounds(); b.Dx() != WorldWidth || b.Dy() != WorldHeight {
+		t.Fatalf("size = %v; want the world", b)
+	}
+	rgb := func(x, y int) color.RGBA {
+		c, _ := color.RGBAModel.Convert(img.At(x+WorldWidth/2, y+WorldHeight/2)).(color.RGBA)
+		return c
+	}
+	white := color.RGBA{255, 255, 255, 255}
+	for _, c := range []struct {
+		x, y int
+		want color.RGBA
+	}{
+		{-WorldWidth / 2, -WorldHeight / 2, color.RGBA{0, 0, 0, 255}},
+		{WorldWidth/2 - 1, WorldHeight/2 - 1, color.RGBA{0xE5, 0x25, 0x21, 255}},
+		{-WorldWidth / 2, 0, white}, // the world's left edge, right of the hidden pixel
+		{1, 1, white},
+		{0, 0, white},
+	} {
+		if got := rgb(c.x, c.y); got != c.want {
+			t.Errorf("(%d, %d) = %v; want %v", c.x, c.y, got, c.want)
+		}
+	}
+
+	mr.Close()
+	if _, err := s.PNG(ctx); err == nil {
+		t.Error("Redis down: want an error")
+	}
+}

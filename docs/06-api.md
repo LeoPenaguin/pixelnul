@@ -13,6 +13,7 @@ Changes (`POST`, `DELETE`) need a JSON body (`Content-Type: application/json`), 
 | `GET /api/pixels/{x}/{y}` | `{x, y, c, changes, lastChange, by}` (`by` = pseudo of the last painter, or null) |
 | `GET /api/heat/{cx}/{cy}` | the paint counts of a chunk, one byte per pixel (capped at 255) |
 | `GET /api/stats` | the world statistics (recomputed at most every 10 s) |
+| `GET /api/board.png` | the whole board, one image pixel per board pixel (redrawn at most every 10 s); the link preview image (`og:image`) |
 
 ## 6.2 Sign-in and account
 

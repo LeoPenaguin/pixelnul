@@ -253,12 +253,10 @@ func (s *Store) Stats(ctx context.Context, now int64) (Stats, error) {
 	}
 	var chunks []chunk
 	pipe := s.rdb.Pipeline()
-	for cy := (-WorldHeight / 2) >> ChunkShift; cy <= (WorldHeight/2-1)>>ChunkShift; cy++ {
-		for cx := (-WorldWidth / 2) >> ChunkShift; cx <= (WorldWidth/2-1)>>ChunkShift; cx++ {
-			id := ChunkID(cx, cy)
-			chunks = append(chunks, chunk{cx, cy, pipe.Get(ctx, "chunk:"+id), pipe.Get(ctx, "count:"+id)})
-		}
-	}
+	worldChunks(func(cx, cy int) {
+		id := ChunkID(cx, cy)
+		chunks = append(chunks, chunk{cx, cy, pipe.Get(ctx, "chunk:"+id), pipe.Get(ctx, "count:"+id)})
+	})
 	hour := now / hourMs
 	fields := make([]string, 24)
 	for i := range fields {
