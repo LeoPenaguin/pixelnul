@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.17.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.16.0...v0.17.0) (2026-12-05)
+
+
+### Features
+
+* serve the board as a PNG and use it as the link preview ([#78](https://github.com/LeoPenaguin/pixelnul/issues/78)) ([4140290](https://github.com/LeoPenaguin/pixelnul/commit/4140290ccd09815e22abcb50d460a1cbadaafd30))
+* **server:** record every paint in an anonymous journal ([#77](https://github.com/LeoPenaguin/pixelnul/issues/77)) ([49fa22e](https://github.com/LeoPenaguin/pixelnul/commit/49fa22e5e02b2d1aedf4295fa5d3269606133781))
+* shrink the board to the standard 640 × 360 size ([#75](https://github.com/LeoPenaguin/pixelnul/issues/75)) ([7214b1c](https://github.com/LeoPenaguin/pixelnul/commit/7214b1c8656699b1e90e5e11b24cef2921b01993))
+
 ## [0.16.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.15.0...v0.16.0) (2026-12-02)
 
 
