@@ -7,3 +7,6 @@ dump.rdb
 
 # Security audit of the production server: keep out of the repository
 RECON-REPORT.md
+
+# Paint journal archives written by a local server
+server/journal

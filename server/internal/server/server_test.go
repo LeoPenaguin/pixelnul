@@ -26,7 +26,7 @@ type testEnv struct {
 
 // newTestEnv runs a full server on an in-memory Redis, with a fast broadcast loop; tweaks adjust
 // the server before it starts.
-func newTestEnv(t *testing.T, o Options, tweaks ...func(*Server)) testEnv {
+func newTestEnv(t *testing.T, o *Options, tweaks ...func(*Server)) testEnv {
 	t.Helper()
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: -1})
@@ -61,14 +61,14 @@ func get(t *testing.T, url string) (code int, body []byte) {
 }
 
 func TestNewDefaults(t *testing.T) {
-	s := New(nil, nil, Options{Burst: 0})
+	s := New(nil, nil, &Options{Burst: 0})
 	if s.opts.Burst != 1 {
 		t.Error("the quota must allow at least one pixel")
 	}
 }
 
 func TestConfig(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 7, Refill: 1500 * time.Millisecond})
+	e := newTestEnv(t, &Options{Burst: 7, Refill: 1500 * time.Millisecond})
 	code, body := get(t, e.url+"/api/config")
 	var cfg struct {
 		ChunkSize, WorldWidth, WorldHeight int
@@ -85,7 +85,7 @@ func TestConfig(t *testing.T) {
 }
 
 func TestChunkRoute(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	_ = e.mr.Set("chunk:-2:0", "\x05")
 	if code, body := get(t, e.url+"/api/chunks/-2/0"); code != 200 || string(body) != "\x05" {
 		t.Errorf("chunk = %d %q", code, body)
@@ -117,7 +117,7 @@ func TestChunkRoute(t *testing.T) {
 }
 
 func TestPixelRoute(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	code, body := get(t, e.url+"/api/pixels/-1/2")
 	var info board.Info
 	if err := json.Unmarshal(body, &info); err != nil || code != 200 || info != (board.Info{X: -1, Y: 2}) {
@@ -135,7 +135,7 @@ func TestPixelRoute(t *testing.T) {
 }
 
 func TestPixelRouteNamesTheLastPainter(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	tok := signedIn(t, e, "a", "Minou")
 	u, _, _ := e.s.accounts.SessionUser(context.Background(), tok)
 	_ = e.s.store.Paint(context.Background(), board.Pixel{X: 1, Y: 1, C: 2}, 0, u.ID)
@@ -153,7 +153,7 @@ func TestPixelRouteNamesTheLastPainter(t *testing.T) {
 }
 
 func TestPixelRouteRateLimit(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	limited := 0
 	for range lookupsBurst + 10 {
 		if code, _ := get(t, e.url+"/api/pixels/0/0"); code == 429 {
@@ -166,7 +166,7 @@ func TestPixelRouteRateLimit(t *testing.T) {
 }
 
 func TestPlaceIgnoresRedisErrors(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	e.mr.Close()
 	e.s.place(context.Background(), "ip", "", board.Pixel{X: 1, Y: 1, C: 1}, make(chan []byte, 1))
 	e.s.hub.pendMu.Lock()
@@ -177,7 +177,7 @@ func TestPlaceIgnoresRedisErrors(t *testing.T) {
 }
 
 func TestForgetLoop(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	e.s.quotas.get("parti")
 	e.s.reportQuotas.get("signaleur")
 	deadline := time.Now().Add(time.Second)
@@ -199,7 +199,7 @@ func TestForgetLoop(t *testing.T) {
 }
 
 func TestHeatRoute(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	_ = e.s.store.Paint(context.Background(), board.Pixel{X: 0, Y: 0, C: 1}, 0, "")
 	if code, body := get(t, e.url+"/api/heat/0/0"); code != 200 || len(body) != board.ChunkSize*board.ChunkSize || body[0] != 1 {
 		t.Errorf("heat = %d, %d bytes", code, len(body))
@@ -210,7 +210,7 @@ func TestHeatRoute(t *testing.T) {
 }
 
 func TestStatsTopNamesTheDaysBestPainters(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	ctx := context.Background()
 	route := func() (int, string) {
 		e.s.stats = nil // no cache between the steps
@@ -245,7 +245,7 @@ func TestStatsTopNamesTheDaysBestPainters(t *testing.T) {
 }
 
 func TestStatsRoute(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	clock := time.UnixMilli(42)
 	e.s.now = func() time.Time { return clock } // the route is called directly below: no concurrent reader
 	stats := func() (code int, st struct {

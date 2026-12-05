@@ -63,7 +63,7 @@ func read(t *testing.T, c *websocket.Conn) msg {
 }
 
 func TestPlaceAndBroadcast(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 2, Refill: time.Hour})
+	e := newTestEnv(t, &Options{Burst: 2, Refill: time.Hour})
 	a, b := dial(t, e), dial(t, e)
 
 	send(t, a, `{"x":3,"y":-4,"c":5}`)
@@ -95,7 +95,7 @@ func TestPlaceAndBroadcast(t *testing.T) {
 }
 
 func TestUnlimitedSendsNoQuota(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	a := dial(t, e)
 	send(t, a, `{"x":1,"y":1,"c":2}`)
 	send(t, a, `{"x":2,"y":1,"c":2}`)
@@ -105,7 +105,7 @@ func TestUnlimitedSendsNoQuota(t *testing.T) {
 }
 
 func TestFloodClosesConnection(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	a := dial(t, e)
 	for range 30 {
 		_ = a.Write(context.Background(), websocket.MessageText, []byte(`{}`))
@@ -123,7 +123,7 @@ func TestFloodClosesConnection(t *testing.T) {
 }
 
 func TestTooManyConnections(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	for range maxConnsIP {
 		dial(t, e)
 	}
@@ -133,7 +133,7 @@ func TestTooManyConnections(t *testing.T) {
 }
 
 func TestRejectsOtherOrigin(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	opts := &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://ailleurs.example"}}}
 	if _, err := tryDial(e, opts); err == nil {
 		t.Error("another origin must be refused")
@@ -141,7 +141,7 @@ func TestRejectsOtherOrigin(t *testing.T) {
 }
 
 func TestDisconnectReleasesSlot(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	a := dial(t, e)
 	_ = a.Close(websocket.StatusNormalClosure, "")
 	deadline := time.Now().Add(time.Second)
@@ -157,7 +157,7 @@ func TestDisconnectReleasesSlot(t *testing.T) {
 func slowPings(s *Server) { s.pingEvery, s.writeTimeout = 5*time.Millisecond, 50*time.Millisecond }
 
 func TestKeepsAConnectionThatAnswersPings(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1}, slowPings)
+	e := newTestEnv(t, &Options{Burst: 1}, slowPings)
 	a := dial(t, e)
 	a.CloseRead(context.Background()) // reads in the background, which answers pings
 	time.Sleep(150 * time.Millisecond)
@@ -167,7 +167,7 @@ func TestKeepsAConnectionThatAnswersPings(t *testing.T) {
 }
 
 func TestClosesAConnectionThatDoesNotAnswerPings(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1}, slowPings)
+	e := newTestEnv(t, &Options{Burst: 1}, slowPings)
 	dial(t, e) // never reads: pings go unanswered
 	deadline := time.Now().Add(2 * time.Second)
 	for e.s.conns.connected("127.0.0.1") {

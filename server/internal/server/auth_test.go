@@ -67,9 +67,9 @@ func goodDiscord(t *testing.T) *Provider {
 }
 
 // signInOn: Google sign-in on, served at site.
-func signInOn(t *testing.T, burst int, refill time.Duration) Options {
+func signInOn(t *testing.T, burst int, refill time.Duration) *Options {
 	t.Helper()
-	return Options{Burst: burst, Refill: refill, Providers: []*Provider{goodGoogle(t)}, PublicURL: site}
+	return &Options{Burst: burst, Refill: refill, Providers: []*Provider{goodGoogle(t)}, PublicURL: site}
 }
 
 type response struct {
@@ -139,7 +139,7 @@ func TestConfigListsTheProviders(t *testing.T) {
 		{nil, `[]`},
 		{[]*Provider{goodDiscord(t), goodGoogle(t)}, `["discord","google"]`},
 	} {
-		_, body := get(t, newTestEnv(t, Options{Burst: 1, Providers: c.providers}).url+"/api/config")
+		_, body := get(t, newTestEnv(t, &Options{Burst: 1, Providers: c.providers}).url+"/api/config")
 		var cfg struct{ Auth json.RawMessage }
 		if err := json.Unmarshal(body, &cfg); err != nil || string(cfg.Auth) != c.want {
 			t.Errorf("auth = %s; want %s (%v)", cfg.Auth, c.want, err)
@@ -148,7 +148,7 @@ func TestConfigListsTheProviders(t *testing.T) {
 }
 
 func TestSignInRoutesOffWithoutProviders(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1})
+	e := newTestEnv(t, &Options{Burst: 1})
 	if res := request(t, http.MethodGet, e.url+"/api/auth/google/login", ""); res.code != http.StatusNotFound {
 		t.Errorf("login without providers: %d", res.code)
 	}
@@ -193,7 +193,7 @@ func TestCookiesAreSecureOverHTTPS(t *testing.T) {
 }
 
 func TestCallbackSignsIn(t *testing.T) {
-	e := newTestEnv(t, Options{Burst: 1, Providers: []*Provider{goodGoogle(t), goodDiscord(t)}, PublicURL: site})
+	e := newTestEnv(t, &Options{Burst: 1, Providers: []*Provider{goodGoogle(t), goodDiscord(t)}, PublicURL: site})
 	for provider, sub := range map[string]string{"google": "g1", "discord": "d1"} {
 		res := request(t, http.MethodGet, e.url+"/api/auth/"+provider+"/callback?code=ok&state=s1", "", "oauth_state=s1")
 		sess := res.cookie(sessionCookie)
