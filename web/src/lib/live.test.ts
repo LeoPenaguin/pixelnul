@@ -11,23 +11,23 @@ afterEach(() => {
 })
 
 test('connects to /ws on the same host and relays messages', () => {
-  const h = handlers()
-  const live = new Live(h)
+  const spies = handlers()
+  const live = new Live(spies)
   live.connect()
   const ws = FakeWebSocket.last
   expect(ws.url).toBe(`ws://${location.host}/ws`)
   expect(live.send(1, 2, 3)).toBe(false) // not open yet
 
   ws.open()
-  expect(h.onOpen).toHaveBeenCalled()
+  expect(spies.onOpen).toHaveBeenCalled()
   expect(live.open).toBe(true)
   expect(live.send(1, 2, 3)).toBe(true)
   expect(ws.sent).toEqual([{ x: 1, y: 2, c: 3 }])
 
   ws.receive({ t: 'q', n: 4.5 })
-  expect(h.onQuota).toHaveBeenCalledWith(4.5)
+  expect(spies.onQuota).toHaveBeenCalledWith(4.5)
   ws.receive({ t: 'b', p: [1, 2, 3, -4, 5, 6] })
-  expect(h.onPixel.mock.calls).toEqual([
+  expect(spies.onPixel.mock.calls).toEqual([
     [1, 2, 3],
     [-4, 5, 6],
   ])
@@ -35,11 +35,11 @@ test('connects to /ws on the same host and relays messages', () => {
 
 test('reconnects after a drop, not after close()', () => {
   vi.useFakeTimers()
-  const h = handlers()
-  const live = new Live(h)
+  const spies = handlers()
+  const live = new Live(spies)
   live.connect()
   FakeWebSocket.last.close()
-  expect(h.onClose).toHaveBeenCalledTimes(1)
+  expect(spies.onClose).toHaveBeenCalledTimes(1)
   vi.advanceTimersByTime(999)
   expect(FakeWebSocket.instances).toHaveLength(1) // at least 1 s
   vi.advanceTimersByTime(1001)
@@ -48,19 +48,19 @@ test('reconnects after a drop, not after close()', () => {
   live.close()
   vi.advanceTimersByTime(5000)
   expect(FakeWebSocket.instances).toHaveLength(2)
-  expect(h.onClose).toHaveBeenCalledTimes(1)
+  expect(spies.onClose).toHaveBeenCalledTimes(1)
 })
 
 test('reconnect() opens a new connection without signalling a drop', () => {
-  const h = handlers()
-  const live = new Live(h)
+  const spies = handlers()
+  const live = new Live(spies)
   live.connect()
   const first = FakeWebSocket.last
   live.reconnect()
   expect(first.readyState).toBe(3)
   expect(FakeWebSocket.instances).toHaveLength(2)
-  expect(h.onClose).not.toHaveBeenCalled()
-  new Live(h).reconnect() // never connected: just connects
+  expect(spies.onClose).not.toHaveBeenCalled()
+  new Live(spies).reconnect() // never connected: just connects
   expect(FakeWebSocket.instances).toHaveLength(3)
 })
 

@@ -9,8 +9,8 @@ export const hexToRgb = (hex: string): Rgb => [1, 3, 5].map((i) => parseInt(hex.
  *  ponytail: assumes a little-endian CPU (every browser platform today). */
 export const packColors = (hexes: string[]) =>
   Uint32Array.from(hexes, (hex) => {
-    const [r, g, b] = hexToRgb(hex)
-    return (0xff << 24) | (b << 16) | (g << 8) | r
+    const [red, green, blue] = hexToRgb(hex)
+    return (0xff << 24) | (blue << 16) | (green << 8) | red
   })
 
 const NAMES: Record<string, string> = {

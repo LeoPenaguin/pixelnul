@@ -41,7 +41,10 @@
   // Said as soon as it is typed, before the server would refuse it; an empty field just waits.
   const broken = $derived(draft.trim() !== '' && changed && !validPseudo(draft.trim()))
 
-  const title = $derived(!user ? 'Se connecter' : user.pseudo ? 'Mon compte' : 'Choisis ton pseudo')
+  const title = $derived.by(() => {
+    if (!user) return 'Se connecter'
+    return user.pseudo ? 'Mon compte' : 'Choisis ton pseudo'
+  })
 
   export function open() {
     saved = user?.pseudo ?? ''
@@ -51,8 +54,8 @@
     modal.open()
   }
 
-  async function save(e: SubmitEvent) {
-    e.preventDefault()
+  async function save(event: SubmitEvent) {
+    event.preventDefault()
     saving = true
     error = (await onsave(draft.trim())) ?? ''
     saving = false
@@ -82,26 +85,26 @@
     <!-- Links: the provider's page opens in this tab. -->
     <div class="flex flex-col gap-2">
       {#each providers as name (name)}
-        {@const p = PROVIDERS[name]}
-        {#if p}
+        {@const provider = PROVIDERS[name]}
+        {#if provider}
           <Button href={`/api/auth/${name}/login`} size="lg">
-            <p.Icon aria-hidden="true" style={`color: ${p.color}`} />{`Continuer avec ${p.label}`}
+            <provider.Icon aria-hidden="true" style={`color: ${provider.color}`} />{`Continuer avec ${provider.label}`}
           </Button>
         {/if}
       {/each}
     </div>
   {:else}
     {#if user.pseudo}
-      {@const p = PROVIDERS[user.provider]}
+      {@const provider = PROVIDERS[user.provider]}
       <div class="mb-4 flex items-center gap-3">
         <!-- Scared while the deletion waits for confirmation. -->
         <span class="avatar"><PixelCat mood={confirming ? 'scared' : 'idle'} size={48} /></span>
         <div class="min-w-0">
           <p class="m-0 truncate text-lg font-bold tracking-tight">{user.pseudo}</p>
           <!-- Accounts are not linked across services: the other one would open a new account. -->
-          {#if p}
+          {#if provider}
             <p class="hint m-0 flex items-center gap-1.5 text-xs">
-              <p.Icon aria-hidden="true" style={`color: ${p.color}`} />{`Connecté avec ${p.label}`}
+              <provider.Icon aria-hidden="true" style={`color: ${provider.color}`} />{`Connecté avec ${provider.label}`}
             </p>
           {/if}
         </div>
@@ -146,7 +149,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <!-- Focus on the safe choice. -->
-          <Button {@attach (el: HTMLElement) => el.focus()} onclick={() => void cancel()}>Annuler</Button>
+          <Button {@attach (element: HTMLElement) => element.focus()} onclick={() => void cancel()}>Annuler</Button>
           <Button variant="destructive" onclick={() => void then(ondelete)}>Supprimer</Button>
         </div>
       {:else}

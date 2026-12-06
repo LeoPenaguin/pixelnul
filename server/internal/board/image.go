@@ -40,8 +40,7 @@ func (s *Store) PNG(ctx context.Context) ([]byte, error) {
 	img := image.NewPaletted(image.Rect(0, 0, WorldWidth, WorldHeight), pngPalette)
 	for _, c := range chunks {
 		for off, b := range []byte(c.data.Val()) {
-			x, y := c.cx*ChunkSize+off%ChunkSize, c.cy*ChunkSize+off/ChunkSize
-			if InWorld(x, y) && int(b) < len(Palette) {
+			if x, y, ok := chunkPixel(c.cx, c.cy, off); ok && int(b) < len(Palette) {
 				img.Pix[(y+WorldHeight/2)*img.Stride+x+WorldWidth/2] = b
 			}
 		}

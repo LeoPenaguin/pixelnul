@@ -36,10 +36,14 @@
   <p id={`${id}-size`} class="mb-2">Taille</p>
   <Segmented
     label={`${id}-size`}
-    options={IMAGE_SCALES.map((s) => ({ value: s, text: `×${String(s)}`, sub: imageSize(width, height, s) }))}
+    options={IMAGE_SCALES.map((option) => ({
+      value: option,
+      text: `×${String(option)}`,
+      sub: imageSize(width, height, option),
+    }))}
     value={scale}
-    onchange={(s: number) => {
-      scale = s
+    onchange={(picked: number) => {
+      scale = picked
     }}
   />
   <Button class="mt-4 w-full" variant="primary" onclick={download} disabled={status === 'busy'}>

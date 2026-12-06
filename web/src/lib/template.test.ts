@@ -12,8 +12,10 @@ import {
   templateColor,
 } from './template'
 
+const HALF = { x: 320, y: 180 }
+
 const PALETTE = ['#FFFFFF', '#000000', '#E52521']
-const px = (p: { data: Uint8ClampedArray }, i: number) => [...p.data.slice(i * 4, i * 4 + 4)]
+const px = (picture: { data: Uint8ClampedArray }, i: number) => [...picture.data.slice(i * 4, i * 4 + 4)]
 
 /** A width × height picture filled with one RGBA colour. */
 const plain = (width: number, height: number, rgba: number[]) => ({
@@ -30,9 +32,9 @@ afterEach(() => {
 
 describe('pixelate', () => {
   test('shrinks to the width, keeps the proportions, takes the nearest palette colour', () => {
-    const p = pixelate(plain(40, 20, [200, 50, 40, 255]), 4, PALETTE)
-    expect([p.width, p.height]).toEqual([4, 2])
-    expect(px(p, 0)).toEqual([229, 37, 33, 255])
+    const picture = pixelate(plain(40, 20, [200, 50, 40, 255]), 4, PALETTE)
+    expect([picture.width, picture.height]).toEqual([4, 2])
+    expect(px(picture, 0)).toEqual([229, 37, 33, 255])
   })
 
   test('keeps mostly transparent pixels transparent', () => {
@@ -41,9 +43,9 @@ describe('pixelate', () => {
 
   test('grows without blurring, at least one pixel high', () => {
     const src = { data: Uint8ClampedArray.from([0, 0, 0, 255, 255, 255, 255, 255]), width: 2, height: 1 }
-    const p = pixelate(src, 4, PALETTE)
-    expect([p.width, p.height]).toEqual([4, 2])
-    expect([px(p, 1), px(p, 2)]).toEqual([
+    const picture = pixelate(src, 4, PALETTE)
+    expect([picture.width, picture.height]).toEqual([4, 2])
+    expect([px(picture, 1), px(picture, 2)]).toEqual([
       [0, 0, 0, 255],
       [255, 255, 255, 255],
     ])
@@ -52,27 +54,27 @@ describe('pixelate', () => {
 })
 
 test('dots keep each pixel in the top-left cell of its square only', () => {
-  const d = dots(plain(2, 1, [0, 0, 0, 255]), 3)
-  expect([d.width, d.height]).toEqual([6, 3])
-  expect(px(d, 0)).toEqual([0, 0, 0, 255]) // first pixel
-  expect(px(d, 3)).toEqual([0, 0, 0, 255]) // second
-  expect(px(d, 1)).toEqual([0, 0, 0, 0])
-  expect(px(d, d.width)).toEqual([0, 0, 0, 0])
+  const dotted = dots(plain(2, 1, [0, 0, 0, 255]), 3)
+  expect([dotted.width, dotted.height]).toEqual([6, 3])
+  expect(px(dotted, 0)).toEqual([0, 0, 0, 255]) // first pixel
+  expect(px(dotted, 3)).toEqual([0, 0, 0, 255]) // second
+  expect(px(dotted, 1)).toEqual([0, 0, 0, 0])
+  expect(px(dotted, dotted.width)).toEqual([0, 0, 0, 0])
 })
 
 test('templateColor: the colour wanted on a board pixel, none outside, on a transparent pixel or hidden', () => {
   const picture = { data: Uint8ClampedArray.from([229, 37, 33, 255, 0, 0, 0, 0]), width: 1, height: 2 }
-  const t = { picture, x: 10, y: 20, placing: false, hidden: false }
-  expect(templateColor(t, { x: 10, y: 20 })).toBe('#E52521')
-  expect(templateColor(t, { x: 10, y: 21 })).toBeNull() // transparent
-  for (const p of [
+  const template = { picture, x: 10, y: 20, placing: false, hidden: false }
+  expect(templateColor(template, { x: 10, y: 20 })).toBe('#E52521')
+  expect(templateColor(template, { x: 10, y: 21 })).toBeNull() // transparent
+  for (const pixel of [
     { x: 9, y: 20 },
     { x: 11, y: 20 },
     { x: 10, y: 19 },
     { x: 10, y: 22 },
   ])
-    expect(templateColor(t, p)).toBeNull()
-  expect(templateColor({ ...t, hidden: true }, { x: 10, y: 20 })).toBeNull()
+    expect(templateColor(template, pixel)).toBeNull()
+  expect(templateColor({ ...template, hidden: true }, { x: 10, y: 20 })).toBeNull()
 })
 
 describe('storage', () => {
@@ -81,9 +83,9 @@ describe('storage', () => {
   test('remembers the template, then forgets it', async () => {
     expect(await loadTemplate(PALETTE)).toBeNull()
     saveTemplate(template)
-    const t = await loadTemplate(PALETTE)
-    expect({ ...t, picture: undefined }).toEqual({ ...template, picture: undefined })
-    expect([...(t?.picture.data ?? [])]).toEqual([...template.picture.data])
+    const loaded = await loadTemplate(PALETTE)
+    expect({ ...loaded, picture: undefined }).toEqual({ ...template, picture: undefined })
+    expect([...(loaded?.picture.data ?? [])]).toEqual([...template.picture.data])
     saveTemplate(null)
     expect(await loadTemplate(PALETTE)).toBeNull()
   })
@@ -114,10 +116,10 @@ test('stepWidth goes through round scales of the image, by a tenth below ¼ or p
 })
 
 test('onBoard keeps a template on the board, one bigger than it pinned to its top-left edge', () => {
-  expect(onBoard(-5, 3, 4, 2, 320, 180)).toEqual({ x: -5, y: 3 }) // already on it
-  expect(onBoard(-400, 200, 4, 2, 320, 180)).toEqual({ x: -320, y: 178 })
-  expect(onBoard(400, -200, 4, 2.4, 320, 180)).toEqual({ x: 316, y: -180 })
-  expect(onBoard(10, 10, 640, 400, 320, 180)).toEqual({ x: -320, y: -180 })
+  expect(onBoard({ x: -5, y: 3, w: 4, h: 2 }, HALF)).toEqual({ x: -5, y: 3 }) // already on it
+  expect(onBoard({ x: -400, y: 200, w: 4, h: 2 }, HALF)).toEqual({ x: -320, y: 178 })
+  expect(onBoard({ x: 400, y: -200, w: 4, h: 2.4 }, HALF)).toEqual({ x: 316, y: -180 })
+  expect(onBoard({ x: 10, y: 10, w: 640, h: 400 }, HALF)).toEqual({ x: -320, y: -180 })
 })
 
 describe('sharing', () => {

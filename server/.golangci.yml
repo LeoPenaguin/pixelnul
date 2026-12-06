@@ -1,5 +1,6 @@
 # Strict linters: the standard set plus checks that catch real bugs (ignored errors, forgotten
-# contexts, unclosed resources, security) and a single style.
+# contexts, unclosed resources, security), size and complexity limits that keep code split into small
+# readable pieces, and a single style.
 version: "2"
 
 linters:
@@ -8,10 +9,15 @@ linters:
     - bodyclose # HTTP response bodies are closed
     - contextcheck # contexts are passed down, not recreated
     - copyloopvar
+    - dupl # copy-pasted blocks
     - errorlint # errors compared with errors.Is / As
+    - gocognit # cognitive complexity: nested branches and loops
+    - goconst # the same string literal repeated
     - gocritic
     - gosec
+    - funlen # a function does one thing
     - misspell
+    - nestif # deeply nested ifs
     - nilerr
     - noctx # HTTP requests carry a context
     - nolintlint # no //nolint without a reason
@@ -22,8 +28,17 @@ linters:
     - unconvert
     - unparam
     - usestdlibvars
+    - varnamelen # short names only in short scopes
     - wastedassign
   settings:
+    funlen:
+      lines: 60
+      statements: 40
+      ignore-comments: true
+    gocognit:
+      min-complexity: 15 # same ceiling as the front (SonarJS)
+    nestif:
+      min-complexity: 4
     gocritic:
       enabled-tags: [diagnostic, style, performance]
     govet:
@@ -33,10 +48,24 @@ linters:
     nolintlint:
       require-explanation: true
       require-specific: true
+    varnamelen:
+      # Domain conventions: world, chunk and screen coordinates, colour index, and Go's usual receivers of
+      # handlers and tests.
+      ignore-names: [x, y, x0, y0, x1, y1, cx, cy, dx, dy, c, i, ok, id, ip]
+      ignore-decls:
+        - w http.ResponseWriter
+        - r *http.Request
+        - t *testing.T
+        - ctx context.Context
     revive:
       rules:
         - name: exported
           arguments: [disableStutteringCheck]
+  exclusions:
+    rules:
+      # Tests are long tables of cases and repeat their inputs on purpose.
+      - path: _test\.go
+        linters: [dupl, funlen, gocognit, goconst]
 
 formatters:
   enable:

@@ -2,8 +2,8 @@
 <script lang="ts">
   import { fetchStats, type Stats } from '../lib/api'
   import { colorName } from '../lib/colors'
-  import { fmt, plural } from '../lib/format'
-  import { colorShares, paintedShare, pct } from '../lib/stats'
+  import { formatNumber, plural } from '../lib/format'
+  import { colorShares, paintedShare, percentLabel } from '../lib/stats'
   import Swatch from './paint/Swatch.svelte'
   import Modal from './shared/Modal.svelte'
   import PixelCat from './shared/PixelCat.svelte'
@@ -39,19 +39,19 @@
   {:else if !stats}
     <p class="hint note" role="status">Chargement…</p>
   {:else}
-    {@const s = stats}
-    {@const shares = colorShares(s.colors)}
+    {@const loaded = stats}
+    {@const shares = colorShares(loaded.colors)}
     <div class="tiles">
-      <div class="tile first"><span class="big">{fmt(s.placed)}</span><span>pixels posés</span></div>
+      <div class="tile first"><span class="big">{formatNumber(loaded.placed)}</span><span>pixels posés</span></div>
       <!-- The site's name: a painted pixel is no longer « nul ». -->
-      <div class="tile"><span class="big">{paintedShare(s)}</span><span>de pixels pas nuls</span></div>
+      <div class="tile"><span class="big">{paintedShare(loaded)}</span><span>de pixels pas nuls</span></div>
     </div>
 
     <h3>Couleurs sur la toile</h3>
     {#if shares.length}
       <div class="stack" role="group" aria-label="Répartition des couleurs">
         {#each shares as { c, share } (c)}
-          {@const label = `${colorName(colors[c])} ${pct(share)}`}
+          {@const label = `${colorName(colors[c])} ${percentLabel(share)}`}
           <span
             class="segment"
             role="img"
@@ -67,7 +67,7 @@
           <li>
             <Swatch color={colors[c]} />
             <span class="name">{colorName(colors[c])}</span>
-            <span class="pct">{pct(share)}</span>
+            <span class="pct">{percentLabel(share)}</span>
           </li>
         {/each}
       </ul>
@@ -79,31 +79,31 @@
       </div>
     {/if}
 
-    {#if s.top.length}
+    {#if loaded.top.length}
       <h3>Top du jour</h3>
       <ol class="top">
-        {#each s.top as p, i (p.pseudo)}
+        {#each loaded.top as player, i (player.pseudo)}
           <li>
             <span class="rank">{i + 1}</span>
-            <span class="name">{p.pseudo}</span>
-            <span class="pct">{plural(p.n, 'pixel')}</span>
+            <span class="name">{player.pseudo}</span>
+            <span class="pct">{plural(player.n, 'pixel')}</span>
           </li>
         {/each}
       </ol>
     {/if}
 
-    {#if s.hottest}
-      {@const h = s.hottest}
+    {#if loaded.hottest}
+      {@const hottest = loaded.hottest}
       <h3>Pixel le plus disputé</h3>
       <div class="hot">
-        <Swatch color={colors[h.c]} class="size-6" />
-        <span>{`${String(h.x)}, ${String(h.y)} · changé ${fmt(h.changes)} fois`}</span>
+        <Swatch color={colors[hottest.c]} class="size-6" />
+        <span>{`${String(hottest.x)}, ${String(hottest.y)} · changé ${formatNumber(hottest.changes)} fois`}</span>
         <Button
           class="ml-auto"
           size="sm"
           onclick={() => {
             modal.close()
-            onjump(h.x, h.y)
+            onjump(hottest.x, hottest.y)
           }}
         >
           Y aller

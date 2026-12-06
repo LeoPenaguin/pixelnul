@@ -8,8 +8,8 @@
   import Plus from '~icons/mingcute/add-fill'
   import Share from '~icons/mingcute/send-plane-fill'
   import Trash from '~icons/mingcute/delete-2-fill'
-  import type { Box } from '../../lib/engine/world'
-  import type { Picture } from '../../lib/stamp'
+  import type { Box } from '../../lib/engine/camera'
+  import type { Picture } from '../../lib/picture'
   import { pngUrl, stepWidth, type Template } from '../../lib/template'
   import FilePicker from '../shared/FilePicker.svelte'
   import Tip from '../shared/Tip.svelte'
@@ -34,8 +34,8 @@
   const thumb = $derived(template && pngUrl(template.picture)) // follows each resize
   let removed = false // the bin was just pressed: the focus goes to picking another image, not lost with the bin
 
-  function focusIfRemoved(el: HTMLElement) {
-    if (removed) el.querySelector('button')?.focus()
+  function focusIfRemoved(element: HTMLElement) {
+    if (removed) element.querySelector('button')?.focus()
     removed = false
   }
 
@@ -46,15 +46,15 @@
   // Number fields as wide as what they hold (plus their padding and border), while typing too: a fixed width leaves
   // a short number far from its neighbours.
   const fit = (text: string, extra: string) => `calc(${String(Math.max(text.length, 1))}ch + ${extra})`
-  const hundredths = (n: number) => Math.round(n * 100) / 100
+  const hundredths = (value: number) => Math.round(value * 100) / 100
   const NO_SPIN = '[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none' // arrow keys still step
 
   /** A typed number, once confirmed (Enter or leaving the field): applied if it is a new whole number; the field then
    *  shows the template as it ended up (stopped at the board's edge, capped at its width, or unchanged). */
-  async function typed(field: HTMLInputElement, now: () => number, apply: (n: number) => void, round = Math.round) {
-    const n = round(Number(field.value))
-    if (field.value.trim() !== '' && Number.isFinite(n) && n !== now()) {
-      apply(n)
+  async function typed(field: HTMLInputElement, now: () => number, apply: (value: number) => void, round = Math.round) {
+    const value = round(Number(field.value))
+    if (field.value.trim() !== '' && Number.isFinite(value) && value !== now()) {
+      apply(value)
       await tick()
     }
     field.value = String(now())
@@ -72,9 +72,9 @@
   </TopBar>
 {:else}
   {@const box = dragged ?? { x: template.x, y: template.y, w: template.picture.width, h: template.picture.height }}
-  {@const w = box.w}
+  {@const width = box.w}
   {@const sourceWidth = template.source.width}
-  {@const scale = hundredths(w / sourceWidth)}
+  {@const scale = hundredths(width / sourceWidth)}
   <TopBar label="Modèle" {onclose}>
     <span class="sr-only">Au clavier : les flèches déplacent le modèle, Entrée le pose.</span>
     <!-- One column: in the bar's wrapping row, several items would size it as if side by side. -->
@@ -96,15 +96,15 @@
                   class={`px-1.5 tabular-nums ${NO_SPIN}`}
                   style={`width: ${fit(String(value), '16px')}`}
                   {value}
-                  oninput={(e: Event & { currentTarget: HTMLInputElement }) => {
-                    e.currentTarget.style.width = fit(e.currentTarget.value, '16px')
+                  oninput={(event: Event & { currentTarget: HTMLInputElement }) => {
+                    event.currentTarget.style.width = fit(event.currentTarget.value, '16px')
                   }}
-                  onchange={(e: Event & { currentTarget: HTMLInputElement }) => {
+                  onchange={(event: Event & { currentTarget: HTMLInputElement }) => {
                     void typed(
-                      e.currentTarget,
+                      event.currentTarget,
                       () => value,
-                      (n) => {
-                        onmove(axis === 'x' ? n : template.x, axis === 'y' ? n : template.y)
+                      (entered) => {
+                        onmove(axis === 'x' ? entered : template.x, axis === 'y' ? entered : template.y)
                       },
                     )
                   }}
@@ -124,7 +124,7 @@
                     size="icon"
                     class="size-7"
                     aria-label="Réduire"
-                    onclick={() => onresize(stepWidth(w, sourceWidth, -1))}
+                    onclick={() => onresize(stepWidth(width, sourceWidth, -1))}
                   >
                     <Minus aria-hidden="true" />
                   </Button>
@@ -136,17 +136,17 @@
                 step="1"
                 aria-label="Largeur"
                 class={`border-0 bg-transparent px-0.5 text-center tabular-nums ${NO_SPIN}`}
-                style={`width: ${fit(String(w), '4px')}`}
-                value={w}
-                oninput={(e: Event & { currentTarget: HTMLInputElement }) => {
-                  e.currentTarget.style.width = fit(e.currentTarget.value, '4px')
+                style={`width: ${fit(String(width), '4px')}`}
+                value={width}
+                oninput={(event: Event & { currentTarget: HTMLInputElement }) => {
+                  event.currentTarget.style.width = fit(event.currentTarget.value, '4px')
                 }}
-                onchange={(e: Event & { currentTarget: HTMLInputElement }) => {
+                onchange={(event: Event & { currentTarget: HTMLInputElement }) => {
                   void typed(
-                    e.currentTarget,
-                    () => w,
-                    (n) => {
-                      onresize(Math.max(1, n))
+                    event.currentTarget,
+                    () => width,
+                    (entered) => {
+                      onresize(Math.max(1, entered))
                     },
                   )
                 }}
@@ -160,7 +160,7 @@
                     size="icon"
                     class="size-7"
                     aria-label="Agrandir"
-                    onclick={() => onresize(stepWidth(w, sourceWidth, 1))}
+                    onclick={() => onresize(stepWidth(width, sourceWidth, 1))}
                   >
                     <Plus aria-hidden="true" />
                   </Button>
@@ -177,15 +177,15 @@
                 class={`px-1.5 tabular-nums ${NO_SPIN}`}
                 style={`width: ${fit(String(scale), '16px')}`}
                 value={scale}
-                oninput={(e: Event & { currentTarget: HTMLInputElement }) => {
-                  e.currentTarget.style.width = fit(e.currentTarget.value, '16px')
+                oninput={(event: Event & { currentTarget: HTMLInputElement }) => {
+                  event.currentTarget.style.width = fit(event.currentTarget.value, '16px')
                 }}
-                onchange={(e: Event & { currentTarget: HTMLInputElement }) => {
+                onchange={(event: Event & { currentTarget: HTMLInputElement }) => {
                   void typed(
-                    e.currentTarget,
+                    event.currentTarget,
                     () => scale,
-                    (k) => {
-                      onresize(Math.max(1, Math.round(sourceWidth * k)))
+                    (entered) => {
+                      onresize(Math.max(1, Math.round(sourceWidth * entered)))
                     },
                     hundredths,
                   )

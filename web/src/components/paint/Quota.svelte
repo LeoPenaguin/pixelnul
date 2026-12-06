@@ -6,24 +6,27 @@
   type Props = { rules: QuotaRules; snapshot: QuotaSnapshot; now: number }
   const { rules, snapshot, now }: Props = $props()
 
-  const q = $derived(quotaAt(rules, snapshot, now))
+  const current = $derived(quotaAt(rules, snapshot, now))
   // Fill level of each block: 1 when available, the refill progress for the next one, 0 beyond.
   const blocks = $derived(
-    Array.from({ length: rules.burst }, (_, i) => (i < q.available ? 1 : i === q.available ? q.progress : 0)),
+    Array.from({ length: rules.burst }, (_, i) => {
+      if (i < current.available) return 1
+      return i === current.available ? current.progress : 0
+    }),
   )
   // Only a refill animates: a painted pixel just disappears.
   let previous: number[] = []
   const rising = $derived.by(() => {
-    const r = blocks.map((fill, i) => fill > (previous[i] ?? fill))
+    const risen = blocks.map((fill, i) => fill > (previous[i] ?? fill))
     previous = blocks
-    return r
+    return risen
   })
 </script>
 
-<div class="quota" class:empty={q.available === 0}>
+<div class="quota" class:empty={current.available === 0}>
   <span class="sr-only">
-    {`${plural(q.available, 'pixel disponible')} sur ${String(rules.burst)}${
-      q.full ? '' : `, prochain dans ${String(q.nextIn)} secondes`
+    {`${plural(current.available, 'pixel disponible')} sur ${String(rules.burst)}${
+      current.full ? '' : `, prochain dans ${String(current.nextIn)} secondes`
     }`}
   </span>
   <!-- ponytail: 5 blocks per row fits the toolbar up to a burst of ~10-15; switch to a bar for bigger bursts. -->
@@ -34,7 +37,7 @@
       </span>
     {/each}
   </span>
-  <span class="num" aria-hidden="true">{q.available}</span>
+  <span class="num" aria-hidden="true">{current.available}</span>
 </div>
 
 <style>

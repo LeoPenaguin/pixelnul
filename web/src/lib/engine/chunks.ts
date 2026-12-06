@@ -1,17 +1,18 @@
 // Chunk cache: loading from the server, decoding to images, live pixels.
 import { fetchChunk, type Config } from '../api'
 import { packColors } from '../colors'
+import { chunkRange, type Point } from './camera'
 import { context2d } from './canvas'
 
 /** Server bytes (1 byte = colour index) → image. Missing or unknown bytes = colour 0.
  *  `palette`: from packColors, one 32-bit write per pixel. */
 export function decodeChunk(bytes: Uint8Array, palette: Uint32Array, size: number): ImageData {
-  const img = new ImageData(size, size)
-  const px = new Uint32Array(img.data.buffer)
-  px.fill(palette[0])
-  const n = Math.min(bytes.length, px.length)
-  for (let i = 0; i < n; i++) if (bytes[i] < palette.length) px[i] = palette[bytes[i]]
-  return img
+  const image = new ImageData(size, size)
+  const pixels = new Uint32Array(image.data.buffer)
+  pixels.fill(palette[0])
+  const count = Math.min(bytes.length, pixels.length)
+  for (let i = 0; i < count; i++) if (bytes[i] < palette.length) pixels[i] = palette[bytes[i]]
+  return image
 }
 
 const RETRY_MS = 2000
@@ -27,12 +28,12 @@ export class Chunks {
 
   /** `changed`: a chunk arrived or changed, a redraw is needed. */
   constructor(
-    private cfg: Config,
+    private config: Config,
     private changed: () => void,
   ) {
-    this.colors = cfg.palette.flat()
+    this.colors = config.palette.flat()
     this.palette = packColors(this.colors)
-    this.shift = Math.log2(cfg.chunkSize)
+    this.shift = Math.log2(config.chunkSize)
   }
 
   get size() {
@@ -43,22 +44,49 @@ export class Chunks {
 
   /** The chunk image if ready; otherwise starts loading it (once). */
   get(cx: number, cy: number): OffscreenCanvas | undefined {
-    const e = this.entries.get(this.key(cx, cy))
-    if (!e) void this.load(cx, cy)
-    else if ('canvas' in e) return e.canvas
+    const entry = this.entries.get(this.key(cx, cy))
+    if (!entry) void this.load(cx, cy)
+    else if ('canvas' in entry) return entry.canvas
   }
 
   /** A live pixel. Chunk still loading: applied on arrival. Never requested: ignored, it will be
    *  right when loaded. */
   setPixel(x: number, y: number, c: number) {
-    const e = this.entries.get(this.key(x >> this.shift, y >> this.shift))
-    if (!e) return
-    if ('pending' in e) return void e.pending.push([x, y, c])
-    const ctx = context2d(e.canvas)
+    const entry = this.entries.get(this.key(x >> this.shift, y >> this.shift))
+    if (!entry) return
+    if ('pending' in entry) {
+      entry.pending.push([x, y, c])
+      return
+    }
+    const ctx = context2d(entry.canvas)
     ctx.fillStyle = this.colors[c]
-    const m = this.cfg.chunkSize - 1
-    ctx.fillRect(x & m, y & m, 1, 1)
+    const mask = this.config.chunkSize - 1
+    ctx.fillRect(x & mask, y & mask, 1, 1)
     this.changed()
+  }
+
+  /** Draws the ready chunks covering area [a, b] (world coordinates) and loads the others.
+   *  Border chunks stick out of the world: drawing is clipped to it. */
+  draw(ctx: CanvasRenderingContext2D, from: Point, to: Point) {
+    const chunkSize = this.config.chunkSize
+    const half = { x: this.config.worldWidth / 2, y: this.config.worldHeight / 2 }
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(-half.x, -half.y, 2 * half.x, 2 * half.y)
+    ctx.clip()
+    const range = (lo: number, hi: number, halfLength: number) => {
+      const [first, last] = chunkRange(halfLength, chunkSize)
+      return [Math.max(Math.floor(lo / chunkSize), first), Math.min(Math.floor(hi / chunkSize), last)]
+    }
+    const [cx0, cx1] = range(from.x, to.x, half.x)
+    const [cy0, cy1] = range(from.y, to.y, half.y)
+    for (let cy = cy0; cy <= cy1; cy++) {
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const c = this.get(cx, cy)
+        if (c) ctx.drawImage(c, cx * chunkSize, cy * chunkSize)
+      }
+    }
+    ctx.restore()
   }
 
   /** Forgets everything (e.g. after a reconnection: pixels may have been missed). */
@@ -68,20 +96,20 @@ export class Chunks {
   }
 
   private async load(cx: number, cy: number) {
-    const k = this.key(cx, cy)
+    const key = this.key(cx, cy)
     const entry = { pending: [] as Pending }
-    this.entries.set(k, entry)
+    this.entries.set(key, entry)
     try {
       const bytes = await fetchChunk(cx, cy)
-      if (this.entries.get(k) !== entry) return // cleared meanwhile
-      const S = this.cfg.chunkSize
-      const canvas = new OffscreenCanvas(S, S)
-      context2d(canvas).putImageData(decodeChunk(bytes, this.palette, S), 0, 0)
-      this.entries.set(k, { canvas })
+      if (this.entries.get(key) !== entry) return // cleared meanwhile
+      const chunkSize = this.config.chunkSize
+      const canvas = new OffscreenCanvas(chunkSize, chunkSize)
+      context2d(canvas).putImageData(decodeChunk(bytes, this.palette, chunkSize), 0, 0)
+      this.entries.set(key, { canvas })
       for (const [x, y, c] of entry.pending) this.setPixel(x, y, c)
       this.changed()
     } catch {
-      if (this.entries.get(k) === entry) this.entries.delete(k)
+      if (this.entries.get(key) === entry) this.entries.delete(key)
       setTimeout(this.changed, RETRY_MS) // retry on the next render
     }
   }

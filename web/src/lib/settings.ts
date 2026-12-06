@@ -18,9 +18,9 @@ export function loadSettings(): Settings {
   }
 }
 
-export function saveSettings(s: Settings) {
+export function saveSettings(settings: Settings) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s))
+    localStorage.setItem(KEY, JSON.stringify(settings))
   } catch {
     // storage blocked (private browsing): the settings last for this visit only
   }

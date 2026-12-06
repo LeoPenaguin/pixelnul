@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest'
 import { paletteMove, shortcut } from './keyboard'
 
-const key = (k: string, mods: Partial<Record<'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey', boolean>> = {}) => ({
-  key: k,
+const key = (name: string, mods: Partial<Record<'shiftKey' | 'ctrlKey' | 'metaKey' | 'altKey', boolean>> = {}) => ({
+  key: name,
   shiftKey: false,
   ctrlKey: false,
   metaKey: false,

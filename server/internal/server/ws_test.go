@@ -63,33 +63,33 @@ func read(t *testing.T, c *websocket.Conn) msg {
 }
 
 func TestPlaceAndBroadcast(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 2, Refill: time.Hour})
-	a, b := dial(t, e), dial(t, e)
+	env := newTestEnv(t, &Options{Burst: 2, Refill: time.Hour})
+	first, second := dial(t, env), dial(t, env)
 
-	send(t, a, `{"x":3,"y":-4,"c":5}`)
-	if m := read(t, a); m.T != "q" || int(m.N) != 1 {
+	send(t, first, `{"x":3,"y":-4,"c":5}`)
+	if m := read(t, first); m.T != "q" || int(m.N) != 1 {
 		t.Errorf("quota = %+v; want 1 left", m)
 	}
-	for _, c := range []*websocket.Conn{a, b} {
+	for _, c := range []*websocket.Conn{first, second} {
 		if m := read(t, c); m.T != "b" || len(m.P) != 3 || m.P[0] != 3 || m.P[1] != -4 || m.P[2] != 5 {
 			t.Errorf("batch = %+v", m)
 		}
 	}
-	if info, _ := e.s.store.Info(context.Background(), 3, -4); info.LastChange == nil || *info.LastChange != 42 {
+	if info, _ := env.s.store.Info(context.Background(), 3, -4); info.LastChange == nil || *info.LastChange != 42 {
 		t.Errorf("the change must be timestamped by the server clock: %+v", info)
 	}
 
-	send(t, a, `not json`) // ignored
-	send(t, a, `{"x":0,"y":0,"c":1}`)
-	if m := read(t, a); m.T != "q" || int(m.N) != 0 {
+	send(t, first, `not json`) // ignored
+	send(t, first, `{"x":0,"y":0,"c":1}`)
+	if m := read(t, first); m.T != "q" || int(m.N) != 0 {
 		t.Errorf("quota = %+v; want 0 left", m)
 	}
-	read(t, a) // batch of the 2nd pixel
-	send(t, a, `{"x":9,"y":9,"c":1}`)
-	if m := read(t, a); m.T != "q" || int(m.N) != 0 {
+	read(t, first) // batch of the 2nd pixel
+	send(t, first, `{"x":9,"y":9,"c":1}`)
+	if m := read(t, first); m.T != "q" || int(m.N) != 0 {
 		t.Errorf("exhausted quota = %+v", m)
 	}
-	if info, _ := e.s.store.Info(context.Background(), 9, 9); info.C != 0 {
+	if info, _ := env.s.store.Info(context.Background(), 9, 9); info.C != 0 {
 		t.Error("exhausted quota: the pixel must not be painted")
 	}
 }
@@ -106,14 +106,14 @@ func TestUnlimitedSendsNoQuota(t *testing.T) {
 
 func TestFloodClosesConnection(t *testing.T) {
 	e := newTestEnv(t, &Options{Burst: 1})
-	a := dial(t, e)
+	conn := dial(t, e)
 	for range 30 {
-		_ = a.Write(context.Background(), websocket.MessageText, []byte(`{}`))
+		_ = conn.Write(context.Background(), websocket.MessageText, []byte(`{}`))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	for {
-		if _, _, err := a.Read(ctx); err != nil {
+		if _, _, err := conn.Read(ctx); err != nil {
 			if websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
 				t.Errorf("close = %v; want StatusPolicyViolation", err)
 			}

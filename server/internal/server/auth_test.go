@@ -28,7 +28,7 @@ const site = "http://site.test/"
 // "ok". With `user`, the provider has a user endpoint answering it for the access token "at".
 func fakeProvider(t *testing.T, name string, status int, body, user string) *Provider {
 	t.Helper()
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/user" {
 			if r.Header.Get("Authorization") != "Bearer at" {
 				http.Error(w, "unauthorized", http.StatusUnauthorized)
@@ -45,15 +45,15 @@ func fakeProvider(t *testing.T, name string, status int, body, user string) *Pro
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, body)
 	}))
-	t.Cleanup(ts.Close)
-	p := &Provider{
+	t.Cleanup(upstream.Close)
+	provider := &Provider{
 		Name: name, ClientID: "cid", Secret: "secret", Scope: "openid", Prompt: "select_account",
-		AuthURL: "https://" + name + ".test/auth", TokenURL: ts.URL + "/token",
+		AuthURL: "https://" + name + ".test/auth", TokenURL: upstream.URL + "/token",
 	}
 	if user != "" {
-		p.UserURL = ts.URL + "/user"
+		provider.UserURL = upstream.URL + "/user"
 	}
-	return p
+	return provider
 }
 
 func goodGoogle(t *testing.T) *Provider {
@@ -112,14 +112,14 @@ func request(t *testing.T, method, target, body string, cookies ...string) respo
 }
 
 // signedIn opens a session directly in the store and gives it a pseudo ("" = none).
-func signedIn(t *testing.T, e testEnv, sub, pseudo string) string {
+func signedIn(t *testing.T, env testEnv, sub, pseudo string) string {
 	t.Helper()
-	tok, err := e.s.accounts.SignIn(context.Background(), "google", sub, time.Now())
+	tok, err := env.s.accounts.SignIn(context.Background(), "google", sub, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if pseudo != "" {
-		if err := e.s.accounts.SetPseudo(context.Background(), tok, pseudo, time.Now()); err != nil {
+		if err := env.s.accounts.SetPseudo(context.Background(), tok, pseudo, time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -193,9 +193,9 @@ func TestCookiesAreSecureOverHTTPS(t *testing.T) {
 }
 
 func TestCallbackSignsIn(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1, Providers: []*Provider{goodGoogle(t), goodDiscord(t)}, PublicURL: site})
+	env := newTestEnv(t, &Options{Burst: 1, Providers: []*Provider{goodGoogle(t), goodDiscord(t)}, PublicURL: site})
 	for provider, sub := range map[string]string{"google": "g1", "discord": "d1"} {
-		res := request(t, http.MethodGet, e.url+"/api/auth/"+provider+"/callback?code=ok&state=s1", "", "oauth_state=s1")
+		res := request(t, http.MethodGet, env.url+"/api/auth/"+provider+"/callback?code=ok&state=s1", "", "oauth_state=s1")
 		sess := res.cookie(sessionCookie)
 		if res.code != http.StatusFound || res.loc != "/" || sess == nil {
 			t.Fatalf("%s callback = %d %s, session %+v", provider, res.code, res.loc, sess)
@@ -204,17 +204,17 @@ func TestCallbackSignsIn(t *testing.T) {
 			t.Error("the state cookie must be cleared")
 		}
 		var u account.User
-		if err := json.Unmarshal([]byte(me(t, e, sess.Value)), &u); err != nil || u.ID == "" || u.Pseudo != "" {
+		if err := json.Unmarshal([]byte(me(t, env, sess.Value)), &u); err != nil || u.ID == "" || u.Pseudo != "" {
 			t.Errorf("me = %+v, %v", u, err)
 		}
-		if e.mr.HGet("user:"+u.ID, provider) != sub {
+		if env.mr.HGet("user:"+u.ID, provider) != sub {
 			t.Errorf("the user must be tied to the %s account id", provider)
 		}
 	}
 }
 
 func TestCallbackRefusals(t *testing.T) {
-	e := newTestEnv(t, signInOn(t, 1, 0))
+	env := newTestEnv(t, signInOn(t, 1, 0))
 	for _, c := range []struct {
 		query, cookie string
 		want          int
@@ -225,13 +225,13 @@ func TestCallbackRefusals(t *testing.T) {
 		{"error=access_denied&state=s1", "oauth_state=s1", http.StatusFound}, // cancelled: back to the board
 		{"code=wrong&state=s1", "oauth_state=s1", http.StatusBadGateway},     // the provider refuses the code
 	} {
-		res := request(t, http.MethodGet, e.url+"/api/auth/google/callback?"+c.query, "", c.cookie)
+		res := request(t, http.MethodGet, env.url+"/api/auth/google/callback?"+c.query, "", c.cookie)
 		if res.code != c.want || res.cookie(sessionCookie) != nil {
 			t.Errorf("%s: %d; want %d and no session", c.query, res.code, c.want)
 		}
 	}
-	e.mr.Close()
-	if res := request(t, http.MethodGet, e.url+"/api/auth/google/callback?code=ok&state=s1", "", "oauth_state=s1"); res.code != http.StatusInternalServerError {
+	env.mr.Close()
+	if res := request(t, http.MethodGet, env.url+"/api/auth/google/callback?code=ok&state=s1", "", "oauth_state=s1"); res.code != http.StatusInternalServerError {
 		t.Errorf("Redis down: %d", res.code)
 	}
 }
@@ -239,7 +239,7 @@ func TestCallbackRefusals(t *testing.T) {
 func TestProviderErrors(t *testing.T) {
 	ctx := context.Background()
 	idTok := func(claims string) string { return `{"id_token":"` + idToken(claims) + `"}` }
-	for name, p := range map[string]*Provider{
+	for name, provider := range map[string]*Provider{
 		"status":        fakeProvider(t, "google", http.StatusUnauthorized, `{}`, ""),
 		"not json":      fakeProvider(t, "google", http.StatusOK, `<html>`, ""),
 		"no dots":       fakeProvider(t, "google", http.StatusOK, `{"id_token":"abc"}`, ""),
@@ -254,22 +254,22 @@ func TestProviderErrors(t *testing.T) {
 		"user no id":    fakeProvider(t, "discord", http.StatusOK, `{"access_token":"at"}`, `{}`),
 		"user bad url":  {ClientID: "cid", UserURL: "http://bad host"},
 	} {
-		if p.Name == "" && p.UserURL != "" { // straight to the user endpoint
-			if sub, err := p.user(ctx, "at"); err == nil {
+		if provider.Name == "" && provider.UserURL != "" { // straight to the user endpoint
+			if sub, err := provider.user(ctx, "at"); err == nil {
 				t.Errorf("%s: id %q; want an error", name, sub)
 			}
 			continue
 		}
-		if sub, err := p.sub(ctx, "ok", site); err == nil {
+		if sub, err := provider.sub(ctx, "ok", site); err == nil {
 			t.Errorf("%s: sub %q; want an error", name, sub)
 		}
 	}
 }
 
 func TestPseudoRoute(t *testing.T) {
-	e := newTestEnv(t, signInOn(t, 1, 0))
-	tok := signedIn(t, e, "a", "")
-	other := signedIn(t, e, "b", "Pixel")
+	env := newTestEnv(t, signInOn(t, 1, 0))
+	tok := signedIn(t, env, "a", "")
+	other := signedIn(t, env, "b", "Pixel")
 	for _, c := range []struct {
 		body, tok string
 		want      int
@@ -281,49 +281,49 @@ func TestPseudoRoute(t *testing.T) {
 		{`pas du json`, tok, http.StatusBadRequest},
 		{`{"pseudo":"Minou2"}`, "nope", http.StatusUnauthorized},
 	} {
-		if res := request(t, http.MethodPost, e.url+"/api/me/pseudo", c.body, "session="+c.tok); res.code != c.want {
+		if res := request(t, http.MethodPost, env.url+"/api/me/pseudo", c.body, "session="+c.tok); res.code != c.want {
 			t.Errorf("%s: %d %s; want %d", c.body, res.code, res.body, c.want)
 		}
 	}
-	if got := me(t, e, tok); !strings.Contains(got, `"pseudo":"Minou"`) {
+	if got := me(t, env, tok); !strings.Contains(got, `"pseudo":"Minou"`) {
 		t.Errorf("me = %s; the pseudo must be trimmed and saved", got)
 	}
-	body := request(t, http.MethodPost, e.url+"/api/me/pseudo", `{"pseudo":"Pixel"}`, "session="+tok).body
+	body := request(t, http.MethodPost, env.url+"/api/me/pseudo", `{"pseudo":"Pixel"}`, "session="+tok).body
 	if strings.TrimSpace(body) != account.ErrPseudoTaken.Error() {
 		t.Errorf("the refusal must say why: %q", body)
 	}
-	_ = e.s.accounts.SetBanned(context.Background(), "Pixel", true)
-	if res := request(t, http.MethodPost, e.url+"/api/me/pseudo", `{"pseudo":"Chaton"}`, "session="+other); res.code != http.StatusForbidden {
+	_ = env.s.accounts.SetBanned(context.Background(), "Pixel", true)
+	if res := request(t, http.MethodPost, env.url+"/api/me/pseudo", `{"pseudo":"Chaton"}`, "session="+other); res.code != http.StatusForbidden {
 		t.Errorf("banned: %d; want 403", res.code)
 	}
-	e.mr.Close()
-	if res := request(t, http.MethodPost, e.url+"/api/me/pseudo", `{"pseudo":"Minou3"}`, "session="+other); res.code != http.StatusInternalServerError {
+	env.mr.Close()
+	if res := request(t, http.MethodPost, env.url+"/api/me/pseudo", `{"pseudo":"Minou3"}`, "session="+other); res.code != http.StatusInternalServerError {
 		t.Errorf("Redis down: %d", res.code)
 	}
 }
 
 func TestLogout(t *testing.T) {
-	e := newTestEnv(t, signInOn(t, 1, 0))
-	tok := signedIn(t, e, "a", "Pixel")
-	res := request(t, http.MethodPost, e.url+"/api/auth/logout", "", "session="+tok)
+	env := newTestEnv(t, signInOn(t, 1, 0))
+	tok := signedIn(t, env, "a", "Pixel")
+	res := request(t, http.MethodPost, env.url+"/api/auth/logout", "", "session="+tok)
 	if c := res.cookie(sessionCookie); res.code != http.StatusNoContent || c == nil || c.MaxAge >= 0 {
 		t.Errorf("logout = %d, cookie %+v", res.code, c)
 	}
-	if got := me(t, e, tok); got != "null" {
+	if got := me(t, env, tok); got != "null" {
 		t.Errorf("after logout, me = %s", got)
 	}
 }
 
 func TestDeleteMe(t *testing.T) {
-	e := newTestEnv(t, signInOn(t, 1, 0))
-	tok := signedIn(t, e, "a", "Pixel")
-	if res := request(t, http.MethodDelete, e.url+"/api/me", "", "session="+tok); res.code != http.StatusNoContent {
+	env := newTestEnv(t, signInOn(t, 1, 0))
+	tok := signedIn(t, env, "a", "Pixel")
+	if res := request(t, http.MethodDelete, env.url+"/api/me", "", "session="+tok); res.code != http.StatusNoContent {
 		t.Errorf("delete = %d", res.code)
 	}
-	if got := me(t, e, tok); got != "null" || e.mr.Exists("pseudo:pixel") {
+	if got := me(t, env, tok); got != "null" || env.mr.Exists("pseudo:pixel") {
 		t.Errorf("after deletion, me = %s", got)
 	}
-	if res := request(t, http.MethodDelete, e.url+"/api/me", "", "session="+tok); res.code != http.StatusUnauthorized {
+	if res := request(t, http.MethodDelete, env.url+"/api/me", "", "session="+tok); res.code != http.StatusUnauthorized {
 		t.Errorf("delete without a session = %d", res.code)
 	}
 }
@@ -340,41 +340,41 @@ func dialAs(t *testing.T, e testEnv, tok string) *websocket.Conn {
 }
 
 func TestPaintingNeedsAnAccountWithAPseudo(t *testing.T) {
-	e := newTestEnv(t, signInOn(t, 5, time.Hour))
-	anon, noPseudo := dial(t, e), dialAs(t, e, signedIn(t, e, "a", ""))
+	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	anon, noPseudo := dial(t, env), dialAs(t, env, signedIn(t, env, "a", ""))
 	send(t, anon, `{"x":1,"y":1,"c":5}`)
 	send(t, noPseudo, `{"x":2,"y":1,"c":5}`)
 
-	tok := signedIn(t, e, "b", "Pixel")
-	ws := dialAs(t, e, tok)
-	if m := read(t, ws); m.T != "q" || int(m.N) != 5 {
+	tok := signedIn(t, env, "b", "Pixel")
+	conn := dialAs(t, env, tok)
+	if m := read(t, conn); m.T != "q" || int(m.N) != 5 {
 		t.Errorf("on connection, the account's quota: %+v", m)
 	}
-	send(t, ws, `{"x":3,"y":1,"c":5}`)
-	read(t, ws) // quota
-	if m := read(t, ws); m.T != "b" || m.P[0] != 3 {
+	send(t, conn, `{"x":3,"y":1,"c":5}`)
+	read(t, conn) // quota
+	if m := read(t, conn); m.T != "b" || m.P[0] != 3 {
 		t.Errorf("only the pixel of the account with a pseudo is painted: %+v", m)
 	}
 
 	// The quota follows the account to another tab.
-	if m := read(t, dialAs(t, e, tok)); m.T != "q" || int(m.N) != 4 {
+	if m := read(t, dialAs(t, env, tok)); m.T != "q" || int(m.N) != 4 {
 		t.Errorf("second tab quota: %+v; want 4", m)
 	}
-	u, _, _ := e.s.accounts.SessionUser(context.Background(), tok)
-	if info, _ := e.s.store.Info(context.Background(), 3, 1); info.User != u.ID || info.Changes != 1 {
+	u, _, _ := env.s.accounts.SessionUser(context.Background(), tok)
+	if info, _ := env.s.store.Info(context.Background(), 3, 1); info.User != u.ID || info.Changes != 1 {
 		t.Errorf("pixel = %+v; want one paint by %s", info, u.ID)
 	}
 }
 
 func TestDeletedAccountStopsPaintingOnItsOpenConnection(t *testing.T) {
-	e := newTestEnv(t, signInOn(t, 5, time.Hour))
-	tok := signedIn(t, e, "a", "Pixel")
-	ws := dialAs(t, e, tok)
+	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	tok := signedIn(t, env, "a", "Pixel")
+	ws := dialAs(t, env, tok)
 	read(t, ws) // quota
-	_ = e.s.accounts.Delete(context.Background(), tok)
+	_ = env.s.accounts.Delete(context.Background(), tok)
 	send(t, ws, `{"x":4,"y":4,"c":5}`)
 	time.Sleep(50 * time.Millisecond)
-	if info, _ := e.s.store.Info(context.Background(), 4, 4); info.Changes != 0 {
+	if info, _ := env.s.store.Info(context.Background(), 4, 4); info.Changes != 0 {
 		t.Error("a deleted account must not paint, even on a connection opened before")
 	}
 }

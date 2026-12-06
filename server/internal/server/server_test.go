@@ -29,21 +29,21 @@ type testEnv struct {
 // the server before it starts.
 func newTestEnv(t *testing.T, o *Options, tweaks ...func(*Server)) testEnv {
 	t.Helper()
-	mr := miniredis.RunT(t)
-	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: -1})
-	s := New(board.NewStore(rdb), account.NewStore(rdb), o)
-	s.flushEvery = 5 * time.Millisecond
-	s.forgetEvery = 5 * time.Millisecond
-	s.now = func() time.Time { return time.UnixMilli(42) }
+	mini := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mini.Addr(), MaxRetries: -1})
+	server := New(board.NewStore(rdb), account.NewStore(rdb), o)
+	server.flushEvery = 5 * time.Millisecond
+	server.forgetEvery = 5 * time.Millisecond
+	server.now = func() time.Time { return time.UnixMilli(42) }
 	for _, f := range tweaks {
-		f(s)
+		f(server)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
-	go s.Loop(ctx)
-	ts := httptest.NewServer(s.Handler())
+	go server.Loop(ctx)
+	ts := httptest.NewServer(server.Handler())
 	t.Cleanup(ts.Close)
-	return testEnv{s, mr, ts.URL}
+	return testEnv{server, mini, ts.URL}
 }
 
 func get(t *testing.T, url string) (code int, body []byte) {
@@ -86,16 +86,16 @@ func TestConfig(t *testing.T) {
 }
 
 func TestChunkRoute(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
-	_ = e.mr.Set("chunk:-2:0", "\x05")
-	if code, body := get(t, e.url+"/api/chunks/-2/0"); code != 200 || string(body) != "\x05" {
+	env := newTestEnv(t, &Options{Burst: 1})
+	_ = env.mr.Set("chunk:-2:0", "\x05")
+	if code, body := get(t, env.url+"/api/chunks/-2/0"); code != 200 || string(body) != "\x05" {
 		t.Errorf("chunk = %d %q", code, body)
 	}
-	if code, body := get(t, e.url+"/api/chunks/0/0"); code != 200 || len(body) != 0 {
+	if code, body := get(t, env.url+"/api/chunks/0/0"); code != 200 || len(body) != 0 {
 		t.Errorf("never-painted chunk = %d %q; want empty 200", code, body)
 	}
 	// Without gzip support, raw bytes (the client above negotiates gzip transparently).
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, e.url+"/api/chunks/-2/0", http.NoBody)
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, env.url+"/api/chunks/-2/0", http.NoBody)
 	req.Header.Set("Accept-Encoding", "identity")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -107,48 +107,48 @@ func TestChunkRoute(t *testing.T) {
 		t.Errorf("identity chunk = %q %q", res.Header.Get("Content-Encoding"), raw)
 	}
 	for _, bad := range []string{"x/0", "0/y", "2/0", "-3/0", "0/1", "0/-2"} {
-		if code, _ := get(t, e.url+"/api/chunks/"+bad); code != 400 {
+		if code, _ := get(t, env.url+"/api/chunks/"+bad); code != 400 {
 			t.Errorf("/api/chunks/%s = %d; want 400", bad, code)
 		}
 	}
-	e.mr.Close()
-	if code, _ := get(t, e.url+"/api/chunks/0/0"); code != 500 {
+	env.mr.Close()
+	if code, _ := get(t, env.url+"/api/chunks/0/0"); code != 500 {
 		t.Errorf("Redis down = %d; want 500", code)
 	}
 }
 
 func TestPixelRoute(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
-	code, body := get(t, e.url+"/api/pixels/-1/2")
+	env := newTestEnv(t, &Options{Burst: 1})
+	code, body := get(t, env.url+"/api/pixels/-1/2")
 	var info board.Info
 	if err := json.Unmarshal(body, &info); err != nil || code != 200 || info != (board.Info{X: -1, Y: 2}) {
 		t.Errorf("pixel = %d %s", code, body)
 	}
 	for _, bad := range []string{"x/0", "0/y", "640/0", "0/360", "-641/0"} {
-		if code, _ := get(t, e.url+"/api/pixels/"+bad); code != 400 {
+		if code, _ := get(t, env.url+"/api/pixels/"+bad); code != 400 {
 			t.Errorf("/api/pixels/%s = %d; want 400", bad, code)
 		}
 	}
-	e.mr.Close()
-	if code, _ := get(t, e.url+"/api/pixels/0/0"); code != 500 {
+	env.mr.Close()
+	if code, _ := get(t, env.url+"/api/pixels/0/0"); code != 500 {
 		t.Errorf("Redis down = %d; want 500", code)
 	}
 }
 
 func TestPixelRouteNamesTheLastPainter(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
-	tok := signedIn(t, e, "a", "Minou")
-	u, _, _ := e.s.accounts.SessionUser(context.Background(), tok)
-	_ = e.s.store.Paint(context.Background(), board.Pixel{X: 1, Y: 1, C: 2}, 0, u.ID)
-	if _, body := get(t, e.url+"/api/pixels/1/1"); !strings.Contains(string(body), `"by":"Minou"`) {
+	env := newTestEnv(t, &Options{Burst: 1})
+	tok := signedIn(t, env, "a", "Minou")
+	user, _, _ := env.s.accounts.SessionUser(context.Background(), tok)
+	_ = env.s.store.Paint(context.Background(), board.Pixel{X: 1, Y: 1, C: 2}, 0, user.ID)
+	if _, body := get(t, env.url+"/api/pixels/1/1"); !strings.Contains(string(body), `"by":"Minou"`) {
 		t.Errorf("pixel = %s; want by Minou", body)
 	}
-	if _, body := get(t, e.url+"/api/pixels/0/0"); !strings.Contains(string(body), `"by":null`) {
+	if _, body := get(t, env.url+"/api/pixels/0/0"); !strings.Contains(string(body), `"by":null`) {
 		t.Errorf("never painted = %s; want by null", body)
 	}
-	e.mr.Del("user:" + u.ID)
-	_ = e.mr.Set("user:"+u.ID, "not a hash")
-	if code, _ := get(t, e.url+"/api/pixels/1/1"); code != 500 {
+	env.mr.Del("user:" + user.ID)
+	_ = env.mr.Set("user:"+user.ID, "not a hash")
+	if code, _ := get(t, env.url+"/api/pixels/1/1"); code != 500 {
 		t.Errorf("Redis error on the pseudo = %d; want 500", code)
 	}
 }
@@ -178,17 +178,17 @@ func TestPlaceIgnoresRedisErrors(t *testing.T) {
 }
 
 func TestForgetLoop(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
-	e.s.quotas.get("parti")
-	e.s.reportQuotas.get("signaleur")
+	env := newTestEnv(t, &Options{Burst: 1})
+	env.s.quotas.get("parti")
+	env.s.reportQuotas.get("signaleur")
 	deadline := time.Now().Add(time.Second)
 	for {
-		e.s.quotas.mu.Lock()
-		n := len(e.s.quotas.m)
-		e.s.quotas.mu.Unlock()
-		e.s.reportQuotas.mu.Lock()
-		n += len(e.s.reportQuotas.m)
-		e.s.reportQuotas.mu.Unlock()
+		env.s.quotas.mu.Lock()
+		n := len(env.s.quotas.m)
+		env.s.quotas.mu.Unlock()
+		env.s.reportQuotas.mu.Lock()
+		n += len(env.s.reportQuotas.m)
+		env.s.reportQuotas.mu.Unlock()
 		if n == 0 {
 			return
 		}
@@ -211,12 +211,12 @@ func TestHeatRoute(t *testing.T) {
 }
 
 func TestStatsTopNamesTheDaysBestPainters(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
+	env := newTestEnv(t, &Options{Burst: 1})
 	ctx := context.Background()
 	route := func() (int, string) {
-		e.s.stats = nil // no cache between the steps
+		env.s.stats.data = nil // no cache between the steps
 		w := httptest.NewRecorder()
-		e.s.statsRoute(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/stats", http.NoBody))
+		env.s.statsRoute(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/stats", http.NoBody))
 		return w.Code, w.Body.String()
 	}
 	if _, body := route(); !strings.Contains(body, `"top":[]`) {
@@ -224,31 +224,31 @@ func TestStatsTopNamesTheDaysBestPainters(t *testing.T) {
 	}
 	ids := make([]string, 12)
 	for i := range ids {
-		tok := signedIn(t, e, fmt.Sprint("g", i), fmt.Sprint("joueur", i))
-		u, _, _ := e.s.accounts.SessionUser(ctx, tok)
+		tok := signedIn(t, env, fmt.Sprint("g", i), fmt.Sprint("joueur", i))
+		u, _, _ := env.s.accounts.SessionUser(ctx, tok)
 		ids[i] = u.ID
 		for range i + 1 { // joueur11 paints most
-			_ = e.s.store.Paint(ctx, board.Pixel{X: i, Y: 0, C: 1}, 42, u.ID)
+			_ = env.s.store.Paint(ctx, board.Pixel{X: i, Y: 0, C: 1}, 42, u.ID)
 		}
 	}
-	e.mr.Del("user:" + ids[11]) // deleted account: skipped
+	env.mr.Del("user:" + ids[11]) // deleted account: skipped
 	_, body := route()
 	var st struct{ Top []player }
 	_ = json.Unmarshal([]byte(body), &st)
 	if len(st.Top) != topLen || st.Top[0] != (player{"joueur10", 11}) || st.Top[9] != (player{"joueur1", 2}) {
 		t.Errorf("top = %+v", st.Top)
 	}
-	e.mr.Del("user:" + ids[0])
-	_ = e.mr.Set("user:"+ids[0], "not a hash")
+	env.mr.Del("user:" + ids[0])
+	_ = env.mr.Set("user:"+ids[0], "not a hash")
 	if code, _ := route(); code != 500 {
 		t.Errorf("Redis error on the pseudos = %d; want 500", code)
 	}
 }
 
 func TestStatsRoute(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
+	env := newTestEnv(t, &Options{Burst: 1})
 	clock := time.UnixMilli(42)
-	e.s.now = func() time.Time { return clock } // the route is called directly below: no concurrent reader
+	env.s.now = func() time.Time { return clock } // the route is called directly below: no concurrent reader
 	stats := func() (code int, st struct {
 		board.Stats
 		Online int
@@ -256,17 +256,17 @@ func TestStatsRoute(t *testing.T) {
 	) {
 		t.Helper()
 		w := httptest.NewRecorder()
-		e.s.statsRoute(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/stats", http.NoBody))
+		env.s.statsRoute(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/stats", http.NoBody))
 		_ = json.Unmarshal(w.Body.Bytes(), &st)
 		return w.Code, st
 	}
-	c := e.s.hub.subscribe("1.2.3.4") // one connected client
-	defer e.s.hub.unsubscribe(c)
+	c := env.s.hub.subscribe("1.2.3.4") // one connected client
+	defer env.s.hub.unsubscribe(c)
 
 	if code, st := stats(); code != 200 || st.Placed != 0 || st.Online != 1 || st.Pixels != board.WorldWidth*board.WorldHeight {
 		t.Errorf("stats = %d %+v", code, st)
 	}
-	_ = e.s.store.Paint(context.Background(), board.Pixel{X: 0, Y: 0, C: 1}, 0, "")
+	_ = env.s.store.Paint(context.Background(), board.Pixel{X: 0, Y: 0, C: 1}, 0, "")
 	if _, st := stats(); st.Placed != 0 {
 		t.Error("within statsMaxAge, the cached answer is served")
 	}
@@ -275,14 +275,14 @@ func TestStatsRoute(t *testing.T) {
 		t.Error("after statsMaxAge, the stats are recomputed")
 	}
 	clock = clock.Add(statsMaxAge)
-	e.mr.Close()
+	env.mr.Close()
 	if code, _ := stats(); code != 500 {
 		t.Errorf("redis down = %d; want 500", code)
 	}
 }
 
 func TestClientIPTrustsOnlyTheLocalProxy(t *testing.T) {
-	for _, tc := range []struct{ remote, fwd, want string }{
+	for _, testCase := range []struct{ remote, fwd, want string }{
 		{"203.0.113.7:1234", "", "203.0.113.7"},
 		{"203.0.113.7:1234", "198.51.100.1", "203.0.113.7"},
 		{"127.0.0.1:1234", "", "127.0.0.1"},
@@ -290,12 +290,12 @@ func TestClientIPTrustsOnlyTheLocalProxy(t *testing.T) {
 		{"[::1]:1234", "198.51.100.2", "198.51.100.2"},
 	} {
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", http.NoBody)
-		r.RemoteAddr = tc.remote
-		if tc.fwd != "" {
-			r.Header.Set("X-Forwarded-For", tc.fwd)
+		r.RemoteAddr = testCase.remote
+		if testCase.fwd != "" {
+			r.Header.Set("X-Forwarded-For", testCase.fwd)
 		}
-		if got := clientIP(r); got != tc.want {
-			t.Errorf("clientIP(%s, XFF %q) = %s; want %s", tc.remote, tc.fwd, got, tc.want)
+		if got := clientIP(r); got != testCase.want {
+			t.Errorf("clientIP(%s, XFF %q) = %s; want %s", testCase.remote, testCase.fwd, got, testCase.want)
 		}
 	}
 }
@@ -334,15 +334,15 @@ func TestAdminRoutesNeedAnAdmin(t *testing.T) {
 }
 
 func TestFillRoute(t *testing.T) {
-	e, adminTok, _ := adminEnv(t)
-	ws := dial(t, e)
-	if res := request(t, http.MethodPost, e.url+"/api/admin/fill", `{"x0":2,"y0":1,"x1":0,"y1":0,"c":5}`, "session="+adminTok); res.code != http.StatusNoContent {
+	env, adminTok, _ := adminEnv(t)
+	ws := dial(t, env)
+	if res := request(t, http.MethodPost, env.url+"/api/admin/fill", `{"x0":2,"y0":1,"x1":0,"y1":0,"c":5}`, "session="+adminTok); res.code != http.StatusNoContent {
 		t.Fatalf("fill = %d %s", res.code, res.body)
 	}
 	if m := read(t, ws); m.T != "b" || len(m.P) != 3*6 {
 		t.Errorf("the 3 × 2 rectangle must be broadcast: %+v", m)
 	}
-	if info, _ := e.s.store.Info(context.Background(), 2, 0); info.C != 5 {
+	if info, _ := env.s.store.Info(context.Background(), 2, 0); info.C != 5 {
 		t.Errorf("corner = %+v; want colour 5", info)
 	}
 	for _, c := range []struct {
@@ -354,20 +354,20 @@ func TestFillRoute(t *testing.T) {
 		{`{"x0":0,"y0":0,"x1":0,"y1":0,"c":999}`, http.StatusBadRequest},
 		{`{"x0":-320,"y0":-180,"x1":319,"y1":179,"c":1}`, http.StatusRequestEntityTooLarge},
 	} {
-		if res := request(t, http.MethodPost, e.url+"/api/admin/fill", c.body, "session="+adminTok); res.code != c.want {
+		if res := request(t, http.MethodPost, env.url+"/api/admin/fill", c.body, "session="+adminTok); res.code != c.want {
 			t.Errorf("%s = %d; want %d", c.body, res.code, c.want)
 		}
 	}
-	e.mr.HSet("count:0:0", "not", "a string") // SETRANGE fails
-	if res := request(t, http.MethodPost, e.url+"/api/admin/fill", `{"x0":0,"y0":0,"x1":0,"y1":0,"c":1}`, "session="+adminTok); res.code != http.StatusInternalServerError {
+	env.mr.HSet("count:0:0", "not", "a string") // SETRANGE fails
+	if res := request(t, http.MethodPost, env.url+"/api/admin/fill", `{"x0":0,"y0":0,"x1":0,"y1":0,"c":1}`, "session="+adminTok); res.code != http.StatusInternalServerError {
 		t.Errorf("Redis error = %d; want 500", res.code)
 	}
 }
 
 func TestBanStopsPaintingAtOnce(t *testing.T) {
-	e, adminTok, kevinTok := adminEnv(t)
-	kevin := dialAs(t, e, kevinTok)
-	modo := dialAs(t, e, adminTok)
+	env, adminTok, kevinTok := adminEnv(t)
+	kevin := dialAs(t, env, kevinTok)
+	modo := dialAs(t, env, adminTok)
 	for _, c := range []struct {
 		body string
 		want int
@@ -376,11 +376,11 @@ func TestBanStopsPaintingAtOnce(t *testing.T) {
 		{`{"pseudo":"personne","banned":true}`, http.StatusNotFound},
 		{`{"pseudo":" kevin ","banned":true}`, http.StatusNoContent},
 	} {
-		if res := request(t, http.MethodPost, e.url+"/api/admin/ban", c.body, "session="+adminTok); res.code != c.want {
+		if res := request(t, http.MethodPost, env.url+"/api/admin/ban", c.body, "session="+adminTok); res.code != c.want {
 			t.Errorf("%s = %d %s; want %d", c.body, res.code, res.body, c.want)
 		}
 	}
-	if got := me(t, e, kevinTok); !strings.Contains(got, `"banned":true`) {
+	if got := me(t, env, kevinTok); !strings.Contains(got, `"banned":true`) {
 		t.Errorf("banned me = %s", got)
 	}
 	send(t, kevin, `{"x":1,"y":1,"c":5}`) // already connected: refused all the same
@@ -391,21 +391,21 @@ func TestBanStopsPaintingAtOnce(t *testing.T) {
 }
 
 func TestBoardImageRoute(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
+	env := newTestEnv(t, &Options{Burst: 1})
 	clock := time.UnixMilli(42)
-	e.s.now = func() time.Time { return clock } // the route is called directly below: no concurrent reader
+	env.s.now = func() time.Time { return clock } // the route is called directly below: no concurrent reader
 	ctx := context.Background()
 	image := func() (*httptest.ResponseRecorder, []byte) {
 		t.Helper()
 		w := httptest.NewRecorder()
-		e.s.boardImage(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/board.png", http.NoBody))
+		env.s.boardImage(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/board.png", http.NoBody))
 		return w, w.Body.Bytes()
 	}
 	w, blank := image()
 	if w.Code != 200 || w.Header().Get("Content-Type") != "image/png" || w.Header().Get("Cache-Control") != "public, max-age=10" {
 		t.Fatalf("board.png = %d %v", w.Code, w.Header())
 	}
-	_ = e.s.store.Paint(ctx, board.Pixel{C: 5}, 42, "")
+	_ = env.s.store.Paint(ctx, board.Pixel{C: 5}, 42, "")
 	if _, cached := image(); !bytes.Equal(cached, blank) {
 		t.Error("within 10 s: want the cached image")
 	}
@@ -414,7 +414,7 @@ func TestBoardImageRoute(t *testing.T) {
 		t.Error("after 10 s: want the painted pixel")
 	}
 	clock = clock.Add(imageMaxAge)
-	e.mr.Close()
+	env.mr.Close()
 	if w, _ := image(); w.Code != 500 {
 		t.Errorf("Redis down = %d; want 500", w.Code)
 	}

@@ -55,7 +55,7 @@ beforeEach(() => {
     '/src/assets/welcome.png': () => new Response(welcomePng),
     '/api/admin/reports': (url, init) => {
       if (init?.method !== 'DELETE') return Response.json(reports)
-      reports = reports.filter((r) => !url.endsWith(r.id))
+      reports = reports.filter((report) => !url.endsWith(report.id))
       return new Response(null, { status: 204 })
     },
     '/api/admin/': (url, init) => {
@@ -93,7 +93,7 @@ const announced = (text: string) =>
   })
 // The settings dialog is unmounted while closed: the grid setting is read where it is remembered.
 const grid = () => (JSON.parse(localStorage.getItem('pixels:settings') ?? '{}') as { grid?: boolean }).grid ?? true
-const fields = () => [...document.querySelectorAll('.coords span')].map((s) => Number(s.textContent))
+const fields = () => [...document.querySelectorAll('.coords span')].map((span) => Number(span.textContent))
 
 /** Renders the app, waits for the configuration and opens the real-time connection. */
 async function start() {
@@ -119,8 +119,8 @@ describe('painting pixels', () => {
     const { ws } = await start()
     await page.getByRole('button', { name: /^Couleurs/ }).click()
     await page.getByRole('radio', { name: 'Rouge' }).click()
-    const r = board().getBoundingClientRect()
-    click(r.left + r.width / 2, r.top + r.height / 2)
+    const bounds = board().getBoundingClientRect()
+    click(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
     expect(ws.sent).toEqual([{ x: 0, y: 0, c: 6 }])
     await announced('Rouge posé en 0, 0')
     await expect.element(page.getByRole('radiogroup')).not.toBeInTheDocument()
@@ -129,8 +129,8 @@ describe('painting pixels', () => {
   test('paints with the colour picked on the last visit', async () => {
     localStorage.setItem('pixels:settings', JSON.stringify({ color: 6 }))
     const { ws } = await start()
-    const r = board().getBoundingClientRect()
-    click(r.left + r.width / 2, r.top + r.height / 2)
+    const bounds = board().getBoundingClientRect()
+    click(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
     expect(ws.sent).toEqual([{ x: 0, y: 0, c: 6 }])
   })
 
@@ -190,7 +190,8 @@ describe('painting pixels', () => {
 describe('touch', () => {
   test('a pinch zooms the board, not the page around the interface', async () => {
     const { screen } = await start()
-    const pinch = (el: Element) => !el.dispatchEvent(new Event('gesturestart', { bubbles: true, cancelable: true }))
+    const pinch = (element: Element) =>
+      !element.dispatchEvent(new Event('gesturestart', { bubbles: true, cancelable: true }))
     expect(pinch(board())).toBe(false)
     expect(pinch(page.getByRole('button', { name: 'Zoomer', exact: true }).element())).toBe(true)
     await screen.unmount()
@@ -302,8 +303,8 @@ describe('accounts', () => {
     press('Escape') // drops the pending corner only
     await expect.element(page.getByText('1 zone · 6 pixels')).toBeVisible()
 
-    const r = board().getBoundingClientRect()
-    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2] // pixel x = floor((sx - cx) / 6)
+    const bounds = board().getBoundingClientRect()
+    const [cx, cy] = [bounds.left + bounds.width / 2, bounds.top + bounds.height / 2] // pixel x = floor((sx - cx) / 6)
     const drag = (type: string, sx: number) =>
       board().dispatchEvent(new PointerEvent(type, { clientX: sx, clientY: cy + 31, pointerId: 1, bubbles: true }))
     drag('pointerdown', cx + 31)
@@ -438,8 +439,8 @@ describe('accounts', () => {
     press('Escape')
     await expect.element(page.getByText('Cliquer sur le dessin à signaler.')).not.toBeInTheDocument()
     await flag.click()
-    const r = board().getBoundingClientRect()
-    click(r.left + r.width / 2, r.top + r.height / 2)
+    const bounds = board().getBoundingClientRect()
+    click(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
     await expect.element(page.getByText(/^Le dessin autour de/)).toBeVisible()
     await expect.element(page.getByText('Cliquer sur le dessin à signaler.')).not.toBeInTheDocument()
     for (const [status, text] of [
@@ -507,11 +508,11 @@ describe('template', () => {
   async function blownUp() {
     const canvas = new OffscreenCanvas(120, 120)
     const ctx = canvas.getContext('2d')!
-    let s = 3
+    let seed = 3
     for (let y = 0; y < 12; y++)
       for (let x = 0; x < 12; x++) {
-        s = (s * 16807) % 2147483647
-        ctx.fillStyle = ['#000000', '#E52521', '#FFFFFF'][s % 3]
+        seed = (seed * 16807) % 2147483647
+        ctx.fillStyle = ['#000000', '#E52521', '#FFFFFF'][seed % 3]
         ctx.fillRect(x * 10, y * 10, 10, 10)
       }
     return new File([await canvas.convertToBlob()], 'sprite.png', { type: 'image/png' })
@@ -538,8 +539,8 @@ describe('template', () => {
     board().focus()
     press('ArrowRight') // the arrows move it, not the cursor
     await announced('Modèle en 0, 0') // on pixels 0 and 1
-    const r = board().getBoundingClientRect()
-    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2] // the corner of pixel 0, 0
+    const bounds = board().getBoundingClientRect()
+    const [cx, cy] = [bounds.left + bounds.width / 2, bounds.top + bounds.height / 2] // the corner of pixel 0, 0
     drag([cx + 6, cy + 3], [cx + 106, cy + 3]) // from its middle (6 px a pixel), by hand
     await vi.waitFor(() => {
       expect((saved()?.x ?? 0) > 0).toBe(true)
@@ -618,12 +619,12 @@ describe('template', () => {
     const { ws } = await start()
     await page.getByRole('button', { name: 'Modèle' }).click()
     await userEvent.upload(page.getByLabelText('Choisir un modèle'), await png())
-    const r = board().getBoundingClientRect()
-    click(r.left + r.width / 2, r.top + r.height / 2 + 200) // off it: lays it, paints nothing
+    const bounds = board().getBoundingClientRect()
+    click(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2 + 200) // off it: lays it, paints nothing
     await announced('Modèle posé en -1, 0')
     await expect.element(page.getByRole('region', { name: 'Modèle' })).not.toBeInTheDocument()
     expect(ws.sent).toEqual([])
-    click(r.left + r.width / 2, r.top + r.height / 2)
+    click(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
     expect(ws.sent).toHaveLength(1) // laid: clicks paint again
     const edit = () => page.getByRole('button', { name: 'Modèle' }).click()
     await edit()
@@ -681,8 +682,8 @@ describe('template', () => {
     await page.getByRole('button', { name: 'Suivre le modèle' }).click()
     await announced('Un clic pose la couleur du modèle')
     await expect.element(page.getByRole('button', { name: 'Suivre le modèle' })).toHaveAttribute('aria-pressed', 'true')
-    const r = board().getBoundingClientRect()
-    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2]
+    const bounds = board().getBoundingClientRect()
+    const [cx, cy] = [bounds.left + bounds.width / 2, bounds.top + bounds.height / 2]
     click(cx, cy) // 0, 0: the template's red pixel
     await announced('Rouge posé en 0, 0 (modèle)')
     click(cx, cy + 100) // off the template
@@ -720,9 +721,12 @@ describe('targeted pixel history', () => {
   test('shown on hover, reloaded when the pixel changes', async () => {
     const { ws } = await start()
     info = { c: 5, changes: 2, lastChange: Date.now() - 5000, by: 'Minou' }
-    const r = board().getBoundingClientRect()
+    const bounds = board().getBoundingClientRect()
     board().dispatchEvent(
-      new PointerEvent('pointermove', { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }),
+      new PointerEvent('pointermove', {
+        clientX: bounds.left + bounds.width / 2,
+        clientY: bounds.top + bounds.height / 2,
+      }),
     )
     await expect.element(page.getByText('il y a 5\u00A0s par Minou')).toBeVisible()
     expect(fields()).toEqual([0, 0])
@@ -738,9 +742,12 @@ describe('targeted pixel history', () => {
   test('names the colour of the pixel', async () => {
     await start()
     info = { c: 5, changes: 1, lastChange: Date.now() }
-    const r = board().getBoundingClientRect()
+    const bounds = board().getBoundingClientRect()
     board().dispatchEvent(
-      new PointerEvent('pointermove', { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }),
+      new PointerEvent('pointermove', {
+        clientX: bounds.left + bounds.width / 2,
+        clientY: bounds.top + bounds.height / 2,
+      }),
     )
     await expect.element(page.getByText('Noir', { exact: true })).toBeVisible()
   })
@@ -749,10 +756,10 @@ describe('targeted pixel history', () => {
     await start()
     board().dispatchEvent(new PointerEvent('pointermove', { clientX: 5, clientY: 5 }))
     board().dispatchEvent(new PointerEvent('pointerleave')) // left before loading
-    await new Promise((r) => setTimeout(r, 300))
+    await new Promise((resolve) => setTimeout(resolve, 300))
     vi.mocked(fetch).mockImplementation(() => Promise.reject(new Error('panne')))
     board().dispatchEvent(new PointerEvent('pointermove', { clientX: 50, clientY: 50 }))
-    await new Promise((r) => setTimeout(r, 300))
+    await new Promise((resolve) => setTimeout(resolve, 300))
     await expect.element(page.getByText(/peint/)).not.toBeInTheDocument()
   })
 })
@@ -890,7 +897,7 @@ describe('loading', () => {
     await expect.element(page.getByRole('heading', { name: 'Petit souci technique' }), { timeout: 4000 }).toBeVisible()
     await expect.element(page.getByText('Chargement…')).not.toBeInTheDocument()
     await expect.element(page.getByRole('button', { name: 'Zoomer', exact: true })).not.toBeInTheDocument()
-    for (const k of ['ArrowUp', 'Enter', '+', '-', '0', 'g', 'c', 'Escape']) press(k)
+    for (const key of ['ArrowUp', 'Enter', '+', '-', '0', 'g', 'c', 'Escape']) press(key)
     fail = false
     await expect.element(page.getByRole('button', { name: 'Zoomer' }), { timeout: 3000 }).toBeVisible()
     await expect.element(page.getByRole('alert')).not.toBeInTheDocument()

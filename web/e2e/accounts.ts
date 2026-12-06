@@ -28,14 +28,14 @@ export type PixelInfo = { x: number; y: number; c: number; changes: number }
 export async function whitePixel(request: APIRequestContext): Promise<PixelInfo> {
   for (;;) {
     const [x, y] = [0, 0].map(() => Math.floor(Math.random() * 61) - 30)
-    const res = await request.get(`/api/pixels/${String(x)}/${String(y)}`)
-    const info = (await res.json()) as PixelInfo
+    const response = await request.get(`/api/pixels/${String(x)}/${String(y)}`)
+    const info = (await response.json()) as PixelInfo
     if (info.c === 0) return info
   }
 }
 
-const resp = (c: string[]) =>
-  `*${String(c.length)}\r\n${c.map((a) => `$${String(Buffer.byteLength(a))}\r\n${a}\r\n`).join('')}`
+const bulk = (value: string) => `$${String(Buffer.byteLength(value))}\r\n${value}\r\n`
+const resp = (c: string[]) => `*${String(c.length)}\r\n${c.map(bulk).join('')}`
 
 /** Sends commands to the test Redis over its plain-text protocol; rejects on any error reply. */
 function redis(cmds: string[][]): Promise<void> {
@@ -44,7 +44,7 @@ function redis(cmds: string[][]): Promise<void> {
     const sock = createConnection(6379, 'localhost', () => {
       sock.end([['SELECT', '14'], ...cmds].map(resp).join(''))
     })
-    sock.on('data', (d) => (out += d.toString()))
+    sock.on('data', (chunk) => (out += chunk.toString()))
     sock.on('error', reject)
     sock.on('close', () => {
       if (/(^|\r\n)-/.test(out)) reject(new Error(`redis: ${out}`))

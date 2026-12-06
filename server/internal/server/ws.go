@@ -17,11 +17,7 @@ import (
 // the user is read once, at connection: the front reconnects after signing in or out.
 func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
-	key, user, canPaint := ip, "", true
-	if s.auth() {
-		u, ok := s.user(r)
-		key, user, canPaint = "u:"+u.ID, u.ID, ok && u.Pseudo != ""
-	}
+	visitor, user, canPaint := s.visitor(r, ip)
 	if !s.conns.acquire(ip) {
 		http.Error(w, "too many connections", http.StatusTooManyRequests)
 		return
@@ -41,16 +37,12 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	visitor := ip
-	if user != "" {
-		visitor = "u:" + user
-	}
 	_ = s.store.Visit(ctx, visitor, s.now().UnixMilli()) // best effort: a lost count is not worth a lost connection
 	send := s.hub.subscribe(visitor)
 	defer s.hub.unsubscribe(send)
 	go s.writeLoop(ctx, conn, send)
 	if canPaint && user != "" {
-		s.sendQuota(s.quotas.get(key), send)
+		s.sendQuota(s.quotas.get(visitor), send)
 	}
 
 	flood := rate.NewLimiter(10, 20) // messages per second: beyond that, the connection is closed
@@ -64,9 +56,22 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if p, ok := board.ParsePixel(data); ok && canPaint {
-			s.place(ctx, key, user, p, send)
+			s.place(ctx, visitor, user, p, send)
 		}
 	}
+}
+
+// visitor is who a connection counts as (quota, online, daily visitors): the account if signed in, the IP
+// otherwise; user is the account id ("" if anonymous). With sign-in on, painting needs an account with a pseudo.
+func (s *Server) visitor(r *http.Request, ip string) (visitor, user string, canPaint bool) {
+	if !s.auth() {
+		return ip, "", true
+	}
+	u, ok := s.user(r)
+	if !ok {
+		return ip, "", false
+	}
+	return "u:" + u.ID, u.ID, u.Pseudo != ""
 }
 
 // writeLoop sends messages to the client and pings it. A write or ping slower than writeTimeout

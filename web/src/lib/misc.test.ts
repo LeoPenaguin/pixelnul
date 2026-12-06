@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { deleteAccount, fetchConfig, fetchMe, fetchPixelInfo, savePseudo, signOut } from './api'
 import { colorName } from './colors'
 import { validPseudo } from './pseudo'
-import { colorShares, paintedShare, pct } from './stats'
+import { colorShares, paintedShare, percentLabel } from './stats'
 import { quotaAt } from './quota'
 import { loadSettings, saveSettings } from './settings'
 import { ago } from './time'
@@ -38,9 +38,9 @@ test('the API returns the server JSON and fails on an HTTP error', async () => {
   const fetch = vi.fn(() => Promise.resolve(Response.json({ x: 1 })))
   vi.stubGlobal('fetch', fetch)
   await expect(fetchConfig()).resolves.toEqual({ x: 1 })
-  expect(fetch).toHaveBeenCalledWith('/api/config')
+  expect(fetch).toHaveBeenCalledWith('/api/config', undefined)
   await expect(fetchPixelInfo(-3, 4)).resolves.toEqual({ x: 1 })
-  expect(fetch).toHaveBeenLastCalledWith('/api/pixels/-3/4')
+  expect(fetch).toHaveBeenLastCalledWith('/api/pixels/-3/4', undefined)
 
   fetch.mockImplementation(() => Promise.resolve(new Response('', { status: 500 })))
   await expect(fetchConfig()).rejects.toThrow('/api/config : 500')
@@ -103,8 +103,8 @@ test('stats: painted share, colour shares, hour labels, percentages', () => {
     { c: 3, count: 3, share: 0.75 },
     { c: 1, count: 1, share: 0.25 },
   ])
-  expect(pct(0.004)).toBe('1 %')
-  expect(pct(0.366)).toBe('37 %')
+  expect(percentLabel(0.004)).toBe('1 %')
+  expect(percentLabel(0.366)).toBe('37 %')
 })
 
 test('validPseudo: the server rule', () => {

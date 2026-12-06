@@ -33,7 +33,7 @@ const reportsKey = "reports" // hash: report id → Report as JSON
 
 // AddReport stores a report until a moderator dismisses it.
 // ponytail: the cap is checked then written, not atomically: a burst may exceed it by a few.
-func (s *Store) AddReport(ctx context.Context, r *Report) error {
+func (s *Store) AddReport(ctx context.Context, report *Report) error {
 	n, err := s.rdb.HLen(ctx, reportsKey).Result()
 	if err != nil {
 		return err
@@ -41,8 +41,8 @@ func (s *Store) AddReport(ctx context.Context, r *Report) error {
 	if n >= MaxReports {
 		return ErrTooManyReports
 	}
-	b, _ := json.Marshal(r)
-	return s.rdb.HSet(ctx, reportsKey, r.ID, b).Err()
+	b, _ := json.Marshal(report)
+	return s.rdb.HSet(ctx, reportsKey, report.ID, b).Err()
 }
 
 // Reports returns the pending reports, newest first.

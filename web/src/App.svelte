@@ -36,31 +36,23 @@
   import { plural } from './lib/format'
   import { downloadBoard } from './lib/download'
   import type { Point, Rect } from './lib/engine/camera'
-  import { World, type Box } from './lib/engine/world'
+  import type { Box } from './lib/engine/camera'
+  import { World } from './lib/engine/world'
   import { shortcut, type Action } from './lib/keyboard'
   import { Live } from './lib/live'
   import { quotaAt } from './lib/quota'
   import { loadSettings, saveSettings } from './lib/settings'
   import welcomeUrl from './assets/welcome.png' // tools/pixeltext.py, see docs/04-features.md
-  import { fillZones, layPicture, readImage, type Picture } from './lib/stamp'
-  import { unscale } from './lib/unscale'
-  import {
-    loadTemplate,
-    pixelate,
-    onBoard,
-    saveTemplate,
-    shareTemplate,
-    sharedPlace,
-    templateColor,
-    type Template,
-    type TemplateChange,
-  } from './lib/template'
+  import { readImage } from './lib/picture'
+  import { fillZones, layPicture } from './lib/stamp'
+  import { templateColor } from './lib/template'
+  import { TemplateTool } from './templateTool.svelte'
 
   const RETRY_MS = 2000 // server unreachable on load: retry
   // A failure shorter than this (a retry that works, a connection dropped while the phone was asleep) shows no error.
   const DOWN_DELAY_MS = 3000
   const INFO_DELAY_MS = 200 // a pixel's history loads after a short pause on it
-  const TEMPLATE_WIDTH = 100 // board pixels: a new template's width at most (a photo is thousands wide)
+  const ZOOM_STEP = 1.5 // per press of a zoom button or key
 
   let canvas: HTMLCanvasElement
   let minimap: HTMLCanvasElement
@@ -78,7 +70,7 @@
   let world: World | undefined
   let live: Live | undefined
 
-  let cfg = $state<Config>()
+  let config = $state<Config>()
   let user = $state<User | null>(null) // signed-in user (sign-in on only)
   let paletteOpen = $state(false)
   let settings = $state(loadSettings())
@@ -91,18 +83,22 @@
   let down = $state(0) // when the server became unreachable on load (retried every RETRY_MS); 0: reachable
   let message = $state('') // screen reader announcement
   let selection = $state<{ rects: Rect[]; corner: Point | null } | null>(null) // moderation: zones to paint over
-  // The player's template, and the image it was made from: resizing starts from it (after a reload, from the template).
-  let template = $state.raw<(Template & { source: Picture }) | null>(null)
-  let templateOpen = $state(false)
-  let dragged = $state.raw<Box | null>(null) // the template while dragged on the board: its bar follows
-  let half = { w: 0, h: 0 } // half the world's size, once the configuration loads
+  const tool = new TemplateTool({
+    half: () => half,
+    colors: () => colors,
+    center: () => center,
+    announce,
+    reveal: revealBox,
+  })
+  const template = $derived(tool.template)
+  let half: Point = { x: 0, y: 0 } // half the world's size, once the configuration loads
 
-  let colors: string[] = [] // flattened palette, filled when the configuration loads
-  const limits = $derived(cfg?.quota.refillMs ? cfg.quota : null)
+  let colors = $state.raw<string[]>([]) // flattened palette, filled when the configuration loads
+  const limits = $derived(config?.quota.refillMs ? config.quota : null)
   const shownInfo = $derived(info && isHovered(info) ? info : null)
   const shownColor = $derived(shownInfo ? colors[shownInfo.c] : null)
   const wanted = $derived(template && templateColor(template, hover ?? center))
-  const providers = $derived(cfg?.auth ?? []) // sign-in services; none: anyone paints
+  const providers = $derived(config?.auth ?? []) // sign-in services; none: anyone paints
   const auth = $derived(providers.length > 0)
   const needsAccount = $derived(auth && !user?.pseudo) // sign-in on: painting needs a pseudo
   const canPaint = $derived(
@@ -116,17 +112,17 @@
     world?.setGrid(on)
   })
   $effect(() => {
-    const t = template // read first, as above
-    world?.setTemplate(t && !t.hidden ? t : null)
+    const current = template // read first, as above
+    world?.setTemplate(current && !current.hidden ? current : null)
   })
   $effect(() => {
-    const v = canPaint // read first: `world?.` would skip it, and the effect would never re-run
-    world?.setCanPaint(v)
+    const paintable = canPaint // read first: `world?.` would skip it, and the effect would never re-run
+    world?.setCanPaint(paintable)
   })
 
-  /** Is p the currently targeted pixel? */
-  function isHovered(p: Point) {
-    return hover !== null && hover.x === p.x && hover.y === p.y
+  /** Is this the currently targeted pixel? */
+  function isHovered(point: Point) {
+    return hover !== null && hover.x === point.x && hover.y === point.y
   }
 
   function announce(text: string) {
@@ -172,12 +168,12 @@
     }
     if (limits) {
       now = Date.now()
-      const q = quotaAt(limits, quota, now)
-      if (q.available < 1) {
-        announce(`Plus de pixel disponible, prochain dans ${String(q.nextIn)} secondes`)
+      const current = quotaAt(limits, quota, now)
+      if (current.available < 1) {
+        announce(`Plus de pixel disponible, prochain dans ${String(current.nextIn)} secondes`)
         return
       }
-      quota = { n: q.tokens - 1, at: now } // optimistic, corrected by the server's answer
+      quota = { n: current.tokens - 1, at: now } // optimistic, corrected by the server's answer
     }
     // Following the template: its colour where it covers the pixel (always a palette colour), the picked one elsewhere.
     const want = settings.follow && template ? templateColor(template, { x, y }) : null
@@ -228,97 +224,28 @@
     world?.setSelecting(false)
   }
 
+  /** Moderation: paints the zones over in colour c, dropping each one from the board once filled. */
+  function fillSelection(rects: Rect[], c: number) {
+    return fillZones(rects, c, (left) => world?.setRects(left))
+  }
+
   /** Moderation: lays the welcome image (the cat and « Salut ! ») back on 0, 0, where the view opens. */
   async function layWelcome() {
-    const img = await readImage(await (await fetch(welcomeUrl)).blob())
-    const refusal = await layPicture(img, 0, 0, half, colors)
+    const image = await readImage(await (await fetch(welcomeUrl)).blob())
+    const refusal = await layPicture(image, { x: 0, y: 0 }, half, colors)
     if (!refusal) world?.jumpTo(0, 0)
     return refusal
   }
 
-  /** Every change goes through here: the template stays on the board (arrows, typed position, resizing, shared file). */
-  function setTemplate(t: (Template & { source: Picture }) | null) {
-    template = t && { ...t, ...onBoard(t.x, t.y, t.picture.width, t.picture.height, half.w, half.h) }
-    saveTemplate(template)
-  }
-
-  /** A new template, from any image: in palette colours, centred on the view, to be placed. Blown-up pixel art is
-   *  brought back to its own pixels and kept at that size (up to the board's width); anything else is sized down. */
-  async function importTemplate(file: File) {
-    let image
-    try {
-      image = await readImage(file)
-    } catch {
-      return 'Image illisible'
-    }
-    const unscaled = unscale(image)
-    const source = unscaled ?? image
-    const shared = sharedPlace(file.name) // shared by another player: laid where they laid it
-    const width = shared?.width ?? Math.min(source.width, unscaled ? 2 * half.w : TEMPLATE_WIDTH)
-    const picture = pixelate(source, Math.min(width, 2 * half.w), colors)
-    const { x, y } = shared ?? { x: center.x - (picture.width >> 1), y: center.y - (picture.height >> 1) }
-    setTemplate({ source, picture, x, y, placing: true, hidden: false })
-    const size = `${String(picture.width)} × ${String(picture.height)}`
-    announce(
-      shared
-        ? `Modèle partagé placé en ${String(x)}, ${String(y)}`
-        : unscaled
-          ? `Pixel art de ${size} pixels détecté : place-le sur la toile`
-          : 'Modèle ajouté : place-le sur la toile',
-    )
-    return null
-  }
-
-  function changeTemplate({ width, ...change }: TemplateChange) {
-    const t = template as Template & { source: Picture } // the bar only changes the template it shows
-    const resized = width && width !== t.picture.width
-    const picture = resized ? pixelate(t.source, Math.min(width, 2 * half.w), colors) : t.picture
-    setTemplate({ ...t, ...change, picture })
-    if (resized) announce(`Modèle de ${String(picture.width)} × ${String(picture.height)} pixels`)
-    if (change.placing === false) announce(`Modèle posé en ${String(t.x)}, ${String(t.y)}`)
-  }
-
-  /** Opens the template bar: with a template, shown, back to being placed by hand, and brought into view. */
-  function openTemplate() {
-    templateOpen = true
-    if (!template) return
-    setTemplate({ ...template, placing: true, hidden: false })
-    const { x, y, picture } = template
-    // Wherever it is on the board, it comes into view, between the bar (once drawn) and the bottom toolbar.
+  /** Brings a box into view, between the template bar (once drawn) and the bottom toolbar. */
+  function revealBox(box: Box) {
     void tick().then(() => {
       const [bar] = document.querySelectorAll<HTMLElement>('.bar') // its layout box: it is still dropping in
       const [bottomBar] = document.querySelectorAll<HTMLElement>('.toolbar')
       const top = bar.offsetTop + bar.offsetHeight
       const bottom = innerHeight - bottomBar.getBoundingClientRect().top // fixed to the bottom: offsetTop says 0
-      world?.showBox({ x, y, w: picture.width, h: picture.height }, top, bottom)
+      world?.showBox(box, top, bottom)
     })
-  }
-
-  /** Closes the template bar (the cross, Escape, Enter, a click off the template): changes apply as they are made, it
-   *  only lays the template where it is. */
-  function closeTemplate() {
-    if (template?.placing) changeTemplate({ placing: false })
-    templateOpen = false
-  }
-
-  /** « Supprimer »: no template, the bar offers to pick another image. */
-  function removeTemplate() {
-    setTemplate(null) // the bar stays, back to picking an image
-    announce('Modèle supprimé')
-  }
-
-  /** The eye (or M): hides or shows the laid template; not while it is being edited. */
-  function toggleTemplate() {
-    if (!template || templateOpen) return
-    setTemplate({ ...template, hidden: !template.hidden })
-    announce(template.hidden ? 'Modèle masqué' : 'Modèle affiché')
-  }
-
-  /** Placing: the arrows move the template instead of the cursor. */
-  function nudgeTemplate(t: Template, dx: number, dy: number) {
-    changeTemplate({ x: t.x + dx, y: t.y + dy })
-    const { x, y } = template as Template // where it went: the board's edge stops it
-    announce(`Modèle en ${String(x)}, ${String(y)}`)
   }
 
   /** The flag: the next click on the board picks the drawing to report; again: gives up. */
@@ -329,127 +256,115 @@
     canvas.focus()
   }
 
-  function report(p: Point) {
+  function report(point: Point) {
     aiming = false
-    reportDialog?.open(p)
+    reportDialog?.open(point)
   }
 
-  function run(a: Action) {
-    switch (a.type) {
-      case 'move':
-        if (template?.placing) nudgeTemplate(template, a.dx, a.dy)
-        else moveCursor(a.dx, a.dy)
-        break
-      case 'place':
-        if (template?.placing)
-          closeTemplate() // lays it, like a click off it
-        else if (!world?.hover)
-          moveCursor(0, 0) // first press: shows the cursor
-        else if (selection) world.mark(world.hover)
-        else if (aiming) report(world.hover)
-        else place(world.hover.x, world.hover.y)
-        break
-      case 'zoomIn':
-        world?.zoomBy(1.5)
-        break
-      case 'zoomOut':
-        world?.zoomBy(1 / 1.5)
-        break
-      case 'recenter':
-        world?.recenter()
-        break
-      case 'grid':
-        settings.grid = !settings.grid
-        break
-      case 'night':
-        settings.night = !settings.night
-        break
-      case 'palette':
-        void toolbar?.toggle()
-        break
-      case 'template':
-        if (template || templateOpen) toggleTemplate()
-        else openTemplate() // no template yet: M opens the tool to pick one
-        break
-      case 'help':
-        help.open()
-        break
-      case 'escape':
-        toolbar?.close()
-        if (world?.corner)
-          world.setRects(world.rects) // drops the pending corner
-        else if (selection) stopSelecting()
-        else {
-          aiming = false
-          closeTemplate()
-        }
-        break
+  /** What each shortcut does (the navigation buttons go through here too). */
+  const ACTIONS: Record<Exclude<Action['type'], 'move'>, () => void> = {
+    place: press,
+    zoomIn: () => world?.zoomBy(ZOOM_STEP),
+    zoomOut: () => world?.zoomBy(1 / ZOOM_STEP),
+    recenter: () => world?.recenter(),
+    grid: () => (settings.grid = !settings.grid),
+    night: () => (settings.night = !settings.night),
+    palette: () => void toolbar?.toggle(),
+    template: () => tool.key(),
+    help: () => help.open(),
+    escape,
+  }
+
+  function run(action: Action) {
+    if (action.type !== 'move') ACTIONS[action.type]()
+    else if (template?.placing) tool.nudge(action.dx, action.dy)
+    else moveCursor(action.dx, action.dy)
+  }
+
+  /** Enter or Space on the board. */
+  function press() {
+    if (template?.placing)
+      tool.close() // lays it, like a click off it
+    else if (!world?.hover)
+      moveCursor(0, 0) // first press: shows the cursor
+    else if (selection) world.mark(world.hover)
+    else if (aiming) report(world.hover)
+    else place(world.hover.x, world.hover.y)
+  }
+
+  /** Escape: undoes the innermost thing going on. */
+  function escape() {
+    toolbar?.close()
+    if (world?.corner)
+      world.setRects(world.rects) // drops the pending corner
+    else if (selection) stopSelecting()
+    else {
+      aiming = false
+      tool.close()
     }
   }
 
-  function keydown(e: KeyboardEvent) {
+  function keydown(event: KeyboardEvent) {
     // Typing coordinates, key already handled (palette) or a dialog open (it handles Escape): leave it.
-    if (e.target instanceof HTMLInputElement || e.defaultPrevented || document.querySelector('[role=dialog]')) return
-    const a = shortcut(e, e.target === canvas || e.target === document.body)
-    if (!a) return
-    e.preventDefault()
+    if (event.target instanceof HTMLInputElement || event.defaultPrevented || document.querySelector('[role=dialog]'))
+      return
+    const action = shortcut(event, event.target === canvas || event.target === document.body)
+    if (!action) return
+    event.preventDefault()
     // The arrows move the board's cursor from anywhere: the board takes the focus, so Enter then paints instead of
     // pressing the button clicked last.
-    if (a.type === 'move') canvas.focus()
-    run(a)
+    if (action.type === 'move') canvas.focus()
+    run(action)
   }
 
   async function init() {
     try {
       // /api/me answers null when signed out, or when sign-in is off.
-      const [conf, me] = await Promise.all([fetchConfig(), fetchMe()])
+      const [loadedConfig, me] = await Promise.all([fetchConfig(), fetchMe()])
       down = 0
-      cfg = conf
-      colors = conf.palette.flat()
-      half = { w: conf.worldWidth / 2, h: conf.worldHeight / 2 }
-      quota = { n: conf.quota.burst, at: Date.now() }
+      config = loadedConfig
+      colors = loadedConfig.palette.flat()
+      half = { x: loadedConfig.worldWidth / 2, y: loadedConfig.worldHeight / 2 }
+      quota = { n: loadedConfig.quota.burst, at: Date.now() }
       user = me
       if (me && !me.pseudo) setTimeout(() => accountDialog.open()) // first sign-in: choose a pseudo
-      const w = new World(canvas, conf)
-      w.setGrid(settings.grid)
-      world = w
-      w.onHover = (p) => {
-        hover = p
+      const newWorld = new World(canvas, loadedConfig)
+      newWorld.setGrid(settings.grid)
+      world = newWorld
+      newWorld.onHover = (point) => {
+        hover = point
         loadInfo()
       }
-      w.onPlace = (x, y) => {
+      newWorld.onPlace = (x, y) => {
         paletteOpen = false // a click on the board closes the palette
         if (aiming) report({ x, y })
         else if (template?.placing)
-          closeTemplate() // a click off it lays it, like leaving a selection
+          tool.close() // a click off it lays it, like leaving a selection
         else place(x, y)
       }
-      w.onSelect = () => {
-        if (selection) selection = { rects: w.rects, corner: w.corner }
+      newWorld.onSelect = () => {
+        if (selection) selection = { rects: newWorld.rects, corner: newWorld.corner }
       }
-      w.onView = (p) => {
-        if (p.x !== center.x || p.y !== center.y) center = p
+      newWorld.onView = (point) => {
+        if (point.x !== center.x || point.y !== center.y) center = point
       }
-      w.onTemplateChange = (x, y, width) => {
-        changeTemplate({ x, y, width })
+      newWorld.onTemplateChange = (x, y, width) => {
+        tool.change({ x, y, width })
       }
-      w.onTemplateDrag = (box) => (dragged = box)
-      w.setMinimap(minimap)
-      void loadTemplate(colors).then((t) => {
-        if (!t) return
-        template = { ...t, placing: false, source: t.picture } // left while placing: laid where it was
-      })
+      newWorld.onTemplateDrag = (box) => (tool.dragged = box)
+      newWorld.setMinimap(minimap)
+      void tool.load()
       live = new Live({
         onOpen: () => {
           lost = 0
-          w.reload() // pixels may have been missed while disconnected
+          newWorld.reload() // pixels may have been missed while disconnected
         },
         onClose: () => (lost ||= Date.now()), // kept across retries: the time of the first one
         onPixel: (x, y, c) => {
-          w.setPixel(x, y, c)
+          newWorld.setPixel(x, y, c)
           if (isHovered({ x, y })) loadInfo() // the targeted pixel just changed
         },
-        onQuota: (n) => (quota = { n, at: Date.now() }),
+        onQuota: (tokens) => (quota = { n: tokens, at: Date.now() }),
       })
       live.connect()
     } catch {
@@ -459,8 +374,8 @@
   }
 
   /** Safari pinches the whole page whatever touch-action says: only the board zooms (it handles its own pinch). */
-  function gesturestart(e: Event) {
-    if (e.target !== canvas) e.preventDefault()
+  function gesturestart(event: Event) {
+    if (event.target !== canvas) event.preventDefault()
   }
 
   onMount(() => {
@@ -498,7 +413,7 @@
 
 <!-- Visual duplicate of the view, mouse-only: hidden from screen readers. Always rendered so it
      is bound before the engine starts. -->
-<canvas class="panel minimap" bind:this={minimap} hidden={!cfg} aria-hidden="true"></canvas>
+<canvas class="panel minimap" bind:this={minimap} hidden={!config} aria-hidden="true"></canvas>
 <HelpDialog bind:this={help} />
 <AboutDialog bind:this={about} onwelcome={() => welcome.open(user?.pseudo ?? '')} />
 <AccountDialog
@@ -516,7 +431,7 @@
      once it lasts: until then, and while the page loads, a plain loading notice. -->
 {#if (down || lost) && now - (down || lost) >= DOWN_DELAY_MS}
   <ServerDown />
-{:else if !cfg}
+{:else if !config}
   <p class="panel loading" role="status">Chargement…</p>
 {/if}
 
@@ -530,19 +445,15 @@
     onaccount={() => accountDialog.open()}
     onadmin={() => adminDialog?.open()}
   />
-  {#if cfg}
+  {#if config}
     <PixelPanel position={hover ?? center} info={shownInfo} color={shownColor} {now} {wanted} />
   {/if}
 </div>
 
 <!-- Controls only once the board is loaded: before that they would do nothing. -->
-{#if cfg}
-  {@const conf = cfg}
-  <StatsDialog
-    bind:this={statsDialog}
-    colors={conf.palette.flat()}
-    onjump={(x: number, y: number) => world?.jumpTo(x, y)}
-  />
+{#if config}
+  {@const loadedConfig = config}
+  <StatsDialog bind:this={statsDialog} {colors} onjump={(x: number, y: number) => world?.jumpTo(x, y)} />
   {#if user?.admin}
     <AdminDialog
       bind:this={adminDialog}
@@ -555,35 +466,32 @@
       onwelcome={layWelcome}
     />
     {#if selection}
-      {@const sel = selection}
+      {@const zones = selection}
       <SelectionBar
-        rects={sel.rects}
-        corner={sel.corner}
-        colorName={colorName(conf.palette.flat()[settings.color])}
-        onfill={() => fillZones(sel.rects, settings.color, (left) => world?.setRects(left))}
-        onerase={() => fillZones(sel.rects, 0, (left) => world?.setRects(left))}
+        rects={zones.rects}
+        corner={zones.corner}
+        colorName={colorName(colors[settings.color])}
+        onfill={() => fillSelection(zones.rects, settings.color)}
+        onerase={() => fillSelection(zones.rects, 0)}
         onclear={() => world?.setRects([])}
         ondone={stopSelecting}
       />
     {/if}
   {/if}
-  {#if templateOpen}
+  {#if tool.open}
     <TemplateBar
       {template}
-      {dragged}
-      onimport={importTemplate}
+      dragged={tool.dragged}
+      onimport={tool.importFile}
       onresize={(width: number) => {
-        changeTemplate({ width })
+        tool.change({ width })
       }}
       onmove={(x: number, y: number) => {
-        changeTemplate({ x, y })
+        tool.change({ x, y })
       }}
-      onshare={async () => {
-        const said = await shareTemplate(template as Template, location.origin)
-        if (said) announce(said)
-      }}
-      onremove={removeTemplate}
-      onclose={closeTemplate}
+      onshare={tool.share}
+      onremove={tool.remove}
+      onclose={tool.close}
     />
   {/if}
   {#if auth}
@@ -594,39 +502,36 @@
   {/if}
   <DownloadDialog
     bind:this={downloadDialog}
-    width={conf.worldWidth}
-    height={conf.worldHeight}
-    ondownload={(scale: number) => downloadBoard(conf, scale)}
+    width={loadedConfig.worldWidth}
+    height={loadedConfig.worldHeight}
+    ondownload={(scale: number) => downloadBoard(loadedConfig, scale)}
   />
   <NavControls
-    onzoomin={() => world?.zoomBy(1.5)}
-    onzoomout={() => world?.zoomBy(1 / 1.5)}
-    onrecenter={() => world?.recenter()}
+    onzoomin={() => run({ type: 'zoomIn' })}
+    onzoomout={() => run({ type: 'zoomOut' })}
+    onrecenter={() => run({ type: 'recenter' })}
     grid={settings.grid}
-    ongrid={() => (settings.grid = !settings.grid)}
+    ongrid={() => run({ type: 'grid' })}
     night={settings.night}
-    onnight={() => (settings.night = !settings.night)}
+    onnight={() => run({ type: 'night' })}
     ondownload={() => downloadDialog?.open()}
-    onhelp={() => help.open()}
+    onhelp={() => run({ type: 'help' })}
     onreport={auth ? toggleAiming : undefined}
     {aiming}
     onbug={auth ? () => reportDialog?.open(center, true) : undefined}
   />
   <Toolbar
     bind:this={toolbar}
-    rows={cfg.palette}
+    rows={config.palette}
     bind:color={settings.color}
     bind:open={paletteOpen}
     quota={needsAccount ? null : limits}
     snapshot={quota}
     {now}
-    template={templateOpen}
-    ontemplate={() => {
-      if (templateOpen) closeTemplate()
-      else openTemplate()
-    }}
+    template={tool.open}
+    ontemplate={tool.toggleBar}
     hidden={template?.hidden}
-    onhide={template ? toggleTemplate : undefined}
+    onhide={template ? tool.toggle : undefined}
     follow={settings.follow}
     onfollow={template
       ? () => {
@@ -636,61 +541,3 @@
       : undefined}
   />
 {/if}
-
-<style>
-  .world {
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    cursor: pointer;
-    touch-action: none;
-  }
-  /* Night: the board only, dimmed rather than recoloured. Index 0 is both "never painted" and "painted white", so
-     darkening it alone would also darken every white drawing; dimming keeps the drawings as they are, softer. */
-  .night {
-    filter: brightness(0.55);
-  }
-  .world:focus-visible {
-    outline: var(--stroke) solid var(--focus);
-    outline-offset: -3px;
-  }
-  .top-left {
-    position: fixed;
-    top: 12px;
-    left: 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-  .loading {
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    margin: 0;
-    padding: 12px 16px;
-  }
-  .minimap {
-    top: 12px;
-    right: 12px;
-    width: 160px;
-    height: 160px;
-    cursor: pointer;
-    touch-action: none;
-  }
-  /* Small touch screens: the board is already small, the minimap would only cover it (pinch and drag instead). */
-  @media (pointer: coarse) and (max-width: 640px) {
-    .minimap {
-      display: none;
-    }
-  }
-  @media (max-width: 480px) {
-    /* Below the top-left column, which takes most of the width. */
-    .minimap {
-      top: 160px;
-      width: 96px;
-      height: 96px;
-    }
-  }
-</style>

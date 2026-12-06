@@ -128,17 +128,17 @@ func (s *Store) SessionUser(ctx context.Context, tok string) (User, bool, error)
 	if err != nil {
 		return User{}, false, err
 	}
-	h, err := s.rdb.HGetAll(ctx, "user:"+id).Result()
-	if err != nil || len(h) == 0 {
+	fields, err := s.rdb.HGetAll(ctx, "user:"+id).Result()
+	if err != nil || len(fields) == 0 {
 		return User{}, false, err
 	}
-	u := User{ID: id, Pseudo: h["pseudo"], Banned: h["banned"] != ""}
+	user := User{ID: id, Pseudo: fields["pseudo"], Banned: fields["banned"] != ""}
 	for _, p := range Providers {
-		if h[p] != "" {
-			u.Provider = p
+		if fields[p] != "" {
+			user.Provider = p
 		}
 	}
-	return u, true, nil
+	return user, true, nil
 }
 
 // KEYS: pseudo:{pkey}. ARGV: "1" to ban, "" to lift the ban, then Providers. Returns 0 (no such pseudo) or 1.

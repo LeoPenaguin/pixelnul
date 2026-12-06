@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { context2d } from './engine/canvas'
-import { readImage, type Picture } from './stamp'
+import { readImage, type Picture } from './picture'
 import { cellStarts, component, detectGrid, downscale, edgeProfile, fundamental, unscale } from './unscale'
 
 const COLORS = [
@@ -14,17 +14,20 @@ const COLORS = [
 
 /** A size × size sprite of random colours from COLORS (some transparent), the same for a given seed. */
 function sprite(size: number, seed = 1): Picture {
-  let s = seed
-  const rand = () => (s = (s * 16807) % 2147483647) / 2147483647
+  let state = seed
+  const rand = () => {
+    state = (state * 16807) % 2147483647
+    return state / 2147483647
+  }
   const data = new Uint8ClampedArray(size * size * 4)
   for (let i = 0; i < size * size; i++) data.set(COLORS[Math.floor(rand() * COLORS.length)], i * 4)
   return { data, width: size, height: size }
 }
 
 /** The picture drawn at width × height, smoothed or not (as an editor or a browser would blow it up). */
-function blowUp(p: Picture, width: number, height: number, smooth: boolean): Picture {
-  const from = new OffscreenCanvas(p.width, p.height)
-  context2d(from).putImageData(new ImageData(new Uint8ClampedArray(p.data), p.width, p.height), 0, 0)
+function blowUp(picture: Picture, width: number, height: number, smooth: boolean): Picture {
+  const from = new OffscreenCanvas(picture.width, picture.height)
+  context2d(from).putImageData(new ImageData(new Uint8ClampedArray(picture.data), picture.width, picture.height), 0, 0)
   const ctx = context2d(new OffscreenCanvas(width, height))
   ctx.imageSmoothingEnabled = smooth
   ctx.drawImage(from, 0, 0, width, height)
@@ -32,13 +35,13 @@ function blowUp(p: Picture, width: number, height: number, smooth: boolean): Pic
 }
 
 /** The picture saved as a JPEG and read back: blurred edges, noisy colours, no transparency (on white). */
-async function jpeg(p: Picture) {
-  const canvas = new OffscreenCanvas(p.width, p.height)
+async function jpeg(picture: Picture) {
+  const canvas = new OffscreenCanvas(picture.width, picture.height)
   const ctx = context2d(canvas)
   ctx.fillStyle = '#FFFFFF'
-  ctx.fillRect(0, 0, p.width, p.height)
-  const from = new OffscreenCanvas(p.width, p.height)
-  context2d(from).putImageData(new ImageData(new Uint8ClampedArray(p.data), p.width, p.height), 0, 0)
+  ctx.fillRect(0, 0, picture.width, picture.height)
+  const from = new OffscreenCanvas(picture.width, picture.height)
+  context2d(from).putImageData(new ImageData(new Uint8ClampedArray(picture.data), picture.width, picture.height), 0, 0)
   ctx.drawImage(from, 0, 0)
   return readImage(await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 }))
 }
@@ -47,33 +50,33 @@ async function jpeg(p: Picture) {
 function likeness(got: Picture, want: Picture, tolerance = 0) {
   let same = 0
   for (let i = 0; i < want.width * want.height; i++) {
-    const [a, b] = [got.data.subarray(i * 4, i * 4 + 4), want.data.subarray(i * 4, i * 4 + 4)]
-    const clear = a[3] === 0 && b[3] === 0
-    if (clear || [0, 1, 2, 3].every((ch) => Math.abs(a[ch] - b[ch]) <= tolerance)) same++
+    const [gotPixel, wantPixel] = [got.data.subarray(i * 4, i * 4 + 4), want.data.subarray(i * 4, i * 4 + 4)]
+    const clear = gotPixel[3] === 0 && wantPixel[3] === 0
+    if (clear || [0, 1, 2, 3].every((ch) => Math.abs(gotPixel[ch] - wantPixel[ch]) <= tolerance)) same++
   }
   return same / (want.width * want.height)
 }
 
 /** The same sprite with its transparent pixels on white, as a JPEG flattens it. */
-function onWhite(p: Picture): Picture {
-  const data = new Uint8ClampedArray(p.data)
+function onWhite(picture: Picture): Picture {
+  const data = new Uint8ClampedArray(picture.data)
   for (let i = 0; i < data.length; i += 4) if (!data[i + 3]) data.set([255, 255, 255, 255], i)
-  return { ...p, data }
+  return { ...picture, data }
 }
 
 describe('unscale', () => {
   test('brings a sprite blown up by a fractional factor back to its pixels', () => {
-    const s = sprite(64)
-    const got = unscale(blowUp(s, 2000, 2000, false))
+    const original = sprite(64)
+    const got = unscale(blowUp(original, 2000, 2000, false))
     expect(got && [got.width, got.height]).toEqual([64, 64])
-    expect(got && likeness(got, s)).toBe(1)
+    expect(got && likeness(got, original)).toBe(1)
   })
 
   test('brings a blown-up sprite back from a JPEG of it', async () => {
-    const s = sprite(40, 7)
-    const got = unscale(await jpeg(blowUp(s, 600, 600, false)))
+    const original = sprite(40, 7)
+    const got = unscale(await jpeg(blowUp(original, 600, 600, false)))
     expect(got && [got.width, got.height]).toEqual([40, 40])
-    expect(got && likeness(got, onWhite(s), 24)).toBeGreaterThan(0.98)
+    expect(got && likeness(got, onWhite(original), 24)).toBeGreaterThan(0.98)
   })
 
   test('finds the grid of a cropped sprite, cells cut at the edges included', () => {
@@ -98,15 +101,15 @@ describe('unscale', () => {
   })
 
   test('leaves photos alone', () => {
-    const w = 400
-    const data = new Uint8ClampedArray(w * w * 4)
-    let s = 9
-    for (let i = 0; i < w * w; i++) {
-      s = (s * 16807) % 2147483647
-      const [x, y] = [i % w, Math.floor(i / w)]
-      data.set([(x * 255) / w, (y * 255) / w, 128 + (s % 40), 255], i * 4)
+    const width = 400
+    const data = new Uint8ClampedArray(width * width * 4)
+    let state = 9
+    for (let i = 0; i < width * width; i++) {
+      state = (state * 16807) % 2147483647
+      const [x, y] = [i % width, Math.floor(i / width)]
+      data.set([(x * 255) / width, (y * 255) / width, 128 + (state % 40), 255], i * 4)
     }
-    expect(unscale({ data, width: w, height: w })).toBeNull()
+    expect(unscale({ data, width, height: width })).toBeNull()
   })
 
   test('leaves plain and tiny pictures alone', () => {
@@ -118,10 +121,11 @@ describe('unscale', () => {
 
 describe('detectGrid', () => {
   test('uses the found axis for one that shows no grid', () => {
-    const w = 160
-    const data = new Uint8ClampedArray(w * w * 4)
-    for (let i = 0; i < w * w; i++) data.set(Math.floor((i % w) / 8) % 2 ? [0, 0, 0, 255] : [255, 255, 255, 255], i * 4)
-    const grid = detectGrid({ data, width: w, height: w })
+    const width = 160
+    const data = new Uint8ClampedArray(width * width * 4)
+    for (let i = 0; i < width * width; i++)
+      data.set(Math.floor((i % width) / 8) % 2 ? [0, 0, 0, 255] : [255, 255, 255, 255], i * 4)
+    const grid = detectGrid({ data, width, height: width })
     expect(grid?.x.period).toBeCloseTo(8, 1)
     expect(grid?.y.period).toBeCloseTo(8, 1)
   })
@@ -129,13 +133,13 @@ describe('detectGrid', () => {
 
 describe('building blocks', () => {
   test('edgeProfile sums the colour changes where a cell would start', () => {
-    const p = {
+    const picture = {
       data: Uint8ClampedArray.from([0, 0, 0, 255, 10, 0, 0, 255, 10, 0, 0, 255, 0, 5, 0, 255]),
       width: 2,
       height: 2,
     }
-    expect([...edgeProfile(p, true)]).toEqual([0, 25])
-    expect([...edgeProfile(p, false)]).toEqual([0, 25])
+    expect([...edgeProfile(picture, true)]).toEqual([0, 25])
+    expect([...edgeProfile(picture, false)]).toEqual([0, 25])
   })
 
   test('component gives the share of the change on the grid and its offset', () => {
@@ -159,11 +163,12 @@ describe('building blocks', () => {
 
   test('downscale reads each cell away from its edges, transparent when most of it is', () => {
     // 3 px cells: the middle pixel decides; a cell of only half transparency stays opaque.
-    const w = 6
-    const data = new Uint8ClampedArray(w * 3 * 4)
+    const width = 6
+    const data = new Uint8ClampedArray(width * 3 * 4)
     for (let y = 0; y < 3; y++)
-      for (let x = 0; x < w; x++) data.set(x < 3 ? [255, 0, 0, x === 1 ? 255 : 0] : [0, 0, 255, 255], (y * w + x) * 4)
-    const got = downscale({ data, width: w, height: 3 }, { x: { period: 3, offset: 0 }, y: { period: 3, offset: 0 } })
+      for (let x = 0; x < width; x++)
+        data.set(x < 3 ? [255, 0, 0, x === 1 ? 255 : 0] : [0, 0, 255, 255], (y * width + x) * 4)
+    const got = downscale({ data, width, height: 3 }, { x: { period: 3, offset: 0 }, y: { period: 3, offset: 0 } })
     expect([...got.data]).toEqual([255, 0, 0, 255, 0, 0, 255, 255])
     const clear = downscale(
       { data: new Uint8ClampedArray(36), width: 3, height: 3 },

@@ -8,40 +8,36 @@ import (
 )
 
 func TestQuotas(t *testing.T) {
-	q := newQuotas(3, rate.Every(time.Hour))
+	limiter := newQuotas(3, rate.Every(time.Hour))
 	for i := range 3 {
-		if !q.get("a").Allow() {
+		if !limiter.get("a").Allow() {
 			t.Fatalf("pixel %d refused with a quota of 3", i+1)
 		}
 	}
-	if q.get("a").Allow() {
+	if limiter.get("a").Allow() {
 		t.Error("4th pixel accepted")
 	}
-	if !q.get("b").Allow() {
+	if !limiter.get("b").Allow() {
 		t.Error("the quota must be per IP")
 	}
 
-	q = newQuotas(1, rate.Inf)
+	limiter = newQuotas(1, rate.Inf)
 	for range 100 {
-		if !q.get("a").Allow() {
+		if !limiter.get("a").Allow() {
 			t.Fatal("an infinite refill must be unlimited")
 		}
 	}
 }
 
-func TestForgetIdle(t *testing.T) {
-	q := newQuotas(2, rate.Every(time.Hour))
-	q.get("plein-deconnecte")
-	q.get("plein-connecte")
-	q.get("entame").Allow()
-	q.forgetIdle(func(ip string) bool { return ip == "plein-connecte" })
-	if _, ok := q.m["plein-deconnecte"]; ok {
-		t.Error("a full bucket of a disconnected IP must be forgotten")
+func TestForgetFull(t *testing.T) {
+	limiter := newQuotas(2, rate.Every(time.Hour))
+	limiter.get("plein")
+	limiter.get("entame").Allow()
+	limiter.forgetFull()
+	if _, ok := limiter.m["plein"]; ok {
+		t.Error("a full bucket must be forgotten")
 	}
-	if _, ok := q.m["plein-connecte"]; !ok {
-		t.Error("a connected IP keeps its bucket")
-	}
-	if _, ok := q.m["entame"]; !ok {
+	if _, ok := limiter.m["entame"]; !ok {
 		t.Error("a partly used bucket is kept, otherwise disconnecting would refill it")
 	}
 }

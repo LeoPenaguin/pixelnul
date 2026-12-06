@@ -7,7 +7,7 @@
   import ArrowRight from '~icons/mingcute/arrow-right-fill'
   import ArrowUp from '~icons/mingcute/arrow-up-fill'
   import Minus from '~icons/mingcute/minimize-fill'
-  import { SHORTCUTS, type HelpKey } from '../lib/keyboard'
+  import { SHORTCUTS } from '../lib/keyboard'
   import KeyCap, { type Key } from './shared/KeyCap.svelte'
   import Modal from './shared/Modal.svelte'
   import { Kbd } from './ui/kbd'
@@ -27,7 +27,7 @@
     plus: { icon: Plus, name: 'plus' },
     minus: { icon: Minus, name: 'moins' },
   }
-  const key = (k: HelpKey): Key => ICONS[k] ?? k
+  const key = (name: string): Key => ICONS[name] ?? name
 </script>
 
 <Modal bind:this={modal} title="Raccourcis clavier" wide>

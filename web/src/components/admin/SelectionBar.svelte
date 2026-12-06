@@ -25,7 +25,7 @@
     if (corner) return `Premier coin en ${String(corner.x)}, ${String(corner.y)} : choisir le coin opposé`
     if (rects.length === 0) return 'Glisser sur la toile pour tracer une zone, ou choisir deux coins (clic ou Entrée)'
     return `${plural(rects.length, 'zone')} · ${plural(
-      rects.reduce((n, r) => n + area(r), 0),
+      rects.reduce((sum, rect) => sum + area(rect), 0),
       'pixel',
     )}`
   })

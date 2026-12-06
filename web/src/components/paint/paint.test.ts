@@ -55,7 +55,7 @@ describe('Quota', () => {
 
   test('fills one block per available pixel and the next one by its refill', async () => {
     const screen = await render(Quota, { rules: { burst: 3, refillMs: 1000 }, snapshot: { n: 1.5, at: 0 }, now: 0 })
-    const fills = [...screen.container.querySelectorAll<HTMLElement>('.fill')].map((f) => f.style.height)
+    const fills = [...screen.container.querySelectorAll<HTMLElement>('.fill')].map((fill) => fill.style.height)
     expect(fills).toEqual(['100%', '50%', '0%'])
     await expect.element(screen.getByText('1', { exact: true })).toBeVisible()
   })

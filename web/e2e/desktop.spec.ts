@@ -10,13 +10,13 @@ test.beforeEach(async ({ context }) => {
 async function cursorTo(page: Page, { x, y }: { x: number; y: number }) {
   await page.getByRole('application', { name: 'Toile de pixels' }).focus()
   await page.keyboard.press('Enter') // first press: shows the cursor at the centre
-  for (const [d, key] of [
+  for (const [step, key] of [
     [x, x < 0 ? 'ArrowLeft' : 'ArrowRight'],
     [y, y < 0 ? 'ArrowUp' : 'ArrowDown'],
   ] as const) {
-    const n = Math.abs(d)
-    for (let i = 0; i < Math.floor(n / 10); i++) await page.keyboard.press(`Shift+${key}`)
-    for (let i = 0; i < n % 10; i++) await page.keyboard.press(key)
+    const distance = Math.abs(step)
+    for (let i = 0; i < Math.floor(distance / 10); i++) await page.keyboard.press(`Shift+${key}`)
+    for (let i = 0; i < distance % 10; i++) await page.keyboard.press(key)
   }
 }
 
@@ -36,8 +36,8 @@ test('painting with the keyboard: stored and broadcast', async ({ page, browser 
   await page.keyboard.press('Space')
   await expect(page.locator('[aria-live]')).toHaveText(new RegExp(`posé en ${String(target.x)}, ${String(target.y)}$`))
 
-  const res = await page.request.get(`/api/pixels/${String(target.x)}/${String(target.y)}`)
-  expect(await res.json()).toMatchObject({ ...target, changes: before.changes + 1 })
+  const response = await page.request.get(`/api/pixels/${String(target.x)}/${String(target.y)}`)
+  expect(await response.json()).toMatchObject({ ...target, changes: before.changes + 1 })
 
   // The broadcast pixel reloads the history for the other player: painted just now.
   await expect(other.getByText(/^(maintenant|il y a \d+\s+s) par Joueur$/)).toBeVisible()

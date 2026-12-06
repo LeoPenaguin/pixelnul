@@ -234,17 +234,17 @@ describe('AccountDialog', () => {
     screen.component.open()
     await expect.element(screen.getByRole('heading', { name: 'Se connecter' })).toBeVisible()
     const links = screen.getByRole('link').elements()
-    expect(links.map((a) => [a.textContent.trim(), a.getAttribute('href')])).toEqual([
+    expect(links.map((link) => [link.textContent.trim(), link.getAttribute('href')])).toEqual([
       ['Continuer avec Discord', '/api/auth/discord/login'],
       ['Continuer avec Google', '/api/auth/google/login'],
     ])
   })
 
   test('first sign-in: the pseudo is chosen, a refusal says why', async () => {
-    const p = props()
-    p.onsave.mockResolvedValueOnce('Ce pseudo est déjà pris')
+    const testProps = props()
+    testProps.onsave.mockResolvedValueOnce('Ce pseudo est déjà pris')
     const screen = await render(AccountDialog, {
-      ...p,
+      ...testProps,
       user: { id: 'u1', pseudo: '', admin: false, banned: false, provider: 'google' },
     })
     screen.component.open()
@@ -253,7 +253,7 @@ describe('AccountDialog', () => {
     await expect.element(input).toHaveFocus()
     await input.fill(' Minou ')
     await screen.getByRole('button', { name: 'Enregistrer' }).click()
-    expect(p.onsave).toHaveBeenCalledWith('Minou')
+    expect(testProps.onsave).toHaveBeenCalledWith('Minou')
     await expect.element(screen.getByRole('alert')).toHaveTextContent('Ce pseudo est déjà pris')
     await expect.element(input).toHaveAttribute('aria-invalid', 'true')
     await screen.getByRole('button', { name: 'Enregistrer' }).click()
@@ -261,9 +261,9 @@ describe('AccountDialog', () => {
   })
 
   test('signed in: signs out, or deletes after a confirmation', async () => {
-    const p = props()
+    const testProps = props()
     const screen = await render(AccountDialog, {
-      ...p,
+      ...testProps,
       user: { id: 'u1', pseudo: 'Minou', admin: false, banned: false, provider: 'google' },
     })
     screen.component.open()
@@ -282,7 +282,7 @@ describe('AccountDialog', () => {
     await screen.rerender({ user: { id: 'u1', pseudo: 'Minou', admin: false, banned: false, provider: 'gone' } })
     await expect.element(screen.getByText(/Connecté avec/)).not.toBeInTheDocument()
     await screen.getByRole('button', { name: 'Se déconnecter' }).click()
-    expect(p.onsignout).toHaveBeenCalledOnce()
+    expect(testProps.onsignout).toHaveBeenCalledOnce()
     await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
 
     screen.component.open()
@@ -296,7 +296,7 @@ describe('AccountDialog', () => {
     await expect.element(remove).toHaveFocus() // back where it was
     await remove.click()
     await screen.getByRole('button', { name: 'Supprimer', exact: true }).click()
-    expect(p.ondelete).toHaveBeenCalledOnce()
+    expect(testProps.ondelete).toHaveBeenCalledOnce()
     await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
   })
 })
@@ -403,7 +403,7 @@ describe('StatsDialog', () => {
     await expect.element(screen.getByText('< 0,1 %')).toBeVisible() // 5 of 921,600 painted: not "0 %"
     await expect.element(screen.getByText('de pixels pas nuls')).toBeVisible()
     // Largest first, white left out, empty colours too; each segment of the bar named.
-    expect([...document.querySelectorAll('.colors li')].map((n) => n.textContent.trim())).toEqual([
+    expect([...document.querySelectorAll('.colors li')].map((item) => item.textContent.trim())).toEqual([
       'Vert 60 %',
       'Noir 30 %',
       'Rouge 10 %',
@@ -411,7 +411,7 @@ describe('StatsDialog', () => {
     const stack = screen.getByRole('group', { name: 'Répartition des couleurs' })
     await expect.element(stack.getByRole('img', { name: 'Vert 60 %' })).toBeVisible()
     await expect.element(stack.getByRole('img', { name: 'Rouge 10 %' })).toBeVisible()
-    expect([...document.querySelectorAll('.top li')].map((n) => n.textContent)).toEqual([
+    expect([...document.querySelectorAll('.top li')].map((item) => item.textContent)).toEqual([
       '1 Minou 12 pixels',
       '2 Pixel 1 pixel',
     ])
