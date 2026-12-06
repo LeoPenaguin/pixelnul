@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.17.0...v0.18.0) (2026-12-06)
+
+
+### Features
+
+* **web:** share a template and type its position and width ([#79](https://github.com/LeoPenaguin/pixelnul/issues/79)) ([0257a2d](https://github.com/LeoPenaguin/pixelnul/commit/0257a2d75760e5b2498bb83d0837c39a16103184))
+
 ## [0.17.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.16.0...v0.17.0) (2026-12-05)
 
 
