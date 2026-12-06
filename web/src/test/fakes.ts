@@ -19,7 +19,7 @@ type Route = (url: string, init?: RequestInit) => Response | Promise<Response>
 /** Replaces fetch: `routes` maps a URL prefix (first match wins) to a response; anything else answers 404. */
 export function stubFetch(routes: Record<string, Route>) {
   const fetch = vi.fn((url: string, init?: RequestInit) => {
-    const prefix = Object.keys(routes).find((p) => url.startsWith(p))
+    const prefix = Object.keys(routes).find((route) => url.startsWith(route))
     return Promise.resolve(prefix ? routes[prefix](url, init) : new Response('', { status: 404 }))
   })
   vi.stubGlobal('fetch', fetch)
@@ -28,7 +28,7 @@ export function stubFetch(routes: Record<string, Route>) {
 
 export class FakeWebSocket {
   static readonly OPEN = 1
-  static instances: FakeWebSocket[] = []
+  static readonly instances: FakeWebSocket[] = []
   static get last() {
     return FakeWebSocket.instances[FakeWebSocket.instances.length - 1]
   }
@@ -58,17 +58,17 @@ export class FakeWebSocket {
     this.onopen?.()
   }
 
-  receive(msg: unknown) {
-    this.onmessage?.({ data: JSON.stringify(msg) })
+  receive(message: unknown) {
+    this.onmessage?.({ data: JSON.stringify(message) })
   }
 }
 
 export function stubWebSocket() {
-  FakeWebSocket.instances = []
+  FakeWebSocket.instances.length = 0
   vi.stubGlobal('WebSocket', FakeWebSocket)
 }
 
 /** Waits for the browser to render a few frames. */
-export const frames = async (n = 3) => {
-  for (let i = 0; i < n; i++) await new Promise(requestAnimationFrame)
+export const frames = async (count = 3) => {
+  for (let i = 0; i < count; i++) await new Promise(requestAnimationFrame)
 }

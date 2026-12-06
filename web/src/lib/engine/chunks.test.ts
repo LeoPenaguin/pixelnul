@@ -16,20 +16,20 @@ test('hexToRgb', () => {
 })
 
 test('decodeChunk: byte = colour index, missing or unknown = white', () => {
-  const img = decodeChunk(new Uint8Array([1, 9]), packColors(['#FFFFFF', '#000000']), 2)
-  expect(Array.from(img.data)).toEqual([0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255])
+  const image = decodeChunk(new Uint8Array([1, 9]), packColors(['#FFFFFF', '#000000']), 2)
+  expect(Array.from(image.data)).toEqual([0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255])
 })
 
 test('loads a chunk once, applies pixels received while loading', async () => {
   let release: (r: Response) => void = () => undefined
-  const fetch = stubFetch({ '/api/chunks/': () => new Promise<Response>((r) => (release = r)) })
+  const fetch = stubFetch({ '/api/chunks/': () => new Promise<Response>((resolve) => (release = resolve)) })
   const changed = vi.fn()
   const chunks = new Chunks(config, changed)
 
   expect(chunks.get(-1, 0)).toBeUndefined()
   expect(chunks.get(-1, 0)).toBeUndefined()
   expect(fetch).toHaveBeenCalledTimes(1)
-  expect(fetch).toHaveBeenCalledWith('/api/chunks/-1/0')
+  expect(fetch).toHaveBeenCalledWith('/api/chunks/-1/0', undefined)
 
   chunks.setPixel(-256, 1, 2) // chunk loading: set aside
   chunks.setPixel(5000, 5000, 1) // chunk never requested: ignored
@@ -63,12 +63,12 @@ test('a failed load is forgotten then requested again', async () => {
 
 test('a response arriving after clear() is ignored', async () => {
   let release: (r: Response) => void = () => undefined
-  stubFetch({ '/api/chunks/': () => new Promise<Response>((r) => (release = r)) })
+  stubFetch({ '/api/chunks/': () => new Promise<Response>((resolve) => (release = resolve)) })
   const chunks = new Chunks(config, vi.fn())
   chunks.get(0, 0)
   chunks.clear()
   release(new Response(new Uint8Array([1])))
-  await new Promise((r) => setTimeout(r, 10))
+  await new Promise((resolve) => setTimeout(resolve, 10))
   expect(chunks.size).toBe(0)
 })
 
@@ -81,6 +81,6 @@ test('a failure arriving after clear() does not touch the new load', async () =>
   chunks.clear()
   chunks.get(0, 0) // new load in progress
   first(new Error('coupure'))
-  await new Promise((r) => setTimeout(r, 10))
+  await new Promise((resolve) => setTimeout(resolve, 10))
   expect(chunks.size).toBe(1)
 })

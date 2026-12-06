@@ -42,10 +42,10 @@
     }
   }
 
-  async function dismiss(r: Report) {
+  async function dismiss(report: Report) {
     try {
-      await ondismiss(r.id)
-      reports = reports.filter((o) => o.id !== r.id)
+      await ondismiss(report.id)
+      reports = reports.filter((other) => other.id !== report.id)
       reportStatus = 'Signalement classé'
     } catch {
       reportStatus = LATER
@@ -76,10 +76,10 @@
         {reports}
         status={reportStatus}
         {now}
-        onjump={(r: Report) => {
-          onboard(() => onjump(r.x, r.y))
+        onjump={(report: Report) => {
+          onboard(() => onjump(report.x, report.y))
         }}
-        ondismiss={(r: Report) => void dismiss(r)}
+        ondismiss={(report: Report) => void dismiss(report)}
       />
     </Tabs.Content>
     <Tabs.Content value="board" class="col-start-1 row-start-2">

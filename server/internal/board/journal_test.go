@@ -52,46 +52,46 @@ func TestJournalRecordsPaintsAndFillsWithoutUser(t *testing.T) {
 }
 
 func TestArchiveJournalMovesFinishedDaysToFiles(t *testing.T) {
-	s, mr := newTestStore(t)
+	store, mini := newTestStore(t)
 	ctx := context.Background()
 	dir := filepath.Join(t.TempDir(), "journal")
 	day1 := time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC)
 	day2, day3 := day1.AddDate(0, 0, 1), day1.AddDate(0, 0, 2)
-	at := func(tm time.Time, x int) {
+	record := func(tm time.Time, x int) {
 		t.Helper()
-		mr.SetTime(tm)
-		if err := s.Paint(ctx, Pixel{x, 0, 1}, tm.UnixMilli(), ""); err != nil {
+		mini.SetTime(tm)
+		if err := store.Paint(ctx, Pixel{x, 0, 1}, tm.UnixMilli(), ""); err != nil {
 			t.Fatal(err)
 		}
 	}
-	at(day1.Add(time.Hour), 1)
-	at(day2.Add(-time.Millisecond), 2) // just before midnight
-	at(day2.Add(time.Second), 3)
-	at(day3.Add(time.Hour), 4)
+	record(day1.Add(time.Hour), 1)
+	record(day2.Add(-time.Millisecond), 2) // just before midnight
+	record(day2.Add(time.Second), 3)
+	record(day3.Add(time.Hour), 4)
 
 	// 5 minutes after midnight: within the margin, day 2 is not over yet for the archive.
-	if err := s.ArchiveJournal(ctx, dir, day3.Add(5*time.Minute).UnixMilli()); err != nil {
+	if err := store.ArchiveJournal(ctx, dir, day3.Add(5*time.Minute).UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
 	want1 := "1796432400000,1,0,1\n1796515199999,2,0,1\n"
 	if got := gunzip(t, filepath.Join(dir, "2026-12-05.csv.gz")); got != want1 {
 		t.Errorf("day 1 = %q; want %q", got, want1)
 	}
-	if got := journal(t, s); len(got) != 2 {
+	if got := journal(t, store); len(got) != 2 {
 		t.Errorf("left in Redis = %q; want days 2 and 3", got)
 	}
 
-	if err := s.ArchiveJournal(ctx, dir, day3.Add(time.Hour).UnixMilli()); err != nil {
+	if err := store.ArchiveJournal(ctx, dir, day3.Add(time.Hour).UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
 	if got := gunzip(t, filepath.Join(dir, "2026-12-06.csv.gz")); got != "1796515201000,3,0,1\n" {
 		t.Errorf("day 2 = %q", got)
 	}
-	if got := journal(t, s); len(got) != 1 || got[0] != "4,0,1" {
+	if got := journal(t, store); len(got) != 1 || got[0] != "4,0,1" {
 		t.Errorf("left in Redis = %q; want day 3", got)
 	}
 	// Nothing finished left: nothing written.
-	if err := s.ArchiveJournal(ctx, filepath.Join(dir, "unused"), day3.Add(time.Hour).UnixMilli()); err != nil {
+	if err := store.ArchiveJournal(ctx, filepath.Join(dir, "unused"), day3.Add(time.Hour).UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "unused")); !os.IsNotExist(err) {
@@ -103,28 +103,28 @@ func TestArchiveJournalMovesFinishedDaysToFiles(t *testing.T) {
 }
 
 func TestArchiveJournalKeepsTheDayInRedisOnFailure(t *testing.T) {
-	s, mr := newTestStore(t)
+	store, mini := newTestStore(t)
 	ctx := context.Background()
 	day := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
-	mr.SetTime(day)
-	_ = s.Paint(ctx, Pixel{1, 0, 1}, day.UnixMilli(), "")
+	mini.SetTime(day)
+	_ = store.Paint(ctx, Pixel{1, 0, 1}, day.UnixMilli(), "")
 	later := day.AddDate(0, 0, 2).UnixMilli()
 
 	file := filepath.Join(t.TempDir(), "file")
 	_ = os.WriteFile(file, nil, 0o600)
-	if err := s.ArchiveJournal(ctx, filepath.Join(file, "journal"), later); err == nil {
+	if err := store.ArchiveJournal(ctx, filepath.Join(file, "journal"), later); err == nil {
 		t.Error("archive dir under a file: want an error")
 	}
 	dir := t.TempDir()
 	_ = os.Mkdir(filepath.Join(dir, "2026-12-05.csv.gz.tmp"), 0o750) // the temporary file cannot be written
-	if err := s.ArchiveJournal(ctx, dir, later); err == nil {
+	if err := store.ArchiveJournal(ctx, dir, later); err == nil {
 		t.Error("unwritable archive: want an error")
 	}
-	if got := journal(t, s); len(got) != 1 {
+	if got := journal(t, store); len(got) != 1 {
 		t.Errorf("left in Redis = %q; want the day kept", got)
 	}
-	mr.Close()
-	if err := s.ArchiveJournal(ctx, dir, later); err == nil {
+	mini.Close()
+	if err := store.ArchiveJournal(ctx, dir, later); err == nil {
 		t.Error("Redis down: want an error")
 	}
 }

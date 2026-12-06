@@ -20,7 +20,7 @@ export class Live {
   private ws?: WebSocket
   private stopped = false
 
-  constructor(private h: LiveHandlers) {}
+  constructor(private handlers: LiveHandlers) {}
 
   get open() {
     return this.ws?.readyState === WebSocket.OPEN
@@ -30,16 +30,18 @@ export class Live {
     const ws = new WebSocket(wsUrl(location))
     this.ws = ws
     ws.onopen = () => {
-      this.h.onOpen()
+      this.handlers.onOpen()
     }
-    ws.onmessage = (e: MessageEvent<string>) => {
-      const msg = JSON.parse(e.data) as Message
-      if (msg.t === 'q') this.h.onQuota(msg.n)
-      else for (let i = 0; i < msg.p.length; i += 3) this.h.onPixel(msg.p[i], msg.p[i + 1], msg.p[i + 2])
+    ws.onmessage = (event: MessageEvent<string>) => {
+      const message = JSON.parse(event.data) as Message
+      if (message.t === 'q') this.handlers.onQuota(message.n)
+      else
+        for (let i = 0; i < message.p.length; i += 3)
+          this.handlers.onPixel(message.p[i], message.p[i + 1], message.p[i + 2])
     }
     ws.onclose = () => {
       if (this.stopped) return
-      this.h.onClose()
+      this.handlers.onClose()
       setTimeout(
         () => {
           this.connect()

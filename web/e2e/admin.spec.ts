@@ -17,8 +17,8 @@ for (const who of ['anonymous', 'player'] as const) {
     if (who === 'player') await signIn(context, 'player')
     const before = await whitePixel(page.request)
     for (const [method, url, data] of ROUTES(before.x, before.y)) {
-      const res = await page.request.fetch(url, { method, data })
-      expect(res.status(), `${method} ${url}`).toBe(403)
+      const response = await page.request.fetch(url, { method, data })
+      expect(response.status(), `${method} ${url}`).toBe(403)
     }
     const after = (await (
       await page.request.get(`/api/pixels/${String(before.x)}/${String(before.y)}`)
@@ -43,16 +43,16 @@ test('an admin passes the same checks', async ({ context, page }) => {
   // The proof that the refusals above come from the right, not from a broken setup.
   expect((await page.request.get('/api/admin/reports')).status()).toBe(200)
   const target = await whitePixel(page.request)
-  const res = await page.request.post('/api/admin/fill', {
+  const response = await page.request.post('/api/admin/fill', {
     data: { x0: target.x, y0: target.y, x1: target.x, y1: target.y, c: 0 }, // white on white: no visible change
   })
-  expect(res.status()).toBe(204)
+  expect(response.status()).toBe(204)
 })
 
 test('an admin reaches every moderation tab', async ({ context, page }, { project }) => {
   await signIn(context, 'admin')
   await open(page)
-  const press = (l: ReturnType<typeof page.getByRole>) => (project.use.hasTouch ? l.tap() : l.click())
+  const press = (locator: ReturnType<typeof page.getByRole>) => (project.use.hasTouch ? locator.tap() : locator.click())
   await press(page.getByRole('button', { name: 'Modération' }))
   const dialog = page.getByRole('dialog', { name: 'Modération' })
   for (const [tab, control] of [

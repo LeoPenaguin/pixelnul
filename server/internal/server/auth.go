@@ -104,14 +104,14 @@ func (p *Provider) user(ctx context.Context, accessToken string) (string, error)
 		return "", err
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
-	var u struct{ ID string }
-	if err := call(req, &u); err != nil {
+	var profile struct{ ID string }
+	if err := call(req, &profile); err != nil {
 		return "", err
 	}
-	if u.ID == "" {
+	if profile.ID == "" {
 		return "", errors.New("no user id")
 	}
-	return u.ID, nil
+	return profile.ID, nil
 }
 
 func (s *Server) cookie(w http.ResponseWriter, name, value string, maxAge int) {
@@ -133,7 +133,7 @@ func (s *Server) provider(w http.ResponseWriter, r *http.Request) (*Provider, bo
 
 // login sends the browser to the provider, with a random state kept in a cookie against forged callbacks.
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.provider(w, r)
+	provider, ok := s.provider(w, r)
 	if !ok {
 		return
 	}
@@ -142,15 +142,15 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	state := hex.EncodeToString(b)
 	s.cookie(w, stateCookie, state, 600)
 	q := url.Values{
-		"client_id": {p.ClientID}, "redirect_uri": {p.redirectURI(s.opts.PublicURL)},
-		"response_type": {"code"}, "scope": {p.Scope}, "state": {state}, "prompt": {p.Prompt},
+		"client_id": {provider.ClientID}, "redirect_uri": {provider.redirectURI(s.opts.PublicURL)},
+		"response_type": {"code"}, "scope": {provider.Scope}, "state": {state}, "prompt": {provider.Prompt},
 	}
-	http.Redirect(w, r, p.AuthURL+"?"+q.Encode(), http.StatusFound)
+	http.Redirect(w, r, provider.AuthURL+"?"+q.Encode(), http.StatusFound)
 }
 
 // callback finishes the sign-in: opens a session and goes back to the board.
 func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
-	p, ok := s.provider(w, r)
+	provider, ok := s.provider(w, r)
 	if !ok {
 		return
 	}
@@ -164,14 +164,14 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusFound)
 		return
 	}
-	sub, err := p.sub(r.Context(), r.FormValue("code"), s.opts.PublicURL)
+	sub, err := provider.sub(r.Context(), r.FormValue("code"), s.opts.PublicURL)
 	if err != nil {
-		http.Error(w, p.Name+" sign-in failed", http.StatusBadGateway)
+		http.Error(w, provider.Name+" sign-in failed", http.StatusBadGateway)
 		return
 	}
-	tok, err := s.accounts.SignIn(r.Context(), p.Name, sub, s.now())
+	tok, err := s.accounts.SignIn(r.Context(), provider.Name, sub, s.now())
 	if err != nil {
-		http.Error(w, "redis error", http.StatusInternalServerError)
+		redisError(w)
 		return
 	}
 	s.cookie(w, sessionCookie, tok, int(account.SessionTTL.Seconds()))
@@ -223,7 +223,7 @@ func accountError(w http.ResponseWriter, err error) bool {
 	case errors.Is(err, account.ErrNoPseudo):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	default:
-		http.Error(w, "redis error", http.StatusInternalServerError)
+		redisError(w)
 	}
 	return true
 }
@@ -231,8 +231,7 @@ func accountError(w http.ResponseWriter, err error) bool {
 // setPseudo chooses or changes the pseudo: {"pseudo": "…"}.
 func (s *Server) setPseudo(w http.ResponseWriter, r *http.Request) {
 	var body struct{ Pseudo string }
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
-		http.Error(w, "bad body", http.StatusBadRequest)
+	if !readJSON(w, r, 1024, &body) {
 		return
 	}
 	if !accountError(w, s.accounts.SetPseudo(r.Context(), session(r), strings.TrimSpace(body.Pseudo), s.now())) {

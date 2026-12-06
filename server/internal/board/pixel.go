@@ -78,6 +78,13 @@ func worldChunks(f func(cx, cy int)) {
 	}
 }
 
+// chunkPixel is the world pixel at byte offset off of chunk (cx, cy); false if it lies outside the
+// world (border chunks stick out of it).
+func chunkPixel(cx, cy, off int) (x, y int, ok bool) {
+	x, y = cx*ChunkSize+off%ChunkSize, cy*ChunkSize+off/ChunkSize
+	return x, y, InWorld(x, y)
+}
+
 // Locate returns a pixel's chunk and its byte offset within that chunk.
 // Arithmetic shifts round towards -∞: x = -1 lands in chunk -1, offset 255.
 func Locate(x, y int) (id string, offset int64) {

@@ -27,16 +27,16 @@
   const needed = $derived(NEEDS_COMMENT.includes(reason))
 
   /** Opens on the picked pixel, or, with bug, for a bug (no place, no reason to pick). */
-  export function open(p: Point, isBug = false) {
-    at = { ...p }
+  export function open(point: Point, isBug = false) {
+    at = { ...point }
     reason = isBug ? 'bug' : 'hate'
     comment = error = ''
     sent = false
     modal.open()
   }
 
-  async function submit(e: SubmitEvent) {
-    e.preventDefault()
+  async function submit(event: SubmitEvent) {
+    event.preventDefault()
     sending = true
     error = (await onsend(at.x, at.y, reason, comment.trim())) ?? ''
     sending = false

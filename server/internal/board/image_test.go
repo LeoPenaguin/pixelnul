@@ -20,18 +20,18 @@ func decodePNG(t *testing.T, data []byte) image.Image {
 }
 
 func TestPNGDrawsTheWholeWorld(t *testing.T) {
-	s, mr := newTestStore(t)
+	store, mini := newTestStore(t)
 	ctx := context.Background()
-	_ = s.Paint(ctx, Pixel{-WorldWidth / 2, -WorldHeight / 2, 5}, 1, "")    // top-left corner: black
-	_ = s.Paint(ctx, Pixel{WorldWidth/2 - 1, WorldHeight/2 - 1, 14}, 1, "") // bottom-right corner: red
+	_ = store.Paint(ctx, Pixel{-WorldWidth / 2, -WorldHeight / 2, 5}, 1, "")    // top-left corner: black
+	_ = store.Paint(ctx, Pixel{WorldWidth/2 - 1, WorldHeight/2 - 1, 14}, 1, "") // bottom-right corner: red
 	// Left by a former, larger world in a border chunk: outside, not drawn.
 	id, off := Locate(-WorldWidth/2-1, 0)
-	_ = mr.Set("chunk:"+id, strings.Repeat("\x05", int(off)+1))
+	_ = mini.Set("chunk:"+id, strings.Repeat("\x05", int(off)+1))
 	// A byte that is not a palette colour (corruption) at (1, 1): drawn white.
 	id, off = Locate(1, 1)
-	_ = mr.Set("chunk:"+id, strings.Repeat("\x00", int(off))+"\xff")
+	_ = mini.Set("chunk:"+id, strings.Repeat("\x00", int(off))+"\xff")
 
-	data, err := s.PNG(ctx)
+	data, err := store.PNG(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,8 +59,8 @@ func TestPNGDrawsTheWholeWorld(t *testing.T) {
 		}
 	}
 
-	mr.Close()
-	if _, err := s.PNG(ctx); err == nil {
+	mini.Close()
+	if _, err := store.PNG(ctx); err == nil {
 		t.Error("Redis down: want an error")
 	}
 }

@@ -19,8 +19,8 @@
     tabindex="-1"
     aria-label={label}
     accept="image/*"
-    onchange={(e) => {
-      const file = e.currentTarget.files?.[0]
+    onchange={(event) => {
+      const file = event.currentTarget.files?.[0]
       picked = file?.name ?? ''
       if (file) onpick(file)
     }}

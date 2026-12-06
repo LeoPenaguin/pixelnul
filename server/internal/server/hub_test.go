@@ -9,18 +9,18 @@ import (
 )
 
 func TestHubFlush(t *testing.T) {
-	h := newHub()
-	a, b := h.subscribe("1.2.3.4"), h.subscribe("u:1")
+	broadcast := newHub()
+	byIP, byUser := broadcast.subscribe("1.2.3.4"), broadcast.subscribe("u:1")
 
-	h.flush()
-	if len(a) != 0 {
+	broadcast.flush()
+	if len(byIP) != 0 {
 		t.Fatal("nothing pending: nothing must be sent")
 	}
 
-	h.queue(board.Pixel{X: 1, Y: 2, C: 3})
-	h.queue(board.Pixel{X: 1, Y: 2, C: 4}) // same pixel: the last one wins
-	h.flush()
-	for _, c := range []chan []byte{a, b} {
+	broadcast.queue(board.Pixel{X: 1, Y: 2, C: 3})
+	broadcast.queue(board.Pixel{X: 1, Y: 2, C: 4}) // same pixel: the last one wins
+	broadcast.flush()
+	for _, c := range []chan []byte{byIP, byUser} {
 		var msg struct {
 			T string
 			P []int
@@ -33,10 +33,10 @@ func TestHubFlush(t *testing.T) {
 		}
 	}
 
-	h.unsubscribe(a)
-	h.queue(board.Pixel{X: 0, Y: 0, C: 1})
-	h.flush()
-	if len(a) != 0 || len(b) != 1 {
+	broadcast.unsubscribe(byIP)
+	broadcast.queue(board.Pixel{X: 0, Y: 0, C: 1})
+	broadcast.flush()
+	if len(byIP) != 0 || len(byUser) != 1 {
 		t.Error("an unsubscribed client receives nothing")
 	}
 }

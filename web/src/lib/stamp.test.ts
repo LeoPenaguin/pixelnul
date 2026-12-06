@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { stubFetch } from '../test/fakes'
-import { fillZones, layPicture, readImage, toBlocks } from './stamp'
+import { fillZones, layPicture, toBlocks } from './stamp'
 
 const PALETTE = ['#FFFFFF', '#000000', '#E52521']
 
@@ -48,22 +48,6 @@ describe('toBlocks', () => {
   })
 })
 
-describe('readImage', () => {
-  it('decodes an image file into its pixels', async () => {
-    const canvas = new OffscreenCanvas(2, 1)
-    const ctx = canvas.getContext('2d')
-    ctx!.fillStyle = '#E52521'
-    ctx!.fillRect(1, 0, 1, 1)
-    const img = await readImage(await canvas.convertToBlob())
-    expect([img.width, img.height]).toEqual([2, 1])
-    expect([...img.data]).toEqual([0, 0, 0, 0, 229, 37, 33, 255])
-  })
-
-  it('rejects a file that is not an image', async () => {
-    await expect(readImage(new Blob(['nope']))).rejects.toThrow()
-  })
-})
-
 /** Fake fill endpoint: records each rectangle, refuses with 413 from the `refuseAt`-th call (1-based). */
 function fills(refuseAt = Infinity) {
   const calls: unknown[] = []
@@ -77,11 +61,11 @@ function fills(refuseAt = Infinity) {
 }
 
 describe('layPicture', () => {
-  const half = { w: 4, h: 4 }
+  const half = { x: 4, y: 4 }
 
   it('lays each block centred on the point', async () => {
     const calls = fills()
-    expect(await layPicture(picture(['kkr']), 0, 0, half, PALETTE)).toBeNull()
+    expect(await layPicture(picture(['kkr']), { x: 0, y: 0 }, half, PALETTE)).toBeNull()
     expect(calls).toEqual([
       { x0: -1, y0: 0, x1: 0, y1: 0, c: 1 },
       { x0: 1, y0: 0, x1: 1, y1: 0, c: 2 },
@@ -90,9 +74,9 @@ describe('layPicture', () => {
 
   it('refuses a picture that overflows the board, and stops at the first refusal', async () => {
     const calls = fills(1)
-    expect(await layPicture(picture(['kk']), 4, 0, half, PALETTE)).toBe('Ça dépasse de la toile')
+    expect(await layPicture(picture(['kk']), { x: 4, y: 0 }, half, PALETTE)).toBe('Ça dépasse de la toile')
     expect(calls).toEqual([])
-    expect(await layPicture(picture(['kr']), 0, 0, half, PALETTE)).toBe('Trop grand : 65 536 pixels au plus')
+    expect(await layPicture(picture(['kr']), { x: 0, y: 0 }, half, PALETTE)).toBe('Trop grand : 65 536 pixels au plus')
     expect(calls).toHaveLength(1)
   })
 })
@@ -106,7 +90,7 @@ describe('fillZones', () => {
       { x0: 5, y0: 5, x1: 5, y1: 5 },
     ]
     const left: unknown[] = []
-    expect(await fillZones(zones, 2, (l) => left.push(l))).toBe('Trop grand : 65 536 pixels au plus')
+    expect(await fillZones(zones, 2, (zonesLeft) => left.push(zonesLeft))).toBe('Trop grand : 65 536 pixels au plus')
     expect(left).toEqual([zones.slice(1)])
     expect(calls).toHaveLength(2)
     fills()

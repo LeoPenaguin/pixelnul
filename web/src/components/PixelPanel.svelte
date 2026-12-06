@@ -42,7 +42,7 @@
         {/if}
       </p>
       {#if info?.lastChange}
-        <span class="note">{`${ago(info.lastChange, now)}${info.by ? ` par ${info.by}` : ''}`}</span>
+        <span class="note">{[ago(info.lastChange, now), info.by && `par ${info.by}`].filter(Boolean).join(' ')}</span>
       {:else if info?.c}
         <span class="note">Posé avant le suivi des changements</span>
       {/if}

@@ -13,10 +13,14 @@
 
   let group: HTMLElement
   const swatch = (i: number) => group.querySelectorAll<HTMLElement>('[role=radio]')[i]
-  const starts = $derived(rows.map((_, r) => rows.slice(0, r).flat().length))
+  const starts = $derived(rows.map((_, rowIndex) => rows.slice(0, rowIndex).flat().length))
   // Grid lines: a thin rule sets the neutrals (first row) and the earth tones (last row) apart from the hue ramps.
-  const lines = $derived(rows.flatMap((_, r) => (r === 1 || (r > 1 && r === rows.length - 1) ? ['rule', r] : [r])))
-  const template = $derived(lines.map((l) => (l === 'rule' ? '9px' : '26px')).join(' '))
+  const lines = $derived(
+    rows.flatMap((_, rowIndex) =>
+      rowIndex === 1 || (rowIndex > 1 && rowIndex === rows.length - 1) ? ['rule', rowIndex] : [rowIndex],
+    ),
+  )
+  const template = $derived(lines.map((line) => (line === 'rule' ? '9px' : '26px')).join(' '))
   // The caption previews the hovered colour, and comes back to the selected one as soon as the pointer leaves it.
   let hovered = $state<number | null>(null)
   const shown = $derived(rows.flat()[hovered ?? color])
@@ -26,10 +30,10 @@
     swatch(color).focus()
   }
 
-  function keydown(e: KeyboardEvent) {
-    const next = paletteMove(e.key, color, rows)
+  function keydown(event: KeyboardEvent) {
+    const next = paletteMove(event.key, color, rows)
     if (next === null) return
-    e.preventDefault()
+    event.preventDefault()
     color = next
     swatch(next).focus()
   }

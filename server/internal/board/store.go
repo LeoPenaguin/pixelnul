@@ -104,15 +104,15 @@ func chunkKeys(id string) []string {
 }
 
 // Paint sets a pixel at time `at` (Unix ms) for a user ("" if anonymous, at most PainterLen bytes).
-func (s *Store) Paint(ctx context.Context, p Pixel, at int64, user string) error {
+func (s *Store) Paint(ctx context.Context, pixel Pixel, paintedAt int64, user string) error {
 	if len(user) > PainterLen {
 		return fmt.Errorf("user id %q: longer than %d bytes", user, PainterLen)
 	}
-	id, off := Locate(p.X, p.Y)
-	keys := append(chunkKeys(id), "stats:hourly", "top:"+strconv.FormatInt(at/dayMs, 10), journalKey)
+	id, off := Locate(pixel.X, pixel.Y)
+	keys := append(chunkKeys(id), "stats:hourly", "top:"+strconv.FormatInt(paintedAt/dayMs, 10), journalKey)
 	padded := user + strings.Repeat("\x00", PainterLen-len(user))
-	entry := fmt.Sprintf("%d,%d,%d", p.X, p.Y, p.C)
-	return paintScript.Run(ctx, s.rdb, keys, off, p.C, at, at/hourMs, padded, user, entry).Err()
+	entry := fmt.Sprintf("%d,%d,%d", pixel.X, pixel.Y, pixel.C)
+	return paintScript.Run(ctx, s.rdb, keys, off, pixel.C, paintedAt, paintedAt/hourMs, padded, user, entry).Err()
 }
 
 // KEYS: chunk, count, time, painter. ARGV: colour, then one (offset, width) pair per row segment.
@@ -210,104 +210,4 @@ func (s *Store) Heat(ctx context.Context, cx, cy int) ([]byte, error) {
 		heat[off] = byte(max(0, min(n, 255)))
 	}
 	return heat, nil
-}
-
-// Hot is the most changed pixel.
-type Hot struct {
-	X       int   `json:"x"`
-	Y       int   `json:"y"`
-	Changes int64 `json:"changes"`
-	C       int   `json:"c"` // its colour now
-}
-
-// Stats sums up the world.
-type Stats struct {
-	Placed  int64   `json:"placed"`  // paints since the beginning, repaints included
-	Painted int     `json:"painted"` // pixels painted at least once
-	Pixels  int     `json:"pixels"`  // pixels in the world
-	Hottest *Hot    `json:"hottest"` // nil while nothing is painted
-	Colors  []int   `json:"colors"`  // pixels of each palette colour on the board (index 0 = white, unpainted included)
-	Hours   []int64 `json:"hours"`   // paints during each of the last 24 hours, oldest first, current hour last
-	Top     []Score `json:"-"`       // most paints today (UTC), best first, at most TopSize
-	// Visitors today (UTC): signed-in accounts and anonymous IPs, estimated.
-	Visitors int64 `json:"visitors"`
-}
-
-// Score is a user's paint count.
-type Score struct {
-	User string
-	N    int64
-}
-
-// TopSize is how many of the day's best painters Stats reads (extra ones cover deleted accounts).
-const TopSize = 20
-
-// Stats reads the whole world. Pixels outside the world (left by a former, larger size) are ignored.
-// ponytail: reads every chunk's colours and counts (~2.5 MB for 640 × 360); callers cache it. A much
-// bigger world would need running totals kept by the paint script.
-func (s *Store) Stats(ctx context.Context, now int64) (Stats, error) {
-	type chunk struct {
-		cx, cy int
-		data   *redis.StringCmd
-		counts *redis.StringCmd
-	}
-	var chunks []chunk
-	pipe := s.rdb.Pipeline()
-	worldChunks(func(cx, cy int) {
-		id := ChunkID(cx, cy)
-		chunks = append(chunks, chunk{cx, cy, pipe.Get(ctx, "chunk:"+id), pipe.Get(ctx, "count:"+id)})
-	})
-	hour := now / hourMs
-	fields := make([]string, 24)
-	for i := range fields {
-		fields[i] = strconv.FormatInt(hour-23+int64(i), 10)
-	}
-	hours := pipe.HMGet(ctx, "stats:hourly", fields...)
-	day := strconv.FormatInt(now/dayMs, 10)
-	top := pipe.ZRevRangeWithScores(ctx, "top:"+day, 0, TopSize-1)
-	visitors := pipe.PFCount(ctx, "visitors:"+day)
-	if _, err := pipe.Exec(ctx); err != nil && !errors.Is(err, redis.Nil) {
-		return Stats{}, err
-	}
-
-	st := Stats{Pixels: WorldWidth * WorldHeight, Colors: make([]int, len(Palette)), Hours: make([]int64, 24), Visitors: visitors.Val()}
-	inWorld := func(c chunk, off int) (int, int, bool) {
-		x, y := c.cx*ChunkSize+off%ChunkSize, c.cy*ChunkSize+off/ChunkSize
-		return x, y, InWorld(x, y)
-	}
-	painted := 0 // pixels of a colour other than white
-	for _, c := range chunks {
-		data := c.data.Val()
-		for off, b := range []byte(data) {
-			if _, _, ok := inWorld(c, off); ok && b != 0 && int(b) < len(Palette) {
-				st.Colors[b]++
-				painted++
-			}
-		}
-		for off, n := range counts(c.counts.Val()) {
-			x, y, ok := inWorld(c, off)
-			if !ok || n == 0 {
-				continue
-			}
-			st.Placed += n
-			st.Painted++
-			// Ties: the topmost, then leftmost pixel, so the answer does not depend on map order.
-			if h := st.Hottest; h == nil || n > h.Changes || n == h.Changes && (y < h.Y || y == h.Y && x < h.X) {
-				st.Hottest = &Hot{x, y, n, 0}
-				if off < len(data) { // a count without its colour byte would be corruption: left white
-					st.Hottest.C = int(data[off])
-				}
-			}
-		}
-	}
-	st.Colors[0] = st.Pixels - painted
-	for i, v := range hours.Val() {
-		if v, ok := v.(string); ok {
-			st.Hours[i], _ = strconv.ParseInt(v, 10, 64)
-		}
-	}
-	for _, z := range top.Val() {
-		st.Top = append(st.Top, Score{z.Member.(string), int64(z.Score)}) //nolint:forcetypeassert // go-redis returns string members
-	}
-	return st, nil
 }

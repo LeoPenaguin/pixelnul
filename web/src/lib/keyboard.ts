@@ -28,24 +28,24 @@ type Key = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'alt
 
 /** A key's action, or null. `onBoard`: focus is on the board (or nowhere), where Enter and Space
  *  paint a pixel; elsewhere they keep their role (activating a button). */
-export function shortcut(e: Key, onBoard: boolean): Action | null {
-  if (e.ctrlKey || e.metaKey || e.altKey) return null // browser shortcuts (Ctrl + -, Cmd + 0…)
-  const arrow = ARROWS[e.key]
+export function shortcut(pressed: Key, onBoard: boolean): Action | null {
+  if (pressed.ctrlKey || pressed.metaKey || pressed.altKey) return null // browser shortcuts (Ctrl + -, Cmd + 0…)
+  const arrow = ARROWS[pressed.key]
   if (arrow) {
-    const step = e.shiftKey ? 10 : 1
+    const step = pressed.shiftKey ? 10 : 1
     return { type: 'move', dx: arrow[0] * step, dy: arrow[1] * step }
   }
-  if (e.key === 'Enter' || e.key === ' ') return onBoard ? { type: 'place' } : null
-  const type = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]
+  if (pressed.key === 'Enter' || pressed.key === ' ') return onBoard ? { type: 'place' } : null
+  const type = KEYS[pressed.key.length === 1 ? pressed.key.toLowerCase() : pressed.key]
   return type ? { type } : null
 }
 
 /** Palette navigation (rows of different lengths): the new index, or null if the key is not for
  *  the palette. Left / right walk through every colour, up / down change rows keeping the column. */
 export function paletteMove(key: string, index: number, rows: string[][]): number | null {
-  const total = rows.reduce((n, r) => n + r.length, 0)
-  const starts = rows.map((_, r) => rows.slice(0, r).reduce((n, row) => n + row.length, 0))
-  const row = starts.findLastIndex((s) => s <= index)
+  const total = rows.reduce((sum, row) => sum + row.length, 0)
+  const starts = rows.map((_, rowIndex) => rows.slice(0, rowIndex).reduce((sum, row) => sum + row.length, 0))
+  const row = starts.findLastIndex((start) => start <= index)
   switch (key) {
     case 'ArrowLeft':
       return (index - 1 + total) % total
@@ -65,11 +65,11 @@ export function paletteMove(key: string, index: number, rows: string[][]): numbe
   }
 }
 
-/** A key in the help: its text, or a symbol key drawn as an icon: left, up, right, down, plus, minus. */
-export type HelpKey = string
-
 /** The shortcuts handled above, grouped as the help dialog lists them. `joiner` goes between the keys. */
-export const SHORTCUTS: { title: string; items: { keys: HelpKey[]; joiner: string; label: string }[] }[] = [
+export const SHORTCUTS: {
+  title: string
+  items: { keys: string[] /* text, or an icon: left, up, right, down, plus, minus */; joiner: string; label: string }[]
+}[] = [
   {
     title: 'Se déplacer',
     items: [

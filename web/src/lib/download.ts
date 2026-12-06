@@ -14,42 +14,42 @@ export const imageSize = (width: number, height: number, scale: number) =>
 
 /** PNG of the board: lossless, so every pixel stays sharp. One board pixel = scale × scale image pixels.
  *  Rejects if a chunk cannot be loaded (no partial image). */
-export async function boardImage(cfg: Config, scale = 1): Promise<Blob> {
-  const { chunkSize: S, worldWidth: W, worldHeight: H } = cfg
-  const palette = packColors(cfg.palette.flat())
-  const canvas = new OffscreenCanvas(W, H)
+export async function boardImage(config: Config, scale = 1): Promise<Blob> {
+  const { chunkSize: chunkSize, worldWidth: width, worldHeight: height } = config
+  const palette = packColors(config.palette.flat())
+  const canvas = new OffscreenCanvas(width, height)
   const ctx = context2d(canvas)
   const range = (half: number) => {
-    const [first, last] = chunkRange(half, S)
+    const [first, last] = chunkRange(half, chunkSize)
     return Array.from({ length: last - first + 1 }, (_, i) => first + i)
   }
-  const jobs = range(H / 2).flatMap((cy) =>
-    range(W / 2).map(async (cx) => {
+  const jobs = range(height / 2).flatMap((cy) =>
+    range(width / 2).map(async (cx) => {
       const bytes = await fetchChunk(cx, cy)
       // putImageData clips the border chunks to the world.
-      ctx.putImageData(decodeChunk(bytes, palette, S), cx * S + W / 2, cy * S + H / 2)
+      ctx.putImageData(decodeChunk(bytes, palette, chunkSize), cx * chunkSize + width / 2, cy * chunkSize + height / 2)
     }),
   )
   await Promise.all(jobs)
-  const out = new OffscreenCanvas(W * scale, H * scale)
+  const out = new OffscreenCanvas(width * scale, height * scale)
   const outCtx = context2d(out)
   outCtx.imageSmoothingEnabled = false // square pixels, not blurred ones
-  outCtx.drawImage(canvas, 0, 0, W * scale, H * scale)
+  outCtx.drawImage(canvas, 0, 0, width * scale, height * scale)
   return out.convertToBlob({ type: 'image/png' })
 }
 
 /** Downloads the board image, named after today's date. */
-export async function downloadBoard(cfg: Config, scale: number, now = new Date()) {
-  saveFile(await boardImage(cfg, scale), `pixels-${now.toISOString().slice(0, 10)}.png`)
+export async function downloadBoard(config: Config, scale: number, now = new Date()) {
+  saveFile(await boardImage(config, scale), `pixels-${now.toISOString().slice(0, 10)}.png`)
 }
 
 /** Saves a file through the browser's download. */
 export function saveFile(blob: Blob, name: string) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(blob)
-  a.download = name
-  a.click()
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = name
+  link.click()
   setTimeout(() => {
-    URL.revokeObjectURL(a.href)
+    URL.revokeObjectURL(link.href)
   }, 1000) // after the browser has started the download
 }

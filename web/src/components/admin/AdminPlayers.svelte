@@ -12,15 +12,15 @@
   let status = $state('')
 
   async function ban(banned: boolean) {
-    const p = pseudo.trim()
-    status = (await onban(p, banned)) ?? `${p} : ${banned ? 'compte banni' : 'bannissement levé'}`
+    const trimmed = pseudo.trim()
+    status = (await onban(trimmed, banned)) ?? `${trimmed} : ${banned ? 'compte banni' : 'bannissement levé'}`
   }
 </script>
 
 <p>Un joueur banni ne peut plus poser de pixels, tout de suite.</p>
 <form
-  onsubmit={(e) => {
-    e.preventDefault()
+  onsubmit={(event) => {
+    event.preventDefault()
     void ban(true)
   }}
 >

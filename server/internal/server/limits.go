@@ -32,13 +32,13 @@ func (q *quotas) get(key string) *rate.Limiter {
 	return l
 }
 
-// forgetIdle drops full buckets of disconnected keys so the map does not grow forever. A full
-// bucket is the same as a new one: dropping it changes nothing, even for a connected account.
-func (q *quotas) forgetIdle(connected func(key string) bool) {
+// forgetFull drops full buckets so the map does not grow forever. A full bucket is the same as a
+// new one: dropping it changes nothing, even for a connected client (no caller keeps a bucket).
+func (q *quotas) forgetFull() {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	for key, l := range q.m {
-		if !connected(key) && l.Tokens() >= float64(q.burst) {
+		if l.Tokens() >= float64(q.burst) {
 			delete(q.m, key)
 		}
 	}

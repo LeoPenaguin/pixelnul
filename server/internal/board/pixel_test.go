@@ -51,7 +51,7 @@ func TestChunkInWorld(t *testing.T) {
 }
 
 func TestParsePixel(t *testing.T) {
-	for in, want := range map[string]bool{
+	for input, want := range map[string]bool{
 		`{"x":-5,"y":7,"c":3}`:  true,
 		`{}`:                    false,
 		`{"x":1,"y":2}`:         false,
@@ -61,8 +61,8 @@ func TestParsePixel(t *testing.T) {
 		`{"x":1,"y":2,"c":99}`:  false,
 		`nope`:                  false,
 	} {
-		if _, ok := ParsePixel([]byte(in)); ok != want {
-			t.Errorf("ParsePixel(%s) = %v; want %v", in, ok, want)
+		if _, ok := ParsePixel([]byte(input)); ok != want {
+			t.Errorf("ParsePixel(%s) = %v; want %v", input, ok, want)
 		}
 	}
 	if p, _ := ParsePixel([]byte(`{"x":-5,"y":7,"c":3}`)); p != (Pixel{-5, 7, 3}) {

@@ -13,6 +13,7 @@ server/                     Go module github.com/LeoPenaguin/pixelnul/server
   internal/server/          HTTP routes, sign-in (Google, Discord), WebSocket, moderation (fill, ban), quotas and connection limits, batched broadcast hub, Run
 web/                        Svelte 5 + Vite + TypeScript, pnpm
   src/App.svelte            wiring only: engine, live connection, keyboard, panels
+  src/templateTool.svelte.ts  the template tool's state and changes (runes class wired by App)
   src/components/           presentational Svelte components (PascalCase.svelte); standalone panels and dialogs at the root
   src/components/admin/     moderation: dialog and its tabs, the zone bar on the board
   src/components/paint/     painting: toolbar, palette, quota gauge, colour swatch
@@ -20,8 +21,8 @@ web/                        Svelte 5 + Vite + TypeScript, pnpm
   src/components/welcome/   the welcome tour (dialog and animated scene)
   src/components/shared/    building blocks used across folders: Modal, CloseButton, TopBar, Segmented, KeyCap
   src/components/ui/        shadcn-svelte components (copied by its CLI, then owned and restyled here)
-  src/lib/                  framework-free logic: api, live (WebSocket), keyboard, quota, colors, format, settings, download, time
-  src/lib/engine/           canvas engine: camera (pure maths), chunks (cache), minimap, world (rendering + input)
+  src/lib/                  framework-free logic: api, live (WebSocket), keyboard, quota, colors, format, settings, download, time, picture, template, stamp
+  src/lib/engine/           canvas engine: camera and grip (pure maths), chunks (cache), draw (overlays), minimap, world (input + frame)
   src/test/fakes.ts         shared test doubles (fetch, WebSocket, frames)
   e2e/                      Playwright end-to-end tests
   .husky/                   Git hooks (installed by `pnpm install` in web/)
@@ -60,12 +61,15 @@ Never bypass them (`--no-verify`); fix the cause instead.
 - Types: `type`, never `interface` (lint rule). Constants: `UPPER_SNAKE_CASE` for tunables (`RETRY_MS`, `MAX_ZOOM`), with the unit in the name or a trailing comment.
 - Component callback props are lowercase DOM-style: `onjump`, `onzoomin`, `ontogglegrid`. Component methods exposed via `bind:this` are verbs: `open()`, `toggle()`, `focus()`.
 - Pixel coordinates are `x`, `y` (world), `cx`, `cy` (chunk), `sx`, `sy` (screen, CSS px); colour index is `c`.
+- Words in full, no abbreviations: `template` not `t`, `event` not `e`, `config` not `cfg`, `element` not `el`. Only the conventions above, `dx`, `dy`, loop indexes `i` and `ctx` stay short (ESLint `id-length` and `id-denylist`; Go `varnamelen`, which also allows short names in a few-line scope and the usual `w`, `r`, `t`, receivers).
 
 ## Lint rules
 
-Both sides are strict and the config files are the source of truth: `web/eslint.config.js` (typescript-eslint `strictTypeChecked` + `stylisticTypeChecked`, Svelte recommended, Tailwind classes in canonical form, extra consistency rules), `web/.prettierrc.json` (no semicolons, single quotes, width 120), `.markdownlint-cli2.jsonc` (every `*.md`, run by `pnpm lint`), `server/.golangci.yml` (standard + bodyclose, contextcheck, errorlint, gocritic, gosec, misspell, noctx, revive, …).
+Both sides are strict and the config files are the source of truth: `web/eslint.config.js` (typescript-eslint `strictTypeChecked` + `stylisticTypeChecked`, Svelte recommended, Tailwind classes in canonical form, extra consistency rules), `web/.prettierrc.json` (no semicolons, single quotes, width 120), `web/knip.json` (unused files, exports and dependencies), `.markdownlint-cli2.jsonc` (every `*.md`, run by `pnpm lint`), `server/.golangci.yml` (standard + bodyclose, contextcheck, errorlint, gocritic, gosec, misspell, noctx, revive, funlen, gocognit, nestif, dupl, goconst, varnamelen, …).
 No need to memorise them: run the linters. Things they will push you towards:
 
+- Small pieces: functions at most 60 lines and cognitive complexity 15 (SonarJS, gocognit), files at most 400 lines (`App.svelte` 500), at most 4 parameters (group the rest: a `Point`, a `Rect`, a `Box`), blocks nested 3 deep at most, no nested ternary. Tests are exempt from the size limits. Split the code rather than raising a limit.
+- No dead code: knip fails on an unused file, export or dependency.
 - No non-null assertions (`!`) outside tests, no `any`, no floating promises, `===` only, template literals over concatenation, numbers wrapped in `String()` inside templates.
 - Svelte: `<script lang="ts">`, `type="button"` on every button, keyed `{#each}`, `class:` / `style:` directives.
 - Go: every error handled or wrapped (`fmt.Errorf("…: %w", err)`), contexts passed down, `//nolint` only with a specific linter and a reason.

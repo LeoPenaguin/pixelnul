@@ -1,4 +1,5 @@
 // HTTP calls to the server (chunks are loaded by engine/chunks.ts).
+import type { Rect } from './engine/camera'
 
 /** Board configuration. palette = colour rows; a colour's index = its position once the rows are flattened. */
 export type Config = {
@@ -24,11 +25,14 @@ export type PixelInfo = {
   by: string | null
 }
 
-async function getJSON<T>(url: string): Promise<T> {
-  const r = await fetch(url)
-  if (!r.ok) throw new Error(`${url} : ${String(r.status)}`)
-  return r.json() as Promise<T>
+/** fetch that rejects on an HTTP error, not only on a network one. */
+async function fetchOk(url: string, init?: RequestInit) {
+  const response = await fetch(url, init)
+  if (!response.ok) throw new Error(`${url} : ${String(response.status)}`)
+  return response
 }
+
+const getJSON = async <T>(url: string) => (await fetchOk(url)).json() as Promise<T>
 
 /** World statistics, recomputed by the server at most every 10 s. colors[c] = pixels of colour c on the
  *  board (0 = white, never painted included); hours = paints per hour over the last 24 h, oldest first. */
@@ -43,10 +47,8 @@ export type Stats = {
 
 /** A chunk's bytes: one per pixel, its colour index. */
 export async function fetchChunk(cx: number, cy: number): Promise<Uint8Array> {
-  const url = `/api/chunks/${String(cx)}/${String(cy)}`
-  const r = await fetch(url)
-  if (!r.ok) throw new Error(`${url} : ${String(r.status)}`)
-  return new Uint8Array(await r.arrayBuffer())
+  const response = await fetchOk(`/api/chunks/${String(cx)}/${String(cy)}`)
+  return new Uint8Array(await response.arrayBuffer())
 }
 
 export const fetchConfig = () => getJSON<Config>('/api/config')
@@ -67,26 +69,26 @@ export const LATER = 'Impossible pour le moment'
 
 /** Chooses or changes the pseudo. Resolves to the reason of a refusal, or null once saved. */
 export async function savePseudo(pseudo: string): Promise<string | null> {
-  const r = await postJSON('/api/me/pseudo', { pseudo })
-  if (r.ok) return null
-  if ([400, 403, 409, 429].includes(r.status)) return (await r.text()).trim() // invalid, banned, taken, too soon
+  const response = await postJSON('/api/me/pseudo', { pseudo })
+  if (response.ok) return null
+  if ([400, 403, 409, 429].includes(response.status)) return (await response.text()).trim() // invalid, banned, taken, too soon
   return "Impossible d'enregistrer pour le moment"
 }
 
 /** Admin: fills a rectangle, corners included, in colour c. Resolves to the reason of a refusal, or null once done. */
-export async function fillRect(x0: number, y0: number, x1: number, y1: number, c: number): Promise<string | null> {
-  const r = await postJSON('/api/admin/fill', { x0, y0, x1, y1, c })
-  if (r.ok) return null
-  if (r.status === 400) return 'Un coin est hors de la toile'
-  if (r.status === 413) return 'Trop grand : 65 536 pixels au plus'
+export async function fillRect(rect: Rect, c: number): Promise<string | null> {
+  const response = await postJSON('/api/admin/fill', { ...rect, c })
+  if (response.ok) return null
+  if (response.status === 400) return 'Un coin est hors de la toile'
+  if (response.status === 413) return 'Trop grand : 65 536 pixels au plus'
   return LATER
 }
 
 /** Admin: bans the owner of a pseudo, or lifts the ban. Resolves to the reason of a refusal, or null once done. */
 export async function setBanned(pseudo: string, banned: boolean): Promise<string | null> {
-  const r = await postJSON('/api/admin/ban', { pseudo, banned })
-  if (r.ok) return null
-  if (r.status === 404) return (await r.text()).trim()
+  const response = await postJSON('/api/admin/ban', { pseudo, banned })
+  if (response.ok) return null
+  if (response.status === 404) return (await response.text()).trim()
   return LATER
 }
 
@@ -95,9 +97,9 @@ export type Report = { id: string; x: number; y: number; reason: string; comment
 
 /** Reports the content around x, y (or a bug: reason 'bug'). Resolves to the reason of a refusal, or null once sent. */
 export async function sendReport(x: number, y: number, reason: string, comment: string): Promise<string | null> {
-  const r = await postJSON('/api/reports', { x, y, reason, comment })
-  if (r.ok) return null
-  if (r.status === 429) return "Trop de signalements d'affilée, réessaie dans une minute"
+  const response = await postJSON('/api/reports', { x, y, reason, comment })
+  if (response.ok) return null
+  if (response.status === 429) return "Trop de signalements d'affilée, réessaie dans une minute"
   return LATER
 }
 
@@ -108,8 +110,7 @@ export const fetchReports = () => getJSON<Report[]>('/api/admin/reports')
 export const dismissReport = (id: string) => send('DELETE', `/api/admin/reports/${encodeURIComponent(id)}`)
 
 async function send(method: string, url: string) {
-  const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' } })
-  if (!r.ok) throw new Error(`${url} : ${String(r.status)}`)
+  await fetchOk(url, { method, headers: { 'Content-Type': 'application/json' } })
 }
 
 export const signOut = () => send('POST', '/api/auth/logout')

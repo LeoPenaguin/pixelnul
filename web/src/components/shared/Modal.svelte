@@ -34,11 +34,11 @@
     opener = null
   }
 
-  function autofocus(e: Event) {
-    const el = initialFocus?.()
-    if (!el) return
-    e.preventDefault()
-    el.focus()
+  function autofocus(event: Event) {
+    const element = initialFocus?.()
+    if (!element) return
+    event.preventDefault()
+    element.focus()
   }
 </script>
 
