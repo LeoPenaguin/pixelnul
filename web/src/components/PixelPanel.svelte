@@ -4,7 +4,7 @@
   import type { PixelInfo } from '../lib/api'
   import { colorName } from '../lib/colors'
   import type { Point } from '../lib/engine/camera'
-  import { ago } from '../lib/time'
+  import { roughly } from '../lib/time'
   import ArrowRight from '~icons/mingcute/arrow-right-fill'
   import Swatch from './paint/Swatch.svelte'
 
@@ -42,7 +42,9 @@
         {/if}
       </p>
       {#if info?.lastChange}
-        <span class="note">{[ago(info.lastChange, now), info.by && `par ${info.by}`].filter(Boolean).join(' ')}</span>
+        <span class="note">
+          {[roughly(info.lastChange, now), info.by && `par ${info.by}`].filter(Boolean).join(' ')}
+        </span>
       {:else if info?.c}
         <span class="note">Posé avant le suivi des changements</span>
       {/if}

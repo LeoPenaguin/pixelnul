@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -207,41 +206,6 @@ func TestHeatRoute(t *testing.T) {
 	}
 	if code, _ := get(t, e.url+"/api/heat/99/0"); code != 400 {
 		t.Errorf("outside the world = %d; want 400", code)
-	}
-}
-
-func TestStatsTopNamesTheDaysBestPainters(t *testing.T) {
-	env := newTestEnv(t, &Options{Burst: 1})
-	ctx := context.Background()
-	route := func() (int, string) {
-		env.s.stats.data = nil // no cache between the steps
-		w := httptest.NewRecorder()
-		env.s.statsRoute(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/stats", http.NoBody))
-		return w.Code, w.Body.String()
-	}
-	if _, body := route(); !strings.Contains(body, `"top":[]`) {
-		t.Errorf("nobody painted today: %s", body)
-	}
-	ids := make([]string, 12)
-	for i := range ids {
-		tok := signedIn(t, env, fmt.Sprint("g", i), fmt.Sprint("joueur", i))
-		u, _, _ := env.s.accounts.SessionUser(ctx, tok)
-		ids[i] = u.ID
-		for range i + 1 { // joueur11 paints most
-			_ = env.s.store.Paint(ctx, board.Pixel{X: i, Y: 0, C: 1}, 42, u.ID)
-		}
-	}
-	env.mr.Del("user:" + ids[11]) // deleted account: skipped
-	_, body := route()
-	var st struct{ Top []player }
-	_ = json.Unmarshal([]byte(body), &st)
-	if len(st.Top) != topLen || st.Top[0] != (player{"joueur10", 11}) || st.Top[9] != (player{"joueur1", 2}) {
-		t.Errorf("top = %+v", st.Top)
-	}
-	env.mr.Del("user:" + ids[0])
-	_ = env.mr.Set("user:"+ids[0], "not a hash")
-	if code, _ := route(); code != 500 {
-		t.Errorf("Redis error on the pseudos = %d; want 500", code)
 	}
 }
 

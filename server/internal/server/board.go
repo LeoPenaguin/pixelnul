@@ -64,15 +64,10 @@ func (s *Server) statsRoute(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return nil, err
 		}
-		top, err := s.topPlayers(ctx, stats.Top)
-		if err != nil {
-			return nil, err
-		}
 		return mustJSON(struct {
 			board.Stats
-			Online int      `json:"online"`
-			Top    []player `json:"top"`
-		}{stats, s.hub.online(), top}), nil
+			Online int `json:"online"`
+		}{stats, s.hub.online()}), nil
 	})
 	if err != nil {
 		redisError(w)
@@ -81,33 +76,6 @@ func (s *Server) statsRoute(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(stats)
-}
-
-type player struct {
-	Pseudo string `json:"pseudo"`
-	N      int64  `json:"n"`
-}
-
-// topLen is how many of the day's best painters the stats show.
-const topLen = 10
-
-// topPlayers names the day's best painters, skipping deleted accounts.
-func (s *Server) topPlayers(ctx context.Context, scores []board.Score) ([]player, error) {
-	ids := make([]string, len(scores))
-	for i, sc := range scores {
-		ids[i] = sc.User
-	}
-	pseudos, err := s.accounts.Pseudos(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	top := []player{}
-	for i, p := range pseudos {
-		if p != "" && len(top) < topLen {
-			top = append(top, player{p, scores[i].N})
-		}
-	}
-	return top, nil
 }
 
 // pixelInfo returns the colour, change count, time of the last change (null if never changed) and

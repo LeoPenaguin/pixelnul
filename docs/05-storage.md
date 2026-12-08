@@ -31,7 +31,6 @@ Every change in order, to replay the board (time-lapses), and nothing about who 
 
 ## 5.4 Statistics
 
-- `top:{day}` (sorted set, UTC day = Unix ms / 86,400,000): each user's paints that day; expires after 2 days.
 - `stats:hourly` (hash): paints per Unix hour (`{hour}` = count), from the moment it was introduced.
 - `visitors:{day}` (HyperLogLog): estimated visitors of the UTC day, kept for every day.
 

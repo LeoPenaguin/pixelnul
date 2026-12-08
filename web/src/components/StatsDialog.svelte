@@ -1,8 +1,8 @@
-<!-- World statistics: key figures, colours on the board, the day's top players, the most disputed pixel. Nothing moves, so nothing to tone down for reduced motion. -->
+<!-- World statistics: key figures, colours on the board, the most disputed pixel. Nothing moves, so nothing to tone down for reduced motion. -->
 <script lang="ts">
   import { fetchStats, type Stats } from '../lib/api'
   import { colorName } from '../lib/colors'
-  import { formatNumber, plural } from '../lib/format'
+  import { formatNumber } from '../lib/format'
   import { colorShares, paintedShare, percentLabel } from '../lib/stats'
   import Swatch from './paint/Swatch.svelte'
   import Modal from './shared/Modal.svelte'
@@ -77,19 +77,6 @@
         <PixelCat size={40} />
         <p class="hint note">Aucun pixel posé pour l'instant.</p>
       </div>
-    {/if}
-
-    {#if loaded.top.length}
-      <h3>Top du jour</h3>
-      <ol class="top">
-        {#each loaded.top as player, i (player.pseudo)}
-          <li>
-            <span class="rank">{i + 1}</span>
-            <span class="name">{player.pseudo}</span>
-            <span class="pct">{plural(player.n, 'pixel')}</span>
-          </li>
-        {/each}
-      </ol>
     {/if}
 
     {#if loaded.hottest}
@@ -186,23 +173,6 @@
   .pct {
     margin-left: auto;
     font-variant-numeric: tabular-nums;
-  }
-  .top {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    gap: 4px 10px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .top li {
-    display: contents;
-  }
-  .rank {
-    min-width: 2ch;
-    color: var(--muted-foreground);
-    font-variant-numeric: tabular-nums;
-    text-align: right;
   }
   .hot {
     display: flex;

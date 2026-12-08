@@ -6,7 +6,7 @@ import { validPseudo } from './pseudo'
 import { colorShares, paintedShare, percentLabel } from './stats'
 import { quotaAt } from './quota'
 import { loadSettings, saveSettings } from './settings'
-import { ago } from './time'
+import { ago, roughly } from './time'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -24,6 +24,21 @@ test('ago: relative time in French', () => {
   expect(ago(now - 3 * 60_000, now)).toBe('il y a 3\u00A0min')
   expect(ago(now - 2 * 3_600_000, now)).toBe('il y a 2\u00A0h')
   expect(ago(now - 86_400_000, now)).toBe('hier')
+})
+
+test('roughly: rough age in French', () => {
+  const now = 100_000_000_000
+  const day = 86_400_000
+  expect(roughly(now - 5_000, now)).toBe("à l'instant")
+  expect(roughly(now - 12.5 * 60_000, now)).toBe('il y a 12 min')
+  expect(roughly(now - 3.9 * 3_600_000, now)).toBe('il y a 3 h') // rounded down
+  expect(roughly(now - 1.5 * day, now)).toBe('il y a 1 jour')
+  expect(roughly(now - 6 * day, now)).toBe('il y a 6 jours')
+  expect(roughly(now - 10 * day, now)).toBe("il y a plus d'une semaine")
+  expect(roughly(now - 15 * day, now)).toBe('il y a plus de 2 semaines')
+  expect(roughly(now - 25 * day, now)).toBe('il y a plus de 3 semaines')
+  expect(roughly(now - 40 * day, now)).toBe("il y a plus d'un mois")
+  expect(roughly(now - 400 * day, now)).toBe("il y a plus d'un an")
 })
 
 test('quotaAt: refill, cap and next pixel', () => {

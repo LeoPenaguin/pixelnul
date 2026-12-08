@@ -42,7 +42,6 @@ export type Stats = {
   pixels: number
   hottest: { x: number; y: number; changes: number; c: number } | null // c: its colour now
   colors: number[]
-  top: { pseudo: string; n: number }[] // most paints today (UTC day), best first
 }
 
 /** A chunk's bytes: one per pixel, its colour index. */

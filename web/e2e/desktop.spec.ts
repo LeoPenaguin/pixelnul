@@ -40,7 +40,7 @@ test('painting with the keyboard: stored and broadcast', async ({ page, browser 
   expect(await response.json()).toMatchObject({ ...target, changes: before.changes + 1 })
 
   // The broadcast pixel reloads the history for the other player: painted just now.
-  await expect(other.getByText(/^(maintenant|il y a \d+\s+s) par Joueur$/)).toBeVisible()
+  await expect(other.getByText("à l'instant par Joueur")).toBeVisible()
 })
 
 test('palette, grid and help from the keyboard', async ({ page }) => {
