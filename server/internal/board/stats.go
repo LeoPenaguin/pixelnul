@@ -24,19 +24,9 @@ type Stats struct {
 	Hottest *Hot    `json:"hottest"` // nil while nothing is painted
 	Colors  []int   `json:"colors"`  // pixels of each palette colour on the board (index 0 = white, unpainted included)
 	Hours   []int64 `json:"hours"`   // paints during each of the last 24 hours, oldest first, current hour last
-	Top     []Score `json:"-"`       // most paints today (UTC), best first, at most TopSize
 	// Visitors today (UTC): signed-in accounts and anonymous IPs, estimated.
 	Visitors int64 `json:"visitors"`
 }
-
-// Score is a user's paint count.
-type Score struct {
-	User string
-	N    int64
-}
-
-// TopSize is how many of the day's best painters Stats reads (extra ones cover deleted accounts).
-const TopSize = 20
 
 // Stats reads the whole world. Pixels outside the world (left by a former, larger size) are ignored.
 // ponytail: reads every chunk's colours and counts (~2.5 MB for 640 × 360); callers cache it. A much
@@ -60,7 +50,6 @@ func (s *Store) Stats(ctx context.Context, now int64) (Stats, error) {
 	}
 	hours := pipe.HMGet(ctx, "stats:hourly", fields...)
 	day := strconv.FormatInt(now/dayMs, 10)
-	top := pipe.ZRevRangeWithScores(ctx, "top:"+day, 0, TopSize-1)
 	visitors := pipe.PFCount(ctx, "visitors:"+day)
 	if _, err := pipe.Exec(ctx); err != nil && !errors.Is(err, redis.Nil) {
 		return Stats{}, err
@@ -76,9 +65,6 @@ func (s *Store) Stats(ctx context.Context, now int64) (Stats, error) {
 		if v, ok := v.(string); ok {
 			stats.Hours[i], _ = strconv.ParseInt(v, 10, 64)
 		}
-	}
-	for _, z := range top.Val() {
-		stats.Top = append(stats.Top, Score{z.Member.(string), int64(z.Score)}) //nolint:forcetypeassert // go-redis returns string members
 	}
 	return stats, nil
 }

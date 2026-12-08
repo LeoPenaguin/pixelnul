@@ -23,7 +23,6 @@ import (
 // For the whole world:
 //
 //	stats:hourly hash, "{Unix hour}" = paints during that hour (counted since this key exists)
-//	top:{day}    sorted set, user id → paints during that UTC day (Unix ms / 86,400,000); kept 2 days
 //	visitors:{day} HyperLogLog of the visitors of that UTC day (~1 % error, 12 KB a day, kept)
 //	journal      stream of every paint and fill, without user id (see ArchiveJournal)
 type Store struct{ rdb redis.UniversalClient }
@@ -66,8 +65,8 @@ end
 // Atomic paint: writes the byte, bumps the count, timestamps the change and records the painter.
 // Every paint counts, same colour included: repainting a pixel is a deliberate (and paid) move.
 // No per-pixel history: moderation paints over. The journal gets the change, without the user.
-// KEYS: chunk, count, time, painter, stats:hourly, top:{day}, journal.
-// ARGV: offset, colour, now, hour, padded painter, user, journal entry.
+// KEYS: chunk, count, time, painter, stats:hourly, journal.
+// ARGV: offset, colour, now, hour, padded painter, journal entry.
 // ponytail: stats:hourly keeps one field per hour forever (~9k a year, a few hundred KB).
 var paintScript = redis.NewScript(luaBytes + `
 local off = tonumber(ARGV[1])
@@ -76,12 +75,8 @@ local n = num(redis.call('GETRANGE', KEYS[2], off * 4, off * 4 + 3)) + 1
 redis.call('SETRANGE', KEYS[2], off * 4, be(n, 4))
 redis.call('SETRANGE', KEYS[3], off * 8, be(tonumber(ARGV[3]), 8))
 redis.call('SETRANGE', KEYS[4], off * 16, ARGV[5])
-if ARGV[6] ~= '' then
-  redis.call('ZINCRBY', KEYS[6], 1, ARGV[6])
-  redis.call('EXPIRE', KEYS[6], 172800)
-end
 redis.call('HINCRBY', KEYS[5], ARGV[4], 1)
-redis.call('XADD', KEYS[7], '*', 'p', ARGV[7])
+redis.call('XADD', KEYS[6], '*', 'p', ARGV[6])
 return 1
 `)
 
@@ -109,10 +104,10 @@ func (s *Store) Paint(ctx context.Context, pixel Pixel, paintedAt int64, user st
 		return fmt.Errorf("user id %q: longer than %d bytes", user, PainterLen)
 	}
 	id, off := Locate(pixel.X, pixel.Y)
-	keys := append(chunkKeys(id), "stats:hourly", "top:"+strconv.FormatInt(paintedAt/dayMs, 10), journalKey)
+	keys := append(chunkKeys(id), "stats:hourly", journalKey)
 	padded := user + strings.Repeat("\x00", PainterLen-len(user))
 	entry := fmt.Sprintf("%d,%d,%d", pixel.X, pixel.Y, pixel.C)
-	return paintScript.Run(ctx, s.rdb, keys, off, pixel.C, paintedAt, paintedAt/hourMs, padded, user, entry).Err()
+	return paintScript.Run(ctx, s.rdb, keys, off, pixel.C, paintedAt, paintedAt/hourMs, padded, entry).Err()
 }
 
 // KEYS: chunk, count, time, painter. ARGV: colour, then one (offset, width) pair per row segment.

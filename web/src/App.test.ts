@@ -72,7 +72,6 @@ beforeEach(() => {
             pixels: 921_600,
             hottest,
             colors: [0, 1],
-            top: [],
           })
         : new Response('', { status: 500 }),
     '/api/pixels/': (url) => {
@@ -728,12 +727,12 @@ describe('targeted pixel history', () => {
         clientY: bounds.top + bounds.height / 2,
       }),
     )
-    await expect.element(page.getByText('il y a 5\u00A0s par Minou')).toBeVisible()
+    await expect.element(page.getByText("à l'instant par Minou")).toBeVisible()
     expect(fields()).toEqual([0, 0])
 
     info = { c: 2, changes: 3, lastChange: Date.now(), by: 'Pixel' }
     ws.receive({ t: 'b', p: [5, 5, 1, 0, 0, 2] })
-    await expect.element(page.getByText('maintenant par Pixel')).toBeVisible()
+    await expect.element(page.getByText("à l'instant par Pixel")).toBeVisible()
 
     board().dispatchEvent(new PointerEvent('pointerleave'))
     await expect.element(page.getByText(/ par /)).not.toBeInTheDocument()

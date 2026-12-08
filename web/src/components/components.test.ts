@@ -387,10 +387,6 @@ describe('StatsDialog', () => {
     pixels: 921_600,
     hottest: { x: -4, y: 7, changes: 12, c: 2 },
     colors: [900_000, 30, 10, 0, 60],
-    top: [
-      { pseudo: 'Minou', n: 12 },
-      { pseudo: 'Pixel', n: 1 },
-    ],
   }
 
   test('shows the figures, the colours and jumps to the hottest pixel', async () => {
@@ -411,10 +407,6 @@ describe('StatsDialog', () => {
     const stack = screen.getByRole('group', { name: 'Répartition des couleurs' })
     await expect.element(stack.getByRole('img', { name: 'Vert 60 %' })).toBeVisible()
     await expect.element(stack.getByRole('img', { name: 'Rouge 10 %' })).toBeVisible()
-    expect([...document.querySelectorAll('.top li')].map((item) => item.textContent)).toEqual([
-      '1 Minou 12 pixels',
-      '2 Pixel 1 pixel',
-    ])
     await expect.element(screen.getByText('-4, 7 · changé 12 fois')).toBeVisible()
     await screen.getByRole('button', { name: 'Y aller' }).click()
     expect(onjump).toHaveBeenCalledWith(-4, 7)
@@ -428,13 +420,11 @@ describe('StatsDialog', () => {
         painted: 0,
         hottest: null,
         colors: [921_600, 0, 0, 0, 0],
-        top: [],
       })
     await screen.component.open()
     await expect.element(screen.getByText("Aucun pixel posé pour l'instant.")).toBeVisible()
     await expect.element(screen.getByText('0 %', { exact: true })).toBeVisible()
     await expect.element(screen.getByText('Pixel le plus disputé')).not.toBeInTheDocument()
-    await expect.element(screen.getByText('Top du jour')).not.toBeInTheDocument()
 
     answer = () => new Response('', { status: 500 })
     await screen.component.open()

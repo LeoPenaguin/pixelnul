@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
@@ -33,8 +32,8 @@ func TestPaint(t *testing.T) {
 	}
 }
 
-func TestPaintRemembersTheLastPainterAndTheDayTop(t *testing.T) {
-	store, mini := newTestStore(t)
+func TestPaintRemembersTheLastPainter(t *testing.T) {
+	store, _ := newTestStore(t)
 	ctx := context.Background()
 	const day = 20_000 * dayMs
 	_ = store.Paint(ctx, Pixel{1, 1, 3}, day+5, "u1")
@@ -46,14 +45,6 @@ func TestPaintRemembersTheLastPainterAndTheDayTop(t *testing.T) {
 	_ = store.Paint(ctx, Pixel{2, 1, 5}, day+8, "")
 	if info, _ := store.Info(ctx, 2, 1); info.User != "" {
 		t.Errorf("repainted anonymously: last painter = %q; want none", info.User)
-	}
-	_ = store.Paint(ctx, Pixel{3, 1, 5}, day+dayMs, "u2") // tomorrow: another top
-	st, _ := store.Stats(ctx, day+9)
-	if len(st.Top) != 2 || st.Top[0] != (Score{"u1", 2}) || st.Top[1] != (Score{"u2", 1}) {
-		t.Errorf("top = %+v; want u1 2, u2 1", st.Top)
-	}
-	if ttl := mini.TTL("top:20000"); ttl != 48*time.Hour {
-		t.Errorf("top TTL = %v; want 2 days", ttl)
 	}
 }
 
