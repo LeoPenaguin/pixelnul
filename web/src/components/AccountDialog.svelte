@@ -141,7 +141,7 @@
     </form>
     {#if user.pseudo}
       <Button class="mt-4 w-full" onclick={() => void then(onsignout)}>Se déconnecter</Button>
-      <Separator class="my-4" />
+      <Separator class="my-4 border-dashed" />
       {#if confirming}
         <div role="alert">
           <p class="mb-1 font-bold">Supprimer ton compte ?</p>
