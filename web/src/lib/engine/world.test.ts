@@ -118,6 +118,7 @@ describe('rendering', () => {
     await frames()
     expect(rgbAt(canvas, 280, 230)).toEqual([255, 255, 255]) // the top-left handle
     expect(rgbAt(canvas, 290, 240)).toEqual([229, 37, 33]) // a dot
+    expect(rgbAt(canvas, 286, 248)).toEqual([242, 145, 143]) // around it, the picture at half opacity over white
     const cursorAt = (x: number, y: number) => {
       pointer(canvas, 'pointermove', x, y)
       return canvas.style.cursor
@@ -151,6 +152,18 @@ describe('rendering', () => {
 
     await drag([290, 240], [290 + 20 * 1000, 240 + 20 * 1000]) // far past the corner of the board: stopped there
     expect(changes.at(-1)).toEqual([HX - 2, HY - 2, 2]) // the engine still has the 2 × 2 one on (5, 5)
+  })
+
+  test('a template being placed shows its size on its bottom edge, on the top one near the bottom of the screen', async () => {
+    const world = setup()
+    world.setCam({ x: 1, y: 1, zoom: 20 }) // pixel (5, 5) spans screen 280-300 × 230-250
+    const picture = { data: Uint8ClampedArray.from([229, 37, 33, 255]), width: 1, height: 1 }
+    world.setTemplate({ picture, x: 5, y: 5, placing: true })
+    await frames()
+    expect(rgbAt(canvas, 290, 261)).toEqual([0, 0, 0]) // the pill's bottom edge, 11 px under the frame's
+    world.setCam({ x: 1, y: -1, zoom: 20 }) // now 270-290: no room for the pill's lower half in the 300 px canvas
+    await frames()
+    expect(rgbAt(canvas, 290, 281)).toEqual([0, 0, 0]) // the pill's bottom edge, 11 px under the frame's top edge
   })
 
   test('a template drag is dropped by a second finger or a cancelled pointer; laid, it has no grip', () => {

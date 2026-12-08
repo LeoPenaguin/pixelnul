@@ -123,14 +123,14 @@
   .my-3 :global(a:hover) {
     filter: brightness(0.88);
   }
-  /* Version and replay, under a dashed rule. */
+  /* Version and replay, under a dashed rule: as far from it as from the dialog's bottom edge. */
   .footer {
     display: flex;
     gap: 12px;
     align-items: center;
     justify-content: space-between;
     margin: 16px calc(-1 * var(--pad-x)) 0;
-    padding: 12px var(--pad-x) 0;
+    padding: var(--pad-y) var(--pad-x) 0;
     border-top: var(--stroke) dashed var(--ink);
   }
   a:not([data-slot]) {

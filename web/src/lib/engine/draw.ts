@@ -19,7 +19,13 @@ const GRID_LEVELS = [
 const NEAR_CELLS = 3
 const FAR_CELLS = 2
 const FAR_ZOOM = 6
+const GHOST_ALPHA = 0.5 // the whole picture under the dots while a template is placed: what it will look like painted
 const HANDLE_PX = 10 // CSS px: the corner handles of a template being placed
+// The size of a template being placed, in a pill on the bottom edge of its frame (the top edge near the bottom of
+// the screen). CSS px.
+const SIZE_HEIGHT = 22
+const SIZE_PAD = 8
+const SIZE_FONT = '600 13px "Space Grotesk Variable", system-ui, sans-serif'
 const SELECTION = 'rgba(0,0,0,0.3)' // zones to paint over: darkened, so that any colour shows through
 export const BACKGROUND = '#e5e5e5' // outside the world; same as the page background in app.css (no flash on load)
 
@@ -73,8 +79,8 @@ export function drawGrid(
   }
 }
 
-/** The frame and corner handles of a template being placed. */
-export function drawHandles(ctx: Ctx, box: Box, cam: Cam) {
+/** The frame, corner handles and size of a template being placed; `bottom`: the world y of the screen's bottom. */
+export function drawHandles(ctx: Ctx, box: Box, cam: Cam, bottom: number) {
   outline(ctx, box, 2 / cam.zoom)
   const handle = HANDLE_PX / cam.zoom
   for (const [fx, fy] of CORNERS) {
@@ -84,6 +90,33 @@ export function drawHandles(ctx: Ctx, box: Box, cam: Cam) {
     ctx.strokeStyle = '#000'
     ctx.strokeRect(box.x + fx * box.w - handle / 2, box.y + fy * box.h - handle / 2, handle, handle)
   }
+  drawSize(ctx, box, cam.zoom, bottom) // over the frame
+}
+
+/** « w × h » in board pixels (rounded while a corner is dragged), centred on the box's bottom edge, or on its top
+ *  edge if it would go off screen. Drawn in CSS px, whatever the zoom. */
+function drawSize(ctx: Ctx, box: Box, zoom: number, bottom: number) {
+  const text = `${String(Math.round(box.w))} × ${String(Math.round(box.h))}`
+  const below = box.y + box.h + SIZE_HEIGHT / 2 / zoom <= bottom
+  ctx.save()
+  ctx.translate(box.x + box.w / 2, below ? box.y + box.h : box.y)
+  ctx.scale(1 / zoom, 1 / zoom)
+  ctx.font = SIZE_FONT
+  const metrics = ctx.measureText(text)
+  const width = metrics.width + 2 * SIZE_PAD
+  const top = -SIZE_HEIGHT / 2
+  ctx.beginPath()
+  ctx.roundRect(-width / 2, top, width, SIZE_HEIGHT, SIZE_HEIGHT / 2)
+  ctx.fillStyle = '#fff'
+  ctx.fill()
+  ctx.lineWidth = 2
+  ctx.strokeStyle = '#000'
+  ctx.stroke()
+  ctx.fillStyle = '#000'
+  ctx.textAlign = 'center'
+  // The ink centred, not the font's box: digits have no descender, 'middle' would set them high.
+  ctx.fillText(text, 0, (metrics.actualBoundingBoxAscent - metrics.actualBoundingBoxDescent) / 2)
+  ctx.restore()
 }
 
 /** What is marked on the board: moderation zones and their pending corner, the targeted pixel, a jump's target. */
@@ -102,12 +135,19 @@ export function drawMarks(ctx: Ctx, zoom: number, { rects, corner, hover, target
   if (target) outline(ctx, { x: target.x - 0.5, y: target.y - 0.5, w: 2, h: 2 }, 3 / zoom, Math.min(8 / zoom, 1))
 }
 
-/** A template ready to draw: its dots at both sizes, where it lies, and whether it is being placed (framed, with
- *  handles; dragging it moves or resizes it). */
-export type TemplateLayer = { near: OffscreenCanvas; far: OffscreenCanvas; box: Box; editing: boolean }
+/** A template ready to draw: the picture, its dots at both sizes, where it lies, and whether it is being placed
+ *  (framed, with handles, the picture faintly under the dots; dragging it moves or resizes it). */
+export type TemplateLayer = {
+  whole: OffscreenCanvas
+  near: OffscreenCanvas
+  far: OffscreenCanvas
+  box: Box
+  editing: boolean
+}
 
 export function templateLayer(picture: Picture, at: Point, editing: boolean): TemplateLayer {
   return {
+    whole: pictureCanvas(picture),
     near: pictureCanvas(dots(picture, NEAR_CELLS)),
     far: pictureCanvas(dots(picture, FAR_CELLS)),
     box: { ...at, w: picture.width, h: picture.height },
@@ -117,6 +157,11 @@ export function templateLayer(picture: Picture, at: Point, editing: boolean): Te
 
 /** The template's dots, stretched to `box` (where a drag takes it; its own box otherwise). */
 export function drawTemplate(ctx: Ctx, zoom: number, layer: TemplateLayer, box: Box) {
+  if (layer.editing) {
+    ctx.globalAlpha = GHOST_ALPHA
+    ctx.drawImage(layer.whole, box.x, box.y, box.w, box.h)
+    ctx.globalAlpha = 1
+  }
   const [image, cells] = zoom < FAR_ZOOM ? [layer.far, FAR_CELLS] : [layer.near, NEAR_CELLS]
   const shift = ((1 - 1 / cells) / 2) * (box.w / layer.box.w)
   ctx.drawImage(image, box.x + shift, box.y + shift, box.w, box.h)

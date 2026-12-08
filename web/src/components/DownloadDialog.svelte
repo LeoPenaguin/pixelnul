@@ -46,12 +46,12 @@
       scale = picked
     }}
   />
-  <Button class="mt-4 w-full" variant="primary" onclick={download} disabled={status === 'busy'}>
+  <Button class="mt-4 w-full" onclick={download} disabled={status === 'busy'}>
     <Download aria-hidden="true" />{`Télécharger · ${imageSize(width, height, scale)}`}
   </Button>
   {#if status === 'failed'}<div class="mx-auto mt-6 w-fit"><PixelCat mood="lost" size={40} /></div>{/if}
-  <!-- Announced: preparing the image can take a moment, and it can fail. -->
-  <p class="hint mt-2 mb-0 min-h-5 text-center" role="status">
+  <!-- Announced: preparing the image can take a moment, and it can fail. Empty, it takes no room. -->
+  <p class="hint mb-0 text-center" class:mt-2={status !== 'idle'} role="status">
     {#if status === 'busy'}Préparation de l'image…{:else if status === 'failed'}Échec du téléchargement, réessaie dans
       un instant.{/if}
   </p>
