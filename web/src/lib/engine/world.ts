@@ -297,7 +297,7 @@ export class World {
     if (layer && box) drawTemplate(ctx, cam.zoom, layer, box)
 
     if (this.showGrid) drawGrid(ctx, cam.zoom, { topLeft, bottomRight }, this.half)
-    if (layer?.editing && box) drawHandles(ctx, box, cam)
+    if (layer?.editing && box) drawHandles(ctx, box, cam, bottomRight.y)
     const rects = this.sketch ? [...this.rects, this.sketch] : this.rects
     drawMarks(ctx, cam.zoom, { rects, corner: this.corner, hover: this.hover, target: this.target })
 
