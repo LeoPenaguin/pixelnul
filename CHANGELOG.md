@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.19.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.18.0...v0.19.0) (2026-12-08)
+
+
+### Features
+
+* drop the day's top and show a rough pixel age ([#85](https://github.com/LeoPenaguin/pixelnul/issues/85)) ([bf51493](https://github.com/LeoPenaguin/pixelnul/commit/bf51493081f318d252d837a08f7ec3762f74bc9a))
+* **web:** show the template's picture and size while placing it ([#87](https://github.com/LeoPenaguin/pixelnul/issues/87)) ([9a52fe9](https://github.com/LeoPenaguin/pixelnul/commit/9a52fe92a72df6627cea233ff2596ec0a59ab53a))
+
 ## [0.18.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.17.0...v0.18.0) (2026-12-06)
 
 
