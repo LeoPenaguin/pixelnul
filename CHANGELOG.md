@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.21.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.20.1...v0.21.0) (2026-12-11)
+
+
+### Features
+
+* sign in with GitHub ([#95](https://github.com/LeoPenaguin/pixelnul/issues/95)) ([6a1f55e](https://github.com/LeoPenaguin/pixelnul/commit/6a1f55e5641511891d24e03b3f9838c4b21c4407))
+
+
+### Bug Fixes
+
+* close live connections when rights change, and fix small front bugs ([#96](https://github.com/LeoPenaguin/pixelnul/issues/96)) ([a101f18](https://github.com/LeoPenaguin/pixelnul/commit/a101f18f7e1a54fdce91d1c5acf14203a71246af))
+* **web:** reload the chunks in place once connected, so no pixel is missed ([#93](https://github.com/LeoPenaguin/pixelnul/issues/93)) ([0a53876](https://github.com/LeoPenaguin/pixelnul/commit/0a5387610f7bb0034d919339e7ca5bec6132008f))
+
 ## [0.20.1](https://github.com/LeoPenaguin/pixelnul/compare/v0.20.0...v0.20.1) (2026-12-11)
 
 
