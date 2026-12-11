@@ -21,4 +21,4 @@
 <h3>Accueil</h3>
 <p>La tête de chat et « Salut ! », au centre de la toile (0, 0), là où la vue s'ouvre.</p>
 <Button onclick={() => void welcome()}>Poser l'accueil</Button>
-<span class="hint mt-1.5 block min-h-lh" role="status">{status}</span>
+<span class="hint mt-1.5 block empty:mt-0" role="status">{status}</span>

@@ -3,8 +3,8 @@ import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-svelte'
 import './app.css'
 import App from './App.svelte'
-import type { PixelInfo, Report, Stats, User } from './lib/api'
-import { FakeWebSocket, config as baseConfig, frames, stubFetch, stubWebSocket } from './test/fakes'
+import type { Board, PixelInfo, Report, Stats, User } from './lib/api'
+import { FakeWebSocket, board as baseBoard, config as baseConfig, frames, stubFetch, stubWebSocket } from './test/fakes'
 
 // The default colour is index 5 (black): a full row of greys is needed.
 const config = {
@@ -27,6 +27,7 @@ let welcomePng: Blob = new Blob() // what the bundled welcome image answers
 let reports: Report[] = []
 let reportStatus = 204 // answer of POST /api/reports
 let reportCalls: unknown[] = []
+let boardChanges: Partial<Board> = {} // what differs from the public board as the account sees it
 
 beforeEach(() => {
   localStorage.clear() // settings
@@ -39,6 +40,7 @@ beforeEach(() => {
   reports = []
   reportStatus = 204
   reportCalls = []
+  boardChanges = {}
   hottest = { x: 40, y: -3, changes: 1, c: 2 }
   statsUp = true
   stubWebSocket()
@@ -48,23 +50,21 @@ beforeEach(() => {
     '/api/me': (_, init) =>
       init?.method === 'DELETE' ? new Response(null, { status: accountStatus }) : Response.json(me),
     '/api/auth/logout': () => new Response(null, { status: accountStatus }),
-    '/api/reports': (_, init) => {
-      reportCalls.push(JSON.parse(init?.body as string))
-      return new Response(null, { status: reportStatus })
-    },
     '/src/assets/welcome.png': () => new Response(welcomePng),
-    '/api/admin/reports': (url, init) => {
+    '/api/boards/main/reports': (url, init) => {
+      if (init?.method === 'POST') {
+        reportCalls.push(JSON.parse(init.body as string))
+        return new Response(null, { status: reportStatus })
+      }
       if (init?.method !== 'DELETE') return Response.json(reports)
       reports = reports.filter((report) => !url.endsWith(report.id))
       return new Response(null, { status: 204 })
     },
-    '/api/admin/': (url, init) => {
-      adminCalls.push({ url, body: JSON.parse(init?.body as string) })
-      return new Response(adminStatus === 404 ? 'Aucun compte avec ce pseudo\n' : null, { status: adminStatus })
-    },
+    '/api/boards/main/fill': (url, init) => moderate(url, init),
+    '/api/boards/main/ban': (url, init) => moderate(url, init),
     '/api/config': () => configResponse(),
-    '/api/chunks/': () => new Response(new Uint8Array()),
-    '/api/stats': () =>
+    '/api/boards/main/chunks/': () => new Response(new Uint8Array()),
+    '/api/boards/main/stats': () =>
       statsUp
         ? Response.json({
             placed: 1,
@@ -74,12 +74,24 @@ beforeEach(() => {
             colors: [0, 1],
           })
         : new Response('', { status: 500 }),
-    '/api/pixels/': (url) => {
+    '/api/boards/main/pixels/': (url) => {
       const [x, y] = url.split('/').slice(-2).map(Number)
       return Response.json({ x, y, c: 0, changes: 0, lastChange: null, by: null, ...info })
     },
+    // Last: the prefix of every route above. The user's rights follow the account, as on the public board.
+    '/api/boards/main': () =>
+      Response.json({
+        ...baseBoard,
+        access: { see: true, place: !me?.banned, admin: me?.admin ?? false, own: false },
+        ...boardChanges,
+      }),
   })
 })
+
+function moderate(url: string, init?: RequestInit) {
+  adminCalls.push({ url, body: JSON.parse(init?.body as string) })
+  return new Response(adminStatus === 404 ? 'Aucun compte avec ce pseudo\n' : null, { status: adminStatus })
+}
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -324,8 +336,8 @@ describe('accounts', () => {
     await page.getByRole('button', { name: 'Remplir en Noir' }).click()
     await expect.element(page.getByText('Zones repeintes')).toBeVisible()
     expect(adminCalls.slice(3)).toEqual([
-      { url: '/api/admin/fill', body: { x0: 0, y0: 0, x1: 2, y1: 1, c: 5 } },
-      { url: '/api/admin/fill', body: { x0: 5, y0: 5, x1: 7, y1: 5, c: 5 } },
+      { url: '/api/boards/main/fill', body: { x0: 0, y0: 0, x1: 2, y1: 1, c: 5 } },
+      { url: '/api/boards/main/fill', body: { x0: 5, y0: 5, x1: 7, y1: 5, c: 5 } },
     ])
     expect(ws.sent).toEqual([]) // nothing was painted on the way
 
@@ -382,7 +394,7 @@ describe('accounts', () => {
     me = { id: 'u1', pseudo: 'Modo', admin: true, banned: false, provider: 'google' }
     await start()
     await page.getByRole('button', { name: 'Modération' }).click()
-    await page.getByRole('tab', { name: 'Joueurs' }).click()
+    await page.getByRole('tab', { name: 'Personnes' }).click()
     await page.getByRole('textbox', { name: 'Pseudo' }).fill('Kevin')
     for (const [status, text] of [
       [204, 'Kevin : compte banni'],
@@ -393,7 +405,7 @@ describe('accounts', () => {
       await page.getByRole('button', { name: 'Bannir' }).click()
       await expect.element(page.getByText(text)).toBeVisible()
     }
-    expect(adminCalls.at(-1)).toEqual({ url: '/api/admin/ban', body: { pseudo: 'Kevin', banned: true } })
+    expect(adminCalls.at(-1)).toEqual({ url: '/api/boards/main/ban', body: { pseudo: 'Kevin', banned: true } })
   })
 
   test('an admin lays the welcome image back on 0, 0; a refusal says why', async () => {
@@ -417,8 +429,8 @@ describe('accounts', () => {
     await page.getByRole('button', { name: "Poser l'accueil" }).click()
     await expect.element(page.getByText('Accueil posé')).toBeVisible()
     expect(adminCalls).toEqual([
-      { url: '/api/admin/fill', body: { x0: -1, y0: 0, x1: 0, y1: 0, c: 5 } },
-      { url: '/api/admin/fill', body: { x0: 1, y0: 0, x1: 1, y1: 0, c: 6 } },
+      { url: '/api/boards/main/fill', body: { x0: -1, y0: 0, x1: 0, y1: 0, c: 5 } },
+      { url: '/api/boards/main/fill', body: { x0: 1, y0: 0, x1: 1, y1: 0, c: 6 } },
     ])
   })
 

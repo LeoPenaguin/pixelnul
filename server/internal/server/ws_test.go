@@ -28,9 +28,14 @@ func dial(t *testing.T, e testEnv) *websocket.Conn {
 	return c
 }
 
-// tryDial opens a WebSocket connection; on refusal, the error keeps the HTTP status.
+// tryDial opens a WebSocket connection to the public board; on refusal, the error keeps the HTTP status.
 func tryDial(e testEnv, opts *websocket.DialOptions) (*websocket.Conn, error) {
-	c, res, err := websocket.Dial(context.Background(), "ws"+strings.TrimPrefix(e.url, "http")+"/ws", opts)
+	return tryDialPath(e, "/ws", opts)
+}
+
+// tryDialPath opens a WebSocket connection at a path.
+func tryDialPath(e testEnv, path string, opts *websocket.DialOptions) (*websocket.Conn, error) {
+	c, res, err := websocket.Dial(context.Background(), "ws"+strings.TrimPrefix(e.url, "http")+path, opts)
 	if res != nil && res.Body != nil {
 		_ = res.Body.Close()
 	}
@@ -38,6 +43,22 @@ func tryDial(e testEnv, opts *websocket.DialOptions) (*websocket.Conn, error) {
 		return nil, fmt.Errorf("%d: %w", res.StatusCode, err)
 	}
 	return c, err
+}
+
+// sessionHeader sends the session cookie of tok.
+func sessionHeader(tok string) *websocket.DialOptions {
+	return &websocket.DialOptions{HTTPHeader: http.Header{"Cookie": {"session=" + tok}}}
+}
+
+// dialTo opens a WebSocket connection at a path as tok.
+func dialTo(t *testing.T, e testEnv, path, tok string) *websocket.Conn {
+	t.Helper()
+	c, err := tryDialPath(e, path, sessionHeader(tok))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.CloseNow() })
+	return c
 }
 
 func send(t *testing.T, c *websocket.Conn, s string) {
@@ -75,7 +96,7 @@ func TestPlaceAndBroadcast(t *testing.T) {
 			t.Errorf("batch = %+v", m)
 		}
 	}
-	if info, _ := env.s.store.Info(context.Background(), 3, -4); info.LastChange == nil || *info.LastChange != 42 {
+	if info, _ := env.main().Info(context.Background(), 3, -4); info.LastChange == nil || *info.LastChange != 42 {
 		t.Errorf("the change must be timestamped by the server clock: %+v", info)
 	}
 
@@ -89,7 +110,7 @@ func TestPlaceAndBroadcast(t *testing.T) {
 	if m := read(t, first); m.T != "q" || int(m.N) != 0 {
 		t.Errorf("exhausted quota = %+v", m)
 	}
-	if info, _ := env.s.store.Info(context.Background(), 9, 9); info.C != 0 {
+	if info, _ := env.main().Info(context.Background(), 9, 9); info.C != 0 {
 		t.Error("exhausted quota: the pixel must not be painted")
 	}
 }

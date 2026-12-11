@@ -32,6 +32,7 @@ export default defineConfig({
         GOOGLE_CLIENT_SECRET: 'e2e',
         DISCORD_CLIENT_ID: '',
         ADMIN_IDS: 'e2eadmin',
+        DB_PATH: ':memory:', // the public board's settings start afresh on each run
       },
     },
     {

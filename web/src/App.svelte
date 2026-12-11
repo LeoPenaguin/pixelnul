@@ -20,23 +20,20 @@
   import {
     deleteAccount,
     dismissReport,
-    fetchConfig,
-    fetchMe,
+    fetchPeople,
     fetchPixelInfo,
     fetchReports,
     savePseudo,
     sendReport,
     setBanned,
+    setRole,
     signOut,
-    type Config,
     type PixelInfo,
-    type User,
   } from './lib/api'
   import { colorName } from './lib/colors'
   import { plural } from './lib/format'
   import { downloadBoard } from './lib/download'
-  import type { Point, Rect } from './lib/engine/camera'
-  import type { Box } from './lib/engine/camera'
+  import type { Box, Point, Rect } from './lib/engine/camera'
   import { World } from './lib/engine/world'
   import { shortcut, type Action } from './lib/keyboard'
   import { Live } from './lib/live'
@@ -47,6 +44,8 @@
   import { fillZones, layPicture } from './lib/stamp'
   import { templateColor } from './lib/template'
   import { TemplateTool } from './templateTool.svelte'
+  import { Session } from './session.svelte'
+  import Refused from './components/Refused.svelte'
 
   const RETRY_MS = 2000 // server unreachable on load: retry
   // A failure shorter than this (a retry that works, a connection dropped while the phone was asleep) shows no error.
@@ -70,8 +69,9 @@
   let world: World | undefined
   let live: Live | undefined
 
-  let config = $state<Config>()
-  let user = $state<User | null>(null) // signed-in user (sign-in on only)
+  const session = new Session()
+  const config = $derived(session.config)
+  const user = $derived(session.user) // signed-in user (sign-in on only), as the board sees them
   let paletteOpen = $state(false)
   let settings = $state(loadSettings())
   let hover = $state<Point | null>(null) // targeted pixel (mouse or keyboard cursor)
@@ -98,11 +98,11 @@
   const shownInfo = $derived(info && isHovered(info) ? info : null)
   const shownColor = $derived(shownInfo ? colors[shownInfo.c] : null)
   const wanted = $derived(template && templateColor(template, hover ?? center))
-  const providers = $derived(config?.auth ?? []) // sign-in services; none: anyone paints
-  const auth = $derived(providers.length > 0)
-  const needsAccount = $derived(auth && !user?.pseudo) // sign-in on: painting needs a pseudo
+  const shown = $derived(config !== undefined && !session.refused) // signed out of a private board: hidden
+  const auth = $derived(session.providers.length > 0) // sign-in services; none: anyone paints
+  const needsAccount = $derived(session.needsAccount) // sign-in on: painting needs a pseudo
   const canPaint = $derived(
-    !lost && !needsAccount && !user?.banned && (!limits || quotaAt(limits, quota, now).available >= 1),
+    !lost && !needsAccount && !session.blocked && (!limits || quotaAt(limits, quota, now).available >= 1),
   )
   $effect(() => {
     saveSettings($state.snapshot(settings))
@@ -158,8 +158,8 @@
       accountDialog.open() // explains how to start: sign in, or choose a pseudo
       return
     }
-    if (user?.banned) {
-      announce('Ton compte est banni : tu ne peux plus poser de pixels')
+    if (session.blocked) {
+      announce(session.blocked)
       return
     }
     if (!live?.open) {
@@ -193,7 +193,7 @@
     const refusal = await savePseudo(pseudo)
     if (refusal || !user) return refusal
     const first = !user.pseudo
-    user.pseudo = pseudo
+    session.named(pseudo)
     live?.reconnect() // the server reads the account when the connection opens
     announce(first ? `Bienvenue ${pseudo}, tu peux poser des pixels` : `Pseudo changé en ${pseudo}`)
     if (first) setTimeout(() => welcome.open(pseudo)) // once the account dialog has closed
@@ -204,8 +204,10 @@
   async function leave(action: () => Promise<void>, done: string) {
     try {
       await action()
-      user = null
-      live?.reconnect()
+      await session.leave()
+      if (session.refused)
+        live?.close() // the board can no longer be seen: Refused says why
+      else live?.reconnect()
       announce(done)
     } catch {
       announce('Impossible pour le moment, réessaie')
@@ -319,17 +321,16 @@
 
   async function init() {
     try {
-      // /api/me answers null when signed out, or when sign-in is off.
-      const [loadedConfig, me] = await Promise.all([fetchConfig(), fetchMe()])
+      const loadedConfig = await session.load()
       down = 0
-      config = loadedConfig
+      if (!loadedConfig) return // the board cannot be seen: Refused says why
       colors = loadedConfig.palette.flat()
       half = { x: loadedConfig.worldWidth / 2, y: loadedConfig.worldHeight / 2 }
       quota = { n: loadedConfig.quota.burst, at: Date.now() }
-      user = me
-      if (me && !me.pseudo) setTimeout(() => accountDialog.open()) // first sign-in: choose a pseudo
+      if (session.me && needsAccount) setTimeout(() => accountDialog.open()) // first visit signed in: choose a pseudo
       const newWorld = new World(canvas, loadedConfig)
       newWorld.setGrid(settings.grid)
+      newWorld.setCanPaint(canPaint) // the effect below ran while the board loaded, before the engine existed
       world = newWorld
       newWorld.onHover = (point) => {
         hover = point
@@ -397,6 +398,7 @@
 <!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 <canvas
   class="world"
+  hidden={session.refused > 0}
   class:night={settings.night}
   bind:this={canvas}
   tabindex="0"
@@ -413,13 +415,13 @@
 
 <!-- Visual duplicate of the view, mouse-only: hidden from screen readers. Always rendered so it
      is bound before the engine starts. -->
-<canvas class="panel minimap" bind:this={minimap} hidden={!config} aria-hidden="true"></canvas>
+<canvas class="panel minimap" bind:this={minimap} hidden={!shown} aria-hidden="true"></canvas>
 <HelpDialog bind:this={help} />
 <AboutDialog bind:this={about} onwelcome={() => welcome.open(user?.pseudo ?? '')} />
 <AccountDialog
   bind:this={accountDialog}
   {user}
-  {providers}
+  providers={session.providers}
   onsave={choosePseudo}
   onsignout={() => leave(signOut, 'Déconnecté')}
   ondelete={() => leave(deleteAccount, 'Compte supprimé')}
@@ -431,12 +433,14 @@
      once it lasts: until then, and while the page loads, a plain loading notice. -->
 {#if (down || lost) && now - (down || lost) >= DOWN_DELAY_MS}
   <ServerDown />
+{:else if session.refused}
+  <Refused status={session.refused} providers={session.providers} />
 {:else if !config}
   <p class="panel loading" role="status">Chargement…</p>
 {/if}
 
 <!-- Top-left column: the site panel, then the pixel panel (once loaded) which grows on its own. -->
-<div class="top-left">
+<div class="top-left" hidden={session.refused > 0}>
   <SitePanel
     onabout={() => about.open()}
     onstats={() => void statsDialog?.open()}
@@ -451,7 +455,7 @@
 </div>
 
 <!-- Controls only once the board is loaded: before that they would do nothing. -->
-{#if config}
+{#if config && shown}
   {@const loadedConfig = config}
   <StatsDialog bind:this={statsDialog} {colors} onjump={(x: number, y: number) => world?.jumpTo(x, y)} />
   {#if user?.admin}
@@ -464,6 +468,12 @@
       onselect={startSelecting}
       onban={setBanned}
       onwelcome={layWelcome}
+      owner={session.owned && {
+        ...session.owned,
+        onaccess: session.saveAccess,
+        onpeople: fetchPeople,
+        onrole: setRole,
+      }}
     />
     {#if selection}
       {@const zones = selection}

@@ -3,6 +3,8 @@ package server
 import (
 	"context"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -16,12 +18,17 @@ func envOf(m map[string]string) func(string) string {
 
 func TestRunConfigErrors(t *testing.T) {
 	mini := miniredis.RunT(t)
+	file := filepath.Join(t.TempDir(), "file")
+	_ = os.WriteFile(file, nil, 0o600)
+	redisURL := "redis://" + mini.Addr()
 	cases := map[string]map[string]string{
 		"PIXEL_BURST":           {"PIXEL_BURST": "beaucoup"},
 		"PIXEL_REFILL_MS":       {"PIXEL_REFILL_MS": "vite"},
 		"REDIS_URL":             {"REDIS_URL": "not-a-url"},
 		"redis:":                {"REDIS_URL": "redis://" + closedAddr(t)},
-		"listen":                {"REDIS_URL": "redis://" + mini.Addr(), "ADDR": "127.0.0.1:-1"},
+		"listen":                {"REDIS_URL": redisURL, "ADDR": "127.0.0.1:-1", "DB_PATH": ":memory:"},
+		"migration":             {"REDIS_URL": redisURL, "JOURNAL_DIR": file},
+		"sqlite":                {"REDIS_URL": redisURL, "DB_PATH": filepath.Join(file, "x.db")},
 		"GOOGLE_CLIENT_SECRET":  {"REDIS_URL": "redis://" + mini.Addr(), "GOOGLE_CLIENT_ID": "cid"},
 		"DISCORD_CLIENT_SECRET": {"REDIS_URL": "redis://" + mini.Addr(), "DISCORD_CLIENT_ID": "cid"},
 	}
@@ -41,7 +48,7 @@ func TestRunServesUntilCancelled(t *testing.T) {
 	defer cancel()
 	if err := Run(ctx, envOf(map[string]string{
 		"REDIS_URL": "redis://" + mr.Addr(), "ADDR": "127.0.0.1:0", "DISCORD_CLIENT_ID": "cid", "DISCORD_CLIENT_SECRET": "secret",
-		"ADMIN_IDS": "a1, a2",
+		"ADMIN_IDS": "a1, a2", "DB_PATH": ":memory:", "JOURNAL_DIR": t.TempDir(),
 	})); err != nil {
 		t.Errorf("expected a clean shutdown, got %v", err)
 	}

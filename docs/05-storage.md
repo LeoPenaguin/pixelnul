@@ -2,13 +2,15 @@
 
 [Contents](README.md) · Previous: [4. Features and controls](04-features.md) · Next: [6. API and protocol](06-api.md)
 
-Everything lives in Redis, except the paint journal's finished days (files, see 5.3).
+Pixels, accounts and everything live are in Redis; espaces, toiles and roles in SQLite (5.7); the paint journal's finished days in files (5.3).
+
+Every key of a toile starts with `b:{id}:` (the public toile's id is `main`): the braces are a Redis Cluster hash tag that keeps a toile's keys together, which the paint script needs. The keys below are written without that prefix. Accounts and sessions (5.5) are site-wide, without it.
 
 ## 5.1 World
 
-The world is 640 × 360 (16:9) and centred on 0, 0: x from -320 to 319, y from -180 to 179. It is stored in 256 × 256 chunks (4 × 2, the border ones partly outside).
+Each toile is centred on 0, 0. The public one is 640 × 360 (16:9): x from -320 to 319, y from -180 to 179. Toiles are stored in 256 × 256 chunks (4 × 2 for the public one, the border ones partly outside).
 
-The size is `WorldWidth` / `WorldHeight` in `server/internal/board/pixel.go`. Resizing needs no data migration: pixels outside a smaller world stay in Redis, hidden, and come back if it grows again.
+The sizes are `Sizes` in `server/internal/board/pixel.go` (S 128 × 72, M 320 × 180, L 640 × 360).
 
 ## 5.2 Pixels and history
 
@@ -27,7 +29,7 @@ Painting runs an atomic Lua script: it writes the byte (`SETRANGE`), bumps the c
 Every change in order, to replay the board (time-lapses), and nothing about who made it: no user id, no IP.
 
 - `journal` (stream): one entry per paint or moderation fill, added by the same script. The entry id is the Redis time in ms; field `p` = `x,y,c` for a paint, `x0,y0,x1,y1,c` for a fill.
-- Every hour, the UTC days that ended more than 10 minutes ago move to `{JOURNAL_DIR}/YYYY-MM-DD.csv.gz`, one line per change, time first (`ms,x,y,c` or `ms,x0,y0,x1,y1,c`), then leave Redis. If writing fails, the day stays in Redis and the next hour tries again.
+- Every hour, the UTC days that ended more than 10 minutes ago move to `{JOURNAL_DIR}/{toile}/YYYY-MM-DD.csv.gz`, one line per change, time first (`ms,x,y,c` or `ms,x0,y0,x1,y1,c`), then leave Redis. If writing fails, the day stays in Redis and the next hour tries again.
 
 ## 5.4 Statistics
 
@@ -46,4 +48,12 @@ Only the account id is requested from the provider (Google: scope `openid`; Disc
 
 ## 5.6 Reports
 
-`reports` (hash): id → JSON, with the reporter's pseudo, or empty when signed out. No IP is kept.
+`reports` (hash, per toile): id → JSON, with the reporter's pseudo, or empty when signed out. No IP is kept.
+
+## 5.7 Espaces and toiles (SQLite)
+
+One file, `DB_PATH`, opened in WAL mode; its schema is migrated at start (`PRAGMA user_version`). The schema holds the whole plan of [11. Spaces](11-spaces.md), but only the public toile (`main`, espace `pixelnul`) exists so far, and its roles are given by pseudo by its owners (see [6.6](06-api.md#66-a-toiles-people-and-access)).
+
+- `spaces` (id, name, invitation token, created) and `space_roles` (espace, user, `owner` or `admin`).
+- `boards`: id, espace, title, description, size, who sees, who places, end, invitation token, created, and the picture (PNG) once archived.
+- `board_people`: toile, user, role (`admin`, `player`, `viewer`, `banned` or none), pseudo and its key, unique per toile.

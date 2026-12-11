@@ -13,6 +13,11 @@ What the 2026-11-24 audit could not fix in the code, and what to keep an eye on.
   (see README, server configuration). Otherwise the per-IP limits apply to the whole site at once.
 - [ ] **Check the first CI run** (`.github/workflows/ci.yml`, never run yet): action versions, Redis service,
   Playwright install. Then make it required on `main` (branch protection).
+- [ ] **Espaces (`feat/spaces`): back up Redis first** (`BGSAVE`, keep the `dump.rdb`): the first start migrates
+  the public toile's keys to `b:main:…` and renames them.
+- [ ] **Espaces: deploy the front and the server together**: the API moved to `/api/boards/main/…`.
+- [ ] **Espaces: systemd** gets `DB_PATH=/opt/pixelnul/data/pixelnul.db` and `/opt/pixelnul/data` in
+  `ReadWritePaths`. Back the database up with `sqlite3 … "VACUUM INTO '…'"`.
 
 ## To fix later
 
@@ -22,6 +27,9 @@ What the 2026-11-24 audit could not fix in the code, and what to keep an eye on.
   same-origin`. Without `frame-ancestors`, another site can frame the board and trick visitors into painting.
 - [ ] **Remove the `pnpm` overrides** (`web/pnpm-workspace.yaml`: `minimatch`, `katex`) once `typescript-eslint` and
   `markdownlint-cli2` ship the patched versions themselves (`pnpm why minimatch katex`).
+- [ ] **Espaces, next steps**: creation, espaces, invitations, per-toile pseudos and settings, archive, console
+  (built once, kept aside in the stash « feat/spaces: full steps 1-6 »), then payment, business access, see
+  `docs/11-spaces.md`.
 
 ## Watch points (known ceilings)
 
@@ -36,6 +44,8 @@ The ones that matter first:
 - **No sign-in configured = quota per IP**: an IPv6 user can rotate addresses inside their /64. Keep a provider on in production.
 - **Painter ids**: a paint records at most 16 bytes of user id (`board.PainterLen`), the length of account ids
   (8 random bytes in hex). Longer ids are refused: change both together.
+- **Private toiles are centred like the public one**: a small toile costs ~4 MB of Redis instead of ~0.5
+  (`ponytail:` in `board/pixel.go`). Store them from 0, 0 if memory becomes a concern.
 - **Admin fill**: capped at 65,536 pixels, sent as one batch to every client.
 - **`stats:hourly`** keeps one field per hour forever (a few hundred KB a year).
 - **Palette**: append only, never reorder (`PaletteRows`).

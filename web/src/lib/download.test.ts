@@ -19,8 +19,8 @@ async function rgbAt(blob: Blob, x: number, y: number) {
 
 test('the image is the whole world, border chunks clipped, enlarged without blur', async () => {
   stubFetch({
-    '/api/chunks/-2/-1': () => new Response(new Uint8Array(256 * 256).fill(1)), // top-left chunk: all black
-    '/api/chunks/': () => new Response(new Uint8Array()), // never painted: white
+    '/api/boards/main/chunks/-2/-1': () => new Response(new Uint8Array(256 * 256).fill(1)), // top-left chunk: all black
+    '/api/boards/main/chunks/': () => new Response(new Uint8Array()), // never painted: white
   })
   const blob = await boardImage(config)
   expect(blob.type).toBe('image/png')
@@ -34,12 +34,15 @@ test('the image is the whole world, border chunks clipped, enlarged without blur
 })
 
 test('no image when a chunk cannot be loaded', async () => {
-  stubFetch({ '/api/chunks/0/0': () => new Response('', { status: 500 }), '/api/chunks/': () => new Response() })
-  await expect(boardImage(config)).rejects.toThrow('/api/chunks/0/0 : 500')
+  stubFetch({
+    '/api/boards/main/chunks/0/0': () => new Response('', { status: 500 }),
+    '/api/boards/main/chunks/': () => new Response(),
+  })
+  await expect(boardImage(config)).rejects.toThrow('/api/boards/main/chunks/0/0 : 500')
 })
 
 test('saves the image named after the date', async () => {
-  stubFetch({ '/api/chunks/': () => new Response(new Uint8Array()) })
+  stubFetch({ '/api/boards/main/chunks/': () => new Response(new Uint8Array()) })
   const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
   const revoke = vi.spyOn(URL, 'revokeObjectURL')
   vi.useFakeTimers({ toFake: ['setTimeout'] })

@@ -16,6 +16,7 @@ Also read from `server/.env` (ignored by Git; template: `server/.env.example`). 
 | `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET` | required with the matching client id |
 | `PUBLIC_URL` | `http://localhost:5173` (the site's address; each provider calls back `{PUBLIC_URL}/api/auth/{provider}/callback`) |
 | `JOURNAL_DIR` | `journal` (where the paint journal's finished days are archived, relative to the working directory; see [5.3](05-storage.md#53-paint-journal)) |
+| `DB_PATH` | `pixelnul.db` (the SQLite file of espaces and toiles, relative to the working directory; WAL mode writes `-wal` and `-shm` files next to it, so its folder must be writable) |
 | `ADMIN_IDS` | empty (user ids allowed to moderate, separated by commas; sign in, then read your `id` at `/api/me`) |
 
 ## Behind a reverse proxy

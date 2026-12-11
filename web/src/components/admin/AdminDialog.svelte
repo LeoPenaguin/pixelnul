@@ -1,9 +1,11 @@
 <!-- Moderation (admins only), in tabs: pending reports; tools on the board (zones to paint over or erase, the
-     welcome image); ban or unban a player. The tabs' own state starts afresh each time it opens (the
-     dialog's content only exists while open). -->
+     welcome image) and, for its owners, who may see it and place pixels; ban or unban a player and, for its owners,
+     give roles. The tabs' own state starts afresh each time it opens (the dialog's content only exists while open). -->
 <script lang="ts">
-  import { LATER, type Report } from '../../lib/api'
+  import { LATER, type Person, type Report, type Role } from '../../lib/api'
+  import AdminAccess from './AdminAccess.svelte'
   import AdminBoard from './AdminBoard.svelte'
+  import AdminPeople from './AdminPeople.svelte'
   import AdminPlayers from './AdminPlayers.svelte'
   import AdminReports from './AdminReports.svelte'
   import Modal from '../shared/Modal.svelte'
@@ -17,8 +19,17 @@
     onselect: () => void // starts drawing the zones to paint over, on the board
     onban: (pseudo: string, banned: boolean) => Promise<string | null> // resolves to a refusal
     onwelcome: () => Promise<string | null> // lays the welcome image back on 0, 0; resolves to a refusal
+    owner?: Owner // only for the board's owners
   }
-  const { now, onreports, ondismiss, onjump, onselect, onban, onwelcome }: Props = $props()
+  /** What only the board's owners change: its access settings and its people's roles. */
+  type Owner = {
+    see: string
+    place: string
+    onaccess: (see: string, place: string) => Promise<string | null> // resolves to a refusal
+    onpeople: () => Promise<Person[]>
+    onrole: (pseudo: string, role: Role | '') => Promise<string | null> // resolves to a refusal
+  }
+  const { now, onreports, ondismiss, onjump, onselect, onban, onwelcome, owner }: Props = $props()
 
   let modal: { open: () => void; close: () => void }
   let tab = $state('reports')
@@ -68,7 +79,7 @@
         {reports.length ? `Signalements (${String(reports.length)})` : 'Signalements'}
       </Tabs.Trigger>
       <Tabs.Trigger value="board">Toile</Tabs.Trigger>
-      <Tabs.Trigger value="players">Joueurs</Tabs.Trigger>
+      <Tabs.Trigger value="players">Personnes</Tabs.Trigger>
     </Tabs.List>
     <!-- However many reports: they scroll inside, the dialog keeps its height. -->
     <Tabs.Content value="reports" class="col-start-1 row-start-2 overflow-y-auto contain-[size]">
@@ -89,8 +100,18 @@
         }}
         {onwelcome}
       />
+      {#if owner}
+        <h3>Accès</h3>
+        <AdminAccess see={owner.see} place={owner.place} onsave={owner.onaccess} />
+      {/if}
     </Tabs.Content>
-    <Tabs.Content value="players" class="col-start-1 row-start-2"><AdminPlayers {onban} /></Tabs.Content>
+    <Tabs.Content value="players" class="col-start-1 row-start-2">
+      <AdminPlayers {onban} />
+      {#if owner}
+        <h3>Rôles</h3>
+        <AdminPeople onload={owner.onpeople} onrole={owner.onrole} />
+      {/if}
+    </Tabs.Content>
   </Tabs.Root>
 </Modal>
 

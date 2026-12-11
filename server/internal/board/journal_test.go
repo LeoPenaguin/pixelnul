@@ -13,7 +13,7 @@ import (
 // journal reads the journal left in Redis, as archive lines.
 func journal(t *testing.T, s *Store) []string {
 	t.Helper()
-	entries, err := s.rdb.XRange(context.Background(), journalKey, "-", "+").Result()
+	entries, err := s.rdb.XRange(context.Background(), key(journalKey), "-", "+").Result()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestArchiveJournalMovesFinishedDaysToFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	want1 := "1796432400000,1,0,1\n1796515199999,2,0,1\n"
-	if got := gunzip(t, filepath.Join(dir, "2026-12-05.csv.gz")); got != want1 {
+	if got := gunzip(t, filepath.Join(dir, Main, "2026-12-05.csv.gz")); got != want1 {
 		t.Errorf("day 1 = %q; want %q", got, want1)
 	}
 	if got := journal(t, store); len(got) != 2 {
@@ -84,7 +84,7 @@ func TestArchiveJournalMovesFinishedDaysToFiles(t *testing.T) {
 	if err := store.ArchiveJournal(ctx, dir, day3.Add(time.Hour).UnixMilli()); err != nil {
 		t.Fatal(err)
 	}
-	if got := gunzip(t, filepath.Join(dir, "2026-12-06.csv.gz")); got != "1796515201000,3,0,1\n" {
+	if got := gunzip(t, filepath.Join(dir, Main, "2026-12-06.csv.gz")); got != "1796515201000,3,0,1\n" {
 		t.Errorf("day 2 = %q", got)
 	}
 	if got := journal(t, store); len(got) != 1 || got[0] != "4,0,1" {
@@ -97,7 +97,7 @@ func TestArchiveJournalMovesFinishedDaysToFiles(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "unused")); !os.IsNotExist(err) {
 		t.Errorf("unused dir: %v; want none", err)
 	}
-	if entries, _ := os.ReadDir(dir); len(entries) != 2 {
+	if entries, _ := os.ReadDir(filepath.Join(dir, Main)); len(entries) != 2 {
 		t.Errorf("archive dir holds %d files; want 2, no temporary file left", len(entries))
 	}
 }
@@ -116,7 +116,7 @@ func TestArchiveJournalKeepsTheDayInRedisOnFailure(t *testing.T) {
 		t.Error("archive dir under a file: want an error")
 	}
 	dir := t.TempDir()
-	_ = os.Mkdir(filepath.Join(dir, "2026-12-05.csv.gz.tmp"), 0o750) // the temporary file cannot be written
+	_ = os.MkdirAll(filepath.Join(dir, Main, "2026-12-05.csv.gz.tmp"), 0o750) // the temporary file cannot be written
 	if err := store.ArchiveJournal(ctx, dir, later); err == nil {
 		t.Error("unwritable archive: want an error")
 	}

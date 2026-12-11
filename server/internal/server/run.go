@@ -12,11 +12,13 @@ import (
 
 	"github.com/LeoPenaguin/pixelnul/server/internal/account"
 	"github.com/LeoPenaguin/pixelnul/server/internal/board"
+	"github.com/LeoPenaguin/pixelnul/server/internal/space"
 
 	"github.com/redis/go-redis/v9"
 )
 
-// Run reads its configuration from the environment, connects to Redis and serves until ctx is cancelled.
+// Run reads its configuration from the environment, connects to Redis, opens the SQLite database, gives the
+// public board's old keys their prefix (once) and serves until ctx is cancelled.
 func Run(ctx context.Context, getenv func(string) string) error {
 	env := withDefaults(getenv)
 	settings, err := options(getenv)
@@ -29,11 +31,20 @@ func Run(ctx context.Context, getenv func(string) string) error {
 	}
 	rdb := redis.NewClient(opt)
 	defer func() { _ = rdb.Close() }()
-	if err := rdb.Ping(ctx).Err(); err != nil {
+	if err = rdb.Ping(ctx).Err(); err != nil {
 		return fmt.Errorf("redis: %w", err)
 	}
 
-	s := New(board.NewStore(rdb), account.NewStore(rdb), settings)
+	if err = board.MigrateMain(ctx, rdb, settings.JournalDir); err != nil {
+		return fmt.Errorf("migration: %w", err)
+	}
+	spaces, err := space.Open(ctx, env("DB_PATH", "pixelnul.db"))
+	if err != nil {
+		return err
+	}
+	defer func() { _ = spaces.Close() }()
+
+	s := New(rdb, account.NewStore(rdb), spaces, settings)
 	srv := &http.Server{Addr: env("ADDR", ":3007"), Handler: s.Handler(), ReadHeaderTimeout: 10 * time.Second}
 	go s.Loop(ctx)
 	go func() {

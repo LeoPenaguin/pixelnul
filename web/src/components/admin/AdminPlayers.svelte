@@ -30,5 +30,5 @@
     <Button type="submit">Bannir</Button>
     <Button onclick={() => void ban(false)} disabled={!pseudo.trim()}>Débannir</Button>
   </div>
-  <span class="hint mt-1.5 block min-h-lh" role="status">{status}</span>
+  <span class="hint mt-1.5 block empty:mt-0" role="status">{status}</span>
 </form>

@@ -6,71 +6,115 @@ import (
 	"strconv"
 
 	"github.com/LeoPenaguin/pixelnul/server/internal/board"
+	"github.com/LeoPenaguin/pixelnul/server/internal/space"
 )
 
-// Read-only routes: the world, its pixels and its statistics, open to anyone.
+// Read-only routes: a board, its pixels and its statistics, for whoever may see it.
 
+// config is what is the same on every board: chunks, palette, quota, sign-in.
 func (s *Server) config(w http.ResponseWriter, _ *http.Request) {
 	names := make([]string, len(s.opts.Providers)) // in the configured order: the front shows them so
 	for i, p := range s.opts.Providers {
 		names[i] = p.Name
 	}
 	writeJSON(w, map[string]any{
-		"chunkSize":   board.ChunkSize,
-		"worldWidth":  board.WorldWidth,
-		"worldHeight": board.WorldHeight,
-		"palette":     board.PaletteRows,
-		"quota":       map[string]any{"burst": s.opts.Burst, "refillMs": s.opts.Refill.Milliseconds()},
-		"auth":        names,
+		"chunkSize": board.ChunkSize,
+		"palette":   board.PaletteRows,
+		"quota":     map[string]any{"burst": s.opts.Burst, "refillMs": s.opts.Refill.Milliseconds()},
+		"auth":      names,
 	})
 }
 
-// chunkRoute serves one byte per pixel of a chunk: its colours (Chunk) or its change counts
-// (Heat). It may be shorter than 65,536 bytes (or empty): the rest is 0.
-func (s *Server) chunkRoute(get func(ctx context.Context, cx, cy int) ([]byte, error)) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		cx, cy, ok := pathInts(r, "cx", "cy")
-		if !ok || !board.ChunkInWorld(cx, cy) {
-			http.Error(w, "bad chunk", http.StatusBadRequest)
-			return
-		}
-		data, err := get(r.Context(), cx, cy)
-		if err != nil {
-			redisError(w)
-			return
-		}
-		writeBytes(w, r, data)
+// boardInfo describes a board, and what the asking user may do on it.
+func (s *Server) boardInfo(w http.ResponseWriter, _ *http.Request, visit *boardVisit) {
+	w.Header().Set("Cache-Control", "no-store")
+	size := board.Sizes[visit.board.Size]
+	writeJSON(w, struct {
+		space.Board
+		Width  int          `json:"width"`
+		Height int          `json:"height"`
+		Access space.Access `json:"access"`
+	}{visit.board, size.Width, size.Height, visit.access})
+}
+
+// chunkCoords reads the chunk of the route; false (and a 400) if it is not one of the board's.
+func chunkCoords(w http.ResponseWriter, r *http.Request, visit *boardVisit) (cx, cy int, ok bool) {
+	cx, cy, ok = pathInts(r, "cx", "cy")
+	if !ok || !visit.live.store.Size().HasChunk(cx, cy) {
+		http.Error(w, "bad chunk", http.StatusBadRequest)
+		return 0, 0, false
 	}
+	return cx, cy, true
+}
+
+// chunk serves one byte per pixel of a chunk, its colour. It may be shorter than 65,536 bytes (or empty):
+// the rest is 0.
+func (s *Server) chunk(w http.ResponseWriter, r *http.Request, visit *boardVisit) {
+	cx, cy, ok := chunkCoords(w, r, visit)
+	if !ok {
+		return
+	}
+	data, err := visit.live.store.Chunk(r.Context(), cx, cy)
+	if err != nil {
+		storeError(w)
+		return
+	}
+	writeBytes(w, r, data)
+}
+
+// heat serves one byte per pixel of a chunk, its change count (capped at 255).
+func (s *Server) heat(w http.ResponseWriter, r *http.Request, visit *boardVisit) {
+	cx, cy, ok := chunkCoords(w, r, visit)
+	if !ok {
+		return
+	}
+	data, err := visit.live.store.Heat(r.Context(), cx, cy)
+	if err != nil {
+		storeError(w)
+		return
+	}
+	writeBytes(w, r, data)
+}
+
+// mainImage is the public board as a PNG: the link previews of the home page.
+func (s *Server) mainImage(w http.ResponseWriter, r *http.Request) {
+	r.SetPathValue("id", board.Main)
+	s.onBoard(s.boardImage)(w, r)
 }
 
 // boardImage returns the whole board as a PNG (link previews, posts), redrawn at most every imageMaxAge.
-func (s *Server) boardImage(w http.ResponseWriter, r *http.Request) {
-	img, err := s.image.get(r.Context(), s.now(), s.store.PNG)
+// Cached publicly only for a board everyone sees.
+func (s *Server) boardImage(w http.ResponseWriter, r *http.Request, visit *boardVisit) {
+	img, err := visit.live.image.get(r.Context(), s.now(), visit.live.store.PNG)
 	if err != nil {
-		redisError(w)
+		storeError(w)
 		return
 	}
+	scope := "private"
+	if visit.board.See == space.Everyone {
+		scope = "public"
+	}
 	w.Header().Set("Content-Type", "image/png")
-	w.Header().Set("Cache-Control", "public, max-age="+strconv.Itoa(int(imageMaxAge.Seconds())))
+	w.Header().Set("Cache-Control", scope+", max-age="+strconv.Itoa(int(imageMaxAge.Seconds())))
 	_, _ = w.Write(img)
 }
 
-// statsRoute returns the world statistics and the number of connected clients, recomputed at
-// most every statsMaxAge.
-func (s *Server) statsRoute(w http.ResponseWriter, r *http.Request) {
+// statsRoute returns the board's statistics and the number of connected clients, recomputed at most every
+// statsMaxAge.
+func (s *Server) statsRoute(w http.ResponseWriter, r *http.Request, visit *boardVisit) {
 	now := s.now()
-	stats, err := s.stats.get(r.Context(), now, func(ctx context.Context) ([]byte, error) {
-		stats, err := s.store.Stats(ctx, now.UnixMilli())
+	stats, err := visit.live.stats.get(r.Context(), now, func(ctx context.Context) ([]byte, error) {
+		stats, err := visit.live.store.Stats(ctx, now.UnixMilli())
 		if err != nil {
 			return nil, err
 		}
 		return mustJSON(struct {
 			board.Stats
 			Online int `json:"online"`
-		}{stats, s.hub.online()}), nil
+		}{stats, visit.live.hub.online()}), nil
 	})
 	if err != nil {
-		redisError(w)
+		storeError(w)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -79,37 +123,42 @@ func (s *Server) statsRoute(w http.ResponseWriter, r *http.Request) {
 }
 
 // pixelInfo returns the colour, change count, time of the last change (null if never changed) and
-// pseudo of the last painter.
-func (s *Server) pixelInfo(w http.ResponseWriter, r *http.Request) {
+// pseudo of the last painter on this board.
+func (s *Server) pixelInfo(w http.ResponseWriter, r *http.Request, visit *boardVisit) {
 	if !s.lookups.get(clientIP(r)).Allow() {
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return
 	}
 	x, y, ok := pathInts(r, "x", "y")
-	if !ok || !board.InWorld(x, y) {
+	if !ok || !visit.live.store.Size().Contains(x, y) {
 		http.Error(w, "bad pixel", http.StatusBadRequest)
 		return
 	}
-	info, err := s.store.Info(r.Context(), x, y)
+	info, err := visit.live.store.Info(r.Context(), x, y)
 	if err != nil {
-		redisError(w)
+		storeError(w)
 		return
 	}
-	// The last painter's pseudo; null if anonymous or deleted.
-	var painter *string
-	if info.User != "" {
-		pseudos, err := s.accounts.Pseudos(r.Context(), []string{info.User})
-		if err != nil {
-			redisError(w)
-			return
-		}
-		if pseudos[0] != "" {
-			painter = &pseudos[0]
-		}
+	painter, err := s.pseudo(r.Context(), info.User)
+	if err != nil {
+		storeError(w)
+		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, struct {
 		board.Info
 		By *string `json:"by"`
 	}{info, painter})
+}
+
+// pseudo is a user's pseudo; nil if anonymous, deleted, or without a pseudo.
+func (s *Server) pseudo(ctx context.Context, user string) (*string, error) {
+	if user == "" {
+		return nil, nil
+	}
+	pseudos, err := s.accounts.Pseudos(ctx, []string{user})
+	if err != nil || pseudos[0] == "" {
+		return nil, err
+	}
+	return &pseudos[0], nil
 }

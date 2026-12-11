@@ -361,7 +361,7 @@ func TestPaintingNeedsAnAccountWithAPseudo(t *testing.T) {
 		t.Errorf("second tab quota: %+v; want 4", m)
 	}
 	u, _, _ := env.s.accounts.SessionUser(context.Background(), tok)
-	if info, _ := env.s.store.Info(context.Background(), 3, 1); info.User != u.ID || info.Changes != 1 {
+	if info, _ := env.main().Info(context.Background(), 3, 1); info.User != u.ID || info.Changes != 1 {
 		t.Errorf("pixel = %+v; want one paint by %s", info, u.ID)
 	}
 }
@@ -374,7 +374,7 @@ func TestDeletedAccountStopsPaintingOnItsOpenConnection(t *testing.T) {
 	_ = env.s.accounts.Delete(context.Background(), tok)
 	send(t, ws, `{"x":4,"y":4,"c":5}`)
 	time.Sleep(50 * time.Millisecond)
-	if info, _ := env.s.store.Info(context.Background(), 4, 4); info.Changes != 0 {
+	if info, _ := env.main().Info(context.Background(), 4, 4); info.Changes != 0 {
 		t.Error("a deleted account must not paint, even on a connection opened before")
 	}
 }

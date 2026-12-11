@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/LeoPenaguin/pixelnul/server/internal/account"
 )
@@ -19,6 +20,7 @@ import (
 const (
 	sessionCookie = "session"
 	stateCookie   = "oauth_state"
+	nextCookie    = "oauth_next" // the page to come back to after signing in
 )
 
 // Provider is an OAuth 2 sign-in service (authorization code flow). Only the account id is
@@ -141,6 +143,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	_, _ = rand.Read(b)
 	state := hex.EncodeToString(b)
 	s.cookie(w, stateCookie, state, 600)
+	s.cookie(w, nextCookie, url.QueryEscape(localPath(r.FormValue("next"))), 600)
 	q := url.Values{
 		"client_id": {provider.ClientID}, "redirect_uri": {provider.redirectURI(s.opts.PublicURL)},
 		"response_type": {"code"}, "scope": {provider.Scope}, "state": {state}, "prompt": {provider.Prompt},
@@ -160,8 +163,14 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.cookie(w, stateCookie, "", -1)
+	next := "/"
+	if cookie, missing := r.Cookie(nextCookie); missing == nil {
+		escaped, _ := url.QueryUnescape(cookie.Value) // written escaped by login; a forged one is checked below
+		next = localPath(escaped)
+	}
+	s.cookie(w, nextCookie, "", -1)
 	if r.FormValue("error") != "" { // cancelled on the provider's page
-		http.Redirect(w, r, "/", http.StatusFound)
+		http.Redirect(w, r, next, http.StatusFound)
 		return
 	}
 	sub, err := provider.sub(r.Context(), r.FormValue("code"), s.opts.PublicURL)
@@ -171,11 +180,22 @@ func (s *Server) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	tok, err := s.accounts.SignIn(r.Context(), provider.Name, sub, s.now())
 	if err != nil {
-		redisError(w)
+		storeError(w)
 		return
 	}
 	s.cookie(w, sessionCookie, tok, int(account.SessionTTL.Seconds()))
-	http.Redirect(w, r, "/", http.StatusFound)
+	http.Redirect(w, r, next, http.StatusFound)
+}
+
+// localPath keeps a page of this site to come back to after signing in ("/" otherwise): a path, never
+// another site ("//evil.example" and "/\evil.example" would leave it, and so would "/<tab>/evil.example":
+// browsers drop tabs and line breaks from URLs).
+func localPath(next string) string {
+	odd := func(r rune) bool { return r == '\\' || unicode.IsControl(r) }
+	if !strings.HasPrefix(next, "/") || strings.HasPrefix(next, "//") || strings.ContainsFunc(next, odd) {
+		return "/"
+	}
+	return next
 }
 
 // session returns the session token of a request ("" if none).
@@ -192,14 +212,14 @@ func (s *Server) user(r *http.Request) (account.User, bool) {
 	return u, ok
 }
 
-// me returns the signed-in user, or null.
+// me returns the signed-in user, or null; admin: a site admin.
 func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	if u, ok := s.user(r); ok {
 		writeJSON(w, struct {
 			account.User
 			Admin bool `json:"admin"`
-		}{u, s.opts.Admins[u.ID]})
+		}{u, s.opts.Admins[u.ID] && !u.Banned})
 		return
 	}
 	writeJSON(w, nil)
@@ -223,7 +243,7 @@ func accountError(w http.ResponseWriter, err error) bool {
 	case errors.Is(err, account.ErrNoPseudo):
 		http.Error(w, err.Error(), http.StatusNotFound)
 	default:
-		redisError(w)
+		storeError(w)
 	}
 	return true
 }
@@ -246,9 +266,15 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// deleteMe deletes the account; its past paints stay, anonymous.
+// deleteMe deletes the account and its roles on every board; its past paints stay, anonymous.
 func (s *Server) deleteMe(w http.ResponseWriter, r *http.Request) {
-	if !accountError(w, s.accounts.Delete(r.Context(), session(r))) {
-		s.logout(w, r)
+	user, _ := s.user(r)
+	if accountError(w, s.accounts.Delete(r.Context(), session(r))) {
+		return
 	}
+	if err := s.spaces.ForgetUser(r.Context(), user.ID); err != nil {
+		storeError(w)
+		return
+	}
+	s.logout(w, r)
 }

@@ -1,6 +1,6 @@
 // Test doubles: a fake HTTP server (fetch) and a controllable fake WebSocket.
 import { vi } from 'vitest'
-import type { Config } from '../lib/api'
+import type { Board, Config } from '../lib/api'
 
 export const config: Config = {
   chunkSize: 256,
@@ -12,6 +12,20 @@ export const config: Config = {
   ],
   quota: { burst: 2, refillMs: 1000 },
   auth: [],
+}
+
+/** The public board, as anyone sees it without sign-in. */
+export const board: Board = {
+  id: 'main',
+  title: 'pixelnul',
+  description: '',
+  size: 'L',
+  see: 'everyone',
+  place: 'signedin',
+  created: 0,
+  width: 640,
+  height: 360,
+  access: { see: true, place: true, admin: false, own: false },
 }
 
 type Route = (url: string, init?: RequestInit) => Response | Promise<Response>

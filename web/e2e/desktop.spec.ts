@@ -36,7 +36,7 @@ test('painting with the keyboard: stored and broadcast', async ({ page, browser 
   await page.keyboard.press('Space')
   await expect(page.locator('[aria-live]')).toHaveText(new RegExp(`posé en ${String(target.x)}, ${String(target.y)}$`))
 
-  const response = await page.request.get(`/api/pixels/${String(target.x)}/${String(target.y)}`)
+  const response = await page.request.get(`/api/boards/main/pixels/${String(target.x)}/${String(target.y)}`)
   expect(await response.json()).toMatchObject({ ...target, changes: before.changes + 1 })
 
   // The broadcast pixel reloads the history for the other player: painted just now.
@@ -97,7 +97,7 @@ test('a template is moved by hand, laid, and still there after a reload; nothing
     .setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
   const live = page.locator('.sr-only[aria-live]')
   await expect(live).toHaveText('Modèle ajouté : place-le sur la toile')
-  const before: unknown = await (await page.request.get('/api/pixels/0/0')).json()
+  const before: unknown = await (await page.request.get('/api/boards/main/pixels/0/0')).json()
   // Centred on the view: pixels -1 and 0, 6 px each, the view centre on their top edge.
   const box = await page.getByRole('application', { name: 'Toile de pixels' }).boundingBox()
   const [cx, cy] = [(box?.width ?? 0) / 2, (box?.height ?? 0) / 2]
@@ -107,7 +107,7 @@ test('a template is moved by hand, laid, and still there after a reload; nothing
   await page.mouse.up()
   await page.getByRole('button', { name: 'Fermer' }).click() // it is on the board already: closing lays it
   await expect(live).toHaveText('Modèle posé en 9, 0')
-  expect(await (await page.request.get('/api/pixels/0/0')).json()).toEqual(before)
+  expect(await (await page.request.get('/api/boards/main/pixels/0/0')).json()).toEqual(before)
 
   await page.reload()
   await open(page)

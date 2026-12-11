@@ -7,12 +7,14 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/LeoPenaguin/pixelnul/server/internal/account"
 	"github.com/LeoPenaguin/pixelnul/server/internal/board"
+	"github.com/LeoPenaguin/pixelnul/server/internal/space"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
@@ -22,15 +24,22 @@ type testEnv struct {
 	s   *Server
 	mr  *miniredis.Miniredis
 	url string
+	db  string // the SQLite file, for tests that break it from another connection
 }
 
 // newTestEnv runs a full server on an in-memory Redis, with a fast broadcast loop; tweaks adjust
 // the server before it starts.
-func newTestEnv(t *testing.T, o *Options, tweaks ...func(*Server)) testEnv {
+func newTestEnv(t *testing.T, opts *Options, tweaks ...func(*Server)) testEnv {
 	t.Helper()
 	mini := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mini.Addr(), MaxRetries: -1})
-	server := New(board.NewStore(rdb), account.NewStore(rdb), o)
+	path := filepath.Join(t.TempDir(), "test.db")
+	spaces, err := space.Open(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = spaces.Close() })
+	server := New(rdb, account.NewStore(rdb), spaces, opts)
 	server.flushEvery = 5 * time.Millisecond
 	server.forgetEvery = 5 * time.Millisecond
 	server.now = func() time.Time { return time.UnixMilli(42) }
@@ -42,7 +51,20 @@ func newTestEnv(t *testing.T, o *Options, tweaks ...func(*Server)) testEnv {
 	go server.Loop(ctx)
 	ts := httptest.NewServer(server.Handler())
 	t.Cleanup(ts.Close)
-	return testEnv{server, mini, ts.URL}
+	return testEnv{server, mini, ts.URL, path}
+}
+
+// main is the public board's pixels.
+func (e testEnv) main() *board.Store { return board.NewStore(e.s.rdb, board.Main, board.Sizes["L"]) }
+
+// mainVisit is a visit of the public board, for the routes called directly.
+func (e testEnv) mainVisit(t *testing.T) *boardVisit {
+	t.Helper()
+	b, err := e.s.spaces.Board(context.Background(), board.Main)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &boardVisit{board: b, live: e.s.liveBoard(&b), access: space.Access{See: true}}
 }
 
 func get(t *testing.T, url string) (code int, body []byte) {
@@ -61,7 +83,7 @@ func get(t *testing.T, url string) (code int, body []byte) {
 }
 
 func TestNewDefaults(t *testing.T) {
-	s := New(nil, nil, &Options{Burst: 0})
+	s := New(nil, nil, nil, &Options{Burst: 0})
 	if s.opts.Burst != 1 {
 		t.Error("the quota must allow at least one pixel")
 	}
@@ -71,14 +93,14 @@ func TestConfig(t *testing.T) {
 	e := newTestEnv(t, &Options{Burst: 7, Refill: 1500 * time.Millisecond})
 	code, body := get(t, e.url+"/api/config")
 	var cfg struct {
-		ChunkSize, WorldWidth, WorldHeight int
-		Palette                            [][]string
-		Quota                              struct{ Burst, RefillMs int }
+		ChunkSize int
+		Palette   [][]string
+		Quota     struct{ Burst, RefillMs int }
 	}
 	if err := json.Unmarshal(body, &cfg); err != nil || code != 200 {
 		t.Fatal(code, err)
 	}
-	if cfg.ChunkSize != 256 || cfg.WorldWidth != board.WorldWidth || cfg.WorldHeight != board.WorldHeight || len(cfg.Palette) != len(board.PaletteRows) ||
+	if cfg.ChunkSize != 256 || len(cfg.Palette) != len(board.PaletteRows) ||
 		cfg.Quota.Burst != 7 || cfg.Quota.RefillMs != 1500 {
 		t.Errorf("config = %+v", cfg)
 	}
@@ -86,15 +108,15 @@ func TestConfig(t *testing.T) {
 
 func TestChunkRoute(t *testing.T) {
 	env := newTestEnv(t, &Options{Burst: 1})
-	_ = env.mr.Set("chunk:-2:0", "\x05")
-	if code, body := get(t, env.url+"/api/chunks/-2/0"); code != 200 || string(body) != "\x05" {
+	_ = env.mr.Set(board.Prefix(board.Main)+"chunk:-2:0", "\x05")
+	if code, body := get(t, env.url+"/api/boards/main/chunks/-2/0"); code != 200 || string(body) != "\x05" {
 		t.Errorf("chunk = %d %q", code, body)
 	}
-	if code, body := get(t, env.url+"/api/chunks/0/0"); code != 200 || len(body) != 0 {
+	if code, body := get(t, env.url+"/api/boards/main/chunks/0/0"); code != 200 || len(body) != 0 {
 		t.Errorf("never-painted chunk = %d %q; want empty 200", code, body)
 	}
 	// Without gzip support, raw bytes (the client above negotiates gzip transparently).
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, env.url+"/api/chunks/-2/0", http.NoBody)
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, env.url+"/api/boards/main/chunks/-2/0", http.NoBody)
 	req.Header.Set("Accept-Encoding", "identity")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -106,30 +128,30 @@ func TestChunkRoute(t *testing.T) {
 		t.Errorf("identity chunk = %q %q", res.Header.Get("Content-Encoding"), raw)
 	}
 	for _, bad := range []string{"x/0", "0/y", "2/0", "-3/0", "0/1", "0/-2"} {
-		if code, _ := get(t, env.url+"/api/chunks/"+bad); code != 400 {
-			t.Errorf("/api/chunks/%s = %d; want 400", bad, code)
+		if code, _ := get(t, env.url+"/api/boards/main/chunks/"+bad); code != 400 {
+			t.Errorf("/api/boards/main/chunks/%s = %d; want 400", bad, code)
 		}
 	}
 	env.mr.Close()
-	if code, _ := get(t, env.url+"/api/chunks/0/0"); code != 500 {
+	if code, _ := get(t, env.url+"/api/boards/main/chunks/0/0"); code != 500 {
 		t.Errorf("Redis down = %d; want 500", code)
 	}
 }
 
 func TestPixelRoute(t *testing.T) {
 	env := newTestEnv(t, &Options{Burst: 1})
-	code, body := get(t, env.url+"/api/pixels/-1/2")
+	code, body := get(t, env.url+"/api/boards/main/pixels/-1/2")
 	var info board.Info
 	if err := json.Unmarshal(body, &info); err != nil || code != 200 || info != (board.Info{X: -1, Y: 2}) {
 		t.Errorf("pixel = %d %s", code, body)
 	}
 	for _, bad := range []string{"x/0", "0/y", "640/0", "0/360", "-641/0"} {
-		if code, _ := get(t, env.url+"/api/pixels/"+bad); code != 400 {
-			t.Errorf("/api/pixels/%s = %d; want 400", bad, code)
+		if code, _ := get(t, env.url+"/api/boards/main/pixels/"+bad); code != 400 {
+			t.Errorf("/api/boards/main/pixels/%s = %d; want 400", bad, code)
 		}
 	}
 	env.mr.Close()
-	if code, _ := get(t, env.url+"/api/pixels/0/0"); code != 500 {
+	if code, _ := get(t, env.url+"/api/boards/main/pixels/0/0"); code != 500 {
 		t.Errorf("Redis down = %d; want 500", code)
 	}
 }
@@ -138,16 +160,16 @@ func TestPixelRouteNamesTheLastPainter(t *testing.T) {
 	env := newTestEnv(t, &Options{Burst: 1})
 	tok := signedIn(t, env, "a", "Minou")
 	user, _, _ := env.s.accounts.SessionUser(context.Background(), tok)
-	_ = env.s.store.Paint(context.Background(), board.Pixel{X: 1, Y: 1, C: 2}, 0, user.ID)
-	if _, body := get(t, env.url+"/api/pixels/1/1"); !strings.Contains(string(body), `"by":"Minou"`) {
+	_ = env.main().Paint(context.Background(), board.Pixel{X: 1, Y: 1, C: 2}, 0, user.ID)
+	if _, body := get(t, env.url+"/api/boards/main/pixels/1/1"); !strings.Contains(string(body), `"by":"Minou"`) {
 		t.Errorf("pixel = %s; want by Minou", body)
 	}
-	if _, body := get(t, env.url+"/api/pixels/0/0"); !strings.Contains(string(body), `"by":null`) {
+	if _, body := get(t, env.url+"/api/boards/main/pixels/0/0"); !strings.Contains(string(body), `"by":null`) {
 		t.Errorf("never painted = %s; want by null", body)
 	}
 	env.mr.Del("user:" + user.ID)
 	_ = env.mr.Set("user:"+user.ID, "not a hash")
-	if code, _ := get(t, env.url+"/api/pixels/1/1"); code != 500 {
+	if code, _ := get(t, env.url+"/api/boards/main/pixels/1/1"); code != 500 {
 		t.Errorf("Redis error on the pseudo = %d; want 500", code)
 	}
 }
@@ -156,7 +178,7 @@ func TestPixelRouteRateLimit(t *testing.T) {
 	e := newTestEnv(t, &Options{Burst: 1})
 	limited := 0
 	for range lookupsBurst + 10 {
-		if code, _ := get(t, e.url+"/api/pixels/0/0"); code == 429 {
+		if code, _ := get(t, e.url+"/api/boards/main/pixels/0/0"); code == 429 {
 			limited++
 		}
 	}
@@ -167,11 +189,12 @@ func TestPixelRouteRateLimit(t *testing.T) {
 
 func TestPlaceIgnoresRedisErrors(t *testing.T) {
 	e := newTestEnv(t, &Options{Burst: 1})
+	l := e.mainVisit(t).live
 	e.mr.Close()
-	e.s.place(context.Background(), "ip", "", board.Pixel{X: 1, Y: 1, C: 1}, make(chan []byte, 1))
-	e.s.hub.pendMu.Lock()
-	defer e.s.hub.pendMu.Unlock()
-	if len(e.s.hub.pending) != 0 {
+	e.s.place(context.Background(), l, "ip", "", board.Pixel{X: 1, Y: 1, C: 1}, make(chan []byte, 1))
+	l.hub.pendMu.Lock()
+	defer l.hub.pendMu.Unlock()
+	if len(l.hub.pending) != 0 {
 		t.Error("a pixel that was not written must not be broadcast")
 	}
 }
@@ -200,11 +223,11 @@ func TestForgetLoop(t *testing.T) {
 
 func TestHeatRoute(t *testing.T) {
 	e := newTestEnv(t, &Options{Burst: 1})
-	_ = e.s.store.Paint(context.Background(), board.Pixel{X: 0, Y: 0, C: 1}, 0, "")
-	if code, body := get(t, e.url+"/api/heat/0/0"); code != 200 || len(body) != board.ChunkSize*board.ChunkSize || body[0] != 1 {
+	_ = e.main().Paint(context.Background(), board.Pixel{X: 0, Y: 0, C: 1}, 0, "")
+	if code, body := get(t, e.url+"/api/boards/main/heat/0/0"); code != 200 || len(body) != board.ChunkSize*board.ChunkSize || body[0] != 1 {
 		t.Errorf("heat = %d, %d bytes", code, len(body))
 	}
-	if code, _ := get(t, e.url+"/api/heat/99/0"); code != 400 {
+	if code, _ := get(t, e.url+"/api/boards/main/heat/99/0"); code != 400 {
 		t.Errorf("outside the world = %d; want 400", code)
 	}
 }
@@ -213,6 +236,7 @@ func TestStatsRoute(t *testing.T) {
 	env := newTestEnv(t, &Options{Burst: 1})
 	clock := time.UnixMilli(42)
 	env.s.now = func() time.Time { return clock } // the route is called directly below: no concurrent reader
+	visit := env.mainVisit(t)
 	stats := func() (code int, st struct {
 		board.Stats
 		Online int
@@ -220,17 +244,17 @@ func TestStatsRoute(t *testing.T) {
 	) {
 		t.Helper()
 		w := httptest.NewRecorder()
-		env.s.statsRoute(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/stats", http.NoBody))
+		env.s.statsRoute(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/boards/main/stats", http.NoBody), visit)
 		_ = json.Unmarshal(w.Body.Bytes(), &st)
 		return w.Code, st
 	}
-	c := env.s.hub.subscribe("1.2.3.4") // one connected client
-	defer env.s.hub.unsubscribe(c)
+	c := visit.live.hub.subscribe("1.2.3.4") // one connected client
+	defer visit.live.hub.unsubscribe(c)
 
-	if code, st := stats(); code != 200 || st.Placed != 0 || st.Online != 1 || st.Pixels != board.WorldWidth*board.WorldHeight {
+	if code, st := stats(); code != 200 || st.Placed != 0 || st.Online != 1 || st.Pixels != 640*360 {
 		t.Errorf("stats = %d %+v", code, st)
 	}
-	_ = env.s.store.Paint(context.Background(), board.Pixel{X: 0, Y: 0, C: 1}, 0, "")
+	_ = env.main().Paint(context.Background(), board.Pixel{X: 0, Y: 0, C: 1}, 0, "")
 	if _, st := stats(); st.Placed != 0 {
 		t.Error("within statsMaxAge, the cached answer is served")
 	}
@@ -288,7 +312,7 @@ func TestMeTellsAdmins(t *testing.T) {
 
 func TestAdminRoutesNeedAnAdmin(t *testing.T) {
 	e, _, kevinTok := adminEnv(t)
-	for _, route := range []string{"/api/admin/fill", "/api/admin/ban"} {
+	for _, route := range []string{"/api/boards/main/fill", "/api/boards/main/ban"} {
 		for _, tok := range []string{"", kevinTok} {
 			if res := request(t, http.MethodPost, e.url+route, `{}`, "session="+tok); res.code != http.StatusForbidden {
 				t.Errorf("%s by %q = %d; want 403", route, tok, res.code)
@@ -300,13 +324,13 @@ func TestAdminRoutesNeedAnAdmin(t *testing.T) {
 func TestFillRoute(t *testing.T) {
 	env, adminTok, _ := adminEnv(t)
 	ws := dial(t, env)
-	if res := request(t, http.MethodPost, env.url+"/api/admin/fill", `{"x0":2,"y0":1,"x1":0,"y1":0,"c":5}`, "session="+adminTok); res.code != http.StatusNoContent {
+	if res := request(t, http.MethodPost, env.url+"/api/boards/main/fill", `{"x0":2,"y0":1,"x1":0,"y1":0,"c":5}`, "session="+adminTok); res.code != http.StatusNoContent {
 		t.Fatalf("fill = %d %s", res.code, res.body)
 	}
 	if m := read(t, ws); m.T != "b" || len(m.P) != 3*6 {
 		t.Errorf("the 3 × 2 rectangle must be broadcast: %+v", m)
 	}
-	if info, _ := env.s.store.Info(context.Background(), 2, 0); info.C != 5 {
+	if info, _ := env.main().Info(context.Background(), 2, 0); info.C != 5 {
 		t.Errorf("corner = %+v; want colour 5", info)
 	}
 	for _, c := range []struct {
@@ -318,12 +342,12 @@ func TestFillRoute(t *testing.T) {
 		{`{"x0":0,"y0":0,"x1":0,"y1":0,"c":999}`, http.StatusBadRequest},
 		{`{"x0":-320,"y0":-180,"x1":319,"y1":179,"c":1}`, http.StatusRequestEntityTooLarge},
 	} {
-		if res := request(t, http.MethodPost, env.url+"/api/admin/fill", c.body, "session="+adminTok); res.code != c.want {
+		if res := request(t, http.MethodPost, env.url+"/api/boards/main/fill", c.body, "session="+adminTok); res.code != c.want {
 			t.Errorf("%s = %d; want %d", c.body, res.code, c.want)
 		}
 	}
-	env.mr.HSet("count:0:0", "not", "a string") // SETRANGE fails
-	if res := request(t, http.MethodPost, env.url+"/api/admin/fill", `{"x0":0,"y0":0,"x1":0,"y1":0,"c":1}`, "session="+adminTok); res.code != http.StatusInternalServerError {
+	env.mr.HSet(board.Prefix(board.Main)+"count:0:0", "not", "a string") // SETRANGE fails
+	if res := request(t, http.MethodPost, env.url+"/api/boards/main/fill", `{"x0":0,"y0":0,"x1":0,"y1":0,"c":1}`, "session="+adminTok); res.code != http.StatusInternalServerError {
 		t.Errorf("Redis error = %d; want 500", res.code)
 	}
 }
@@ -340,7 +364,7 @@ func TestBanStopsPaintingAtOnce(t *testing.T) {
 		{`{"pseudo":"personne","banned":true}`, http.StatusNotFound},
 		{`{"pseudo":" kevin ","banned":true}`, http.StatusNoContent},
 	} {
-		if res := request(t, http.MethodPost, env.url+"/api/admin/ban", c.body, "session="+adminTok); res.code != c.want {
+		if res := request(t, http.MethodPost, env.url+"/api/boards/main/ban", c.body, "session="+adminTok); res.code != c.want {
 			t.Errorf("%s = %d %s; want %d", c.body, res.code, res.body, c.want)
 		}
 	}
@@ -359,17 +383,18 @@ func TestBoardImageRoute(t *testing.T) {
 	clock := time.UnixMilli(42)
 	env.s.now = func() time.Time { return clock } // the route is called directly below: no concurrent reader
 	ctx := context.Background()
+	visit := env.mainVisit(t)
 	image := func() (*httptest.ResponseRecorder, []byte) {
 		t.Helper()
 		w := httptest.NewRecorder()
-		env.s.boardImage(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/board.png", http.NoBody))
+		env.s.boardImage(w, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/board.png", http.NoBody), visit)
 		return w, w.Body.Bytes()
 	}
 	w, blank := image()
 	if w.Code != 200 || w.Header().Get("Content-Type") != "image/png" || w.Header().Get("Cache-Control") != "public, max-age=10" {
 		t.Fatalf("board.png = %d %v", w.Code, w.Header())
 	}
-	_ = env.s.store.Paint(ctx, board.Pixel{C: 5}, 42, "")
+	_ = env.main().Paint(ctx, board.Pixel{C: 5}, 42, "")
 	if _, cached := image(); !bytes.Equal(cached, blank) {
 		t.Error("within 10 s: want the cached image")
 	}

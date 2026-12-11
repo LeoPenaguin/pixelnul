@@ -22,7 +22,7 @@ var pngPalette = func() color.Palette {
 	return p
 }()
 
-// PNG draws the whole world, one image pixel per board pixel, top-left = (-WorldWidth/2, -WorldHeight/2).
+// PNG draws the whole board, one image pixel per board pixel, top-left = (-Width/2, -Height/2).
 // A byte that is not a palette colour (corruption) is drawn white.
 func (s *Store) PNG(ctx context.Context) ([]byte, error) {
 	type chunk struct {
@@ -31,17 +31,17 @@ func (s *Store) PNG(ctx context.Context) ([]byte, error) {
 	}
 	var chunks []chunk
 	pipe := s.rdb.Pipeline()
-	worldChunks(func(cx, cy int) {
-		chunks = append(chunks, chunk{cx, cy, pipe.Get(ctx, "chunk:"+ChunkID(cx, cy))})
+	s.size.chunks(func(cx, cy int) {
+		chunks = append(chunks, chunk{cx, cy, pipe.Get(ctx, s.key("chunk:"+ChunkID(cx, cy)))})
 	})
 	if _, err := pipe.Exec(ctx); err != nil && !errors.Is(err, redis.Nil) {
 		return nil, err
 	}
-	img := image.NewPaletted(image.Rect(0, 0, WorldWidth, WorldHeight), pngPalette)
+	img := image.NewPaletted(image.Rect(0, 0, s.size.Width, s.size.Height), pngPalette)
 	for _, c := range chunks {
 		for off, b := range []byte(c.data.Val()) {
-			if x, y, ok := chunkPixel(c.cx, c.cy, off); ok && int(b) < len(Palette) {
-				img.Pix[(y+WorldHeight/2)*img.Stride+x+WorldWidth/2] = b
+			if x, y, ok := s.size.chunkPixel(c.cx, c.cy, off); ok && int(b) < len(Palette) {
+				img.Pix[(y+s.size.Height/2)*img.Stride+x+s.size.Width/2] = b
 			}
 		}
 	}

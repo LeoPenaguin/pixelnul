@@ -40,7 +40,7 @@ The « Modèle » button (layers icon, right of the quota gauge) lays any image 
 - Hovering a pixel shows its colour, roughly when it was last painted (« il y a 12 min », « il y a 3 h », « il y a 2 jours », then only roughly past a week: « il y a plus de 2 semaines », « il y a plus d'un mois »…) and by whom (pseudo). How many times it was painted is only announced to screen readers, to keep the panel short.
 - Stats (site panel): paints in total, share of the board painted (« de pixels pas nuls »), colours on the board, the most disputed pixel.
 - Download: an image of the whole board, ×1 to ×4 (pixels stay square), in PNG (lossless: pixels stay sharp). Built in the browser from the chunks.
-- No heatmap view in the front any more, but the server still counts every pixel's paints and serves them (`GET /api/heat/{cx}/{cy}`): the view can come back (it was removed after commit `1c6208e`).
+- No heatmap view in the front any more, but the server still counts every pixel's paints and serves them (`GET /api/boards/{id}/heat/{cx}/{cy}`): the view can come back (it was removed after commit `1c6208e`).
 
 ## 4.5 Accounts
 

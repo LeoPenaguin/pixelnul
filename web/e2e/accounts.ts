@@ -28,7 +28,7 @@ export type PixelInfo = { x: number; y: number; c: number; changes: number }
 export async function whitePixel(request: APIRequestContext): Promise<PixelInfo> {
   for (;;) {
     const [x, y] = [0, 0].map(() => Math.floor(Math.random() * 61) - 30)
-    const response = await request.get(`/api/pixels/${String(x)}/${String(y)}`)
+    const response = await request.get(`/api/boards/main/pixels/${String(x)}/${String(y)}`)
     const info = (await response.json()) as PixelInfo
     if (info.c === 0) return info
   }

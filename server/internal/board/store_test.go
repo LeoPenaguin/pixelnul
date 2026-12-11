@@ -12,8 +12,11 @@ import (
 func newTestStore(t *testing.T) (*Store, *miniredis.Miniredis) {
 	t.Helper()
 	mr := miniredis.RunT(t)
-	return NewStore(redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: -1})), mr
+	return NewStore(redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: -1}), Main, Sizes["L"]), mr
 }
+
+// key is a key of the test board.
+func key(name string) string { return Prefix(Main) + name }
 
 func TestPaint(t *testing.T) {
 	store, mini := newTestStore(t)
@@ -24,7 +27,7 @@ func TestPaint(t *testing.T) {
 		}
 	}
 	_, off := Locate(300, 1)
-	if b, _ := mini.Get("chunk:1:0"); b[off] != 7 {
+	if b, _ := mini.Get(key("chunk:1:0")); b[off] != 7 {
 		t.Errorf("byte = %d; want 7", b[off])
 	}
 	if info, _ := store.Info(ctx, 300, 1); info.Changes != 3 {
@@ -54,7 +57,7 @@ func TestChunk(t *testing.T) {
 	if data, err := store.Chunk(ctx, 0, 0); err != nil || data != nil {
 		t.Errorf("never-painted chunk: %v, %v; want empty", data, err)
 	}
-	_ = mini.Set("chunk:-1:2", "\x00\x03")
+	_ = mini.Set(key("chunk:-1:2"), "\x00\x03")
 	if data, err := store.Chunk(ctx, -1, 2); err != nil || string(data) != "\x00\x03" {
 		t.Errorf("Chunk = %q, %v", data, err)
 	}
@@ -114,7 +117,7 @@ func TestStats(t *testing.T) {
 	const now = 100*hourMs + 5
 
 	stats, err := store.Stats(ctx, now)
-	if err != nil || stats.Placed != 0 || stats.Painted != 0 || stats.Hottest != nil || stats.Colors[0] != WorldWidth*WorldHeight || len(stats.Hours) != 24 {
+	if err != nil || stats.Placed != 0 || stats.Painted != 0 || stats.Hottest != nil || stats.Colors[0] != 640*360 || len(stats.Hours) != 24 {
 		t.Fatalf("empty world: %+v, %v", stats, err)
 	}
 
@@ -132,11 +135,11 @@ func TestStats(t *testing.T) {
 	paint(9, 1, 2, now-2*hourMs)
 	// Left by a former, larger world in a border chunk: outside the current one, ignored.
 	id, off := Locate(-400, 0)
-	_ = mini.Set("count:"+id, strings.Repeat("\x00\x00\x00\x32", int(off)+1))
-	_ = mini.Set("chunk:"+id, strings.Repeat("\x03", int(off)+1))
+	_ = mini.Set(key("count:"+id), strings.Repeat("\x00\x00\x00\x32", int(off)+1))
+	_ = mini.Set(key("chunk:"+id), strings.Repeat("\x03", int(off)+1))
 	// A byte that is not a palette colour (corruption) at (256, -180): ignored.
 	id, off = Locate(256, -180)
-	_ = mini.Set("chunk:"+id, strings.Repeat("\x00", int(off))+"\xff")
+	_ = mini.Set(key("chunk:"+id), strings.Repeat("\x00", int(off))+"\xff")
 
 	stats, err = store.Stats(ctx, now)
 	if err != nil {
@@ -145,7 +148,7 @@ func TestStats(t *testing.T) {
 	if stats.Placed != 6 || stats.Painted != 3 || *stats.Hottest != (Hot{-5, 1, 2, 4}) {
 		t.Errorf("placed %d, painted %d, hottest %+v", stats.Placed, stats.Painted, stats.Hottest)
 	}
-	if stats.Colors[4] != 2 || stats.Colors[2] != 1 || stats.Colors[3] != 0 || stats.Colors[0] != WorldWidth*WorldHeight-3 {
+	if stats.Colors[4] != 2 || stats.Colors[2] != 1 || stats.Colors[3] != 0 || stats.Colors[0] != 640*360-3 {
 		t.Errorf("colors = %v", stats.Colors[:5])
 	}
 	if stats.Hours[23] != 4 || stats.Hours[21] != 2 || stats.Hours[22] != 0 {
@@ -211,7 +214,7 @@ func TestPaintRefusesAnOverlongUserID(t *testing.T) {
 
 func TestHeatRedisTypeError(t *testing.T) {
 	s, mr := newTestStore(t)
-	mr.HSet("count:0:0", "not", "a string")
+	mr.HSet(key("count:0:0"), "not", "a string")
 	if _, err := s.Heat(context.Background(), 0, 0); err == nil {
 		t.Error("a Redis error must be returned")
 	}

@@ -16,11 +16,11 @@ type Hot struct {
 	C       int   `json:"c"` // its colour now
 }
 
-// Stats sums up the world.
+// Stats sums up the board.
 type Stats struct {
 	Placed  int64   `json:"placed"`  // paints since the beginning, repaints included
 	Painted int     `json:"painted"` // pixels painted at least once
-	Pixels  int     `json:"pixels"`  // pixels in the world
+	Pixels  int     `json:"pixels"`  // pixels on the board
 	Hottest *Hot    `json:"hottest"` // nil while nothing is painted
 	Colors  []int   `json:"colors"`  // pixels of each palette colour on the board (index 0 = white, unpainted included)
 	Hours   []int64 `json:"hours"`   // paints during each of the last 24 hours, oldest first, current hour last
@@ -28,7 +28,7 @@ type Stats struct {
 	Visitors int64 `json:"visitors"`
 }
 
-// Stats reads the whole world. Pixels outside the world (left by a former, larger size) are ignored.
+// Stats reads the whole board. Pixels outside it (left by a former, larger size) are ignored.
 // ponytail: reads every chunk's colours and counts (~2.5 MB for 640 × 360); callers cache it. A much
 // bigger world would need running totals kept by the paint script.
 func (s *Store) Stats(ctx context.Context, now int64) (Stats, error) {
@@ -39,27 +39,27 @@ func (s *Store) Stats(ctx context.Context, now int64) (Stats, error) {
 	}
 	var chunks []chunk
 	pipe := s.rdb.Pipeline()
-	worldChunks(func(cx, cy int) {
+	s.size.chunks(func(cx, cy int) {
 		id := ChunkID(cx, cy)
-		chunks = append(chunks, chunk{cx, cy, pipe.Get(ctx, "chunk:"+id), pipe.Get(ctx, "count:"+id)})
+		chunks = append(chunks, chunk{cx, cy, pipe.Get(ctx, s.key("chunk:"+id)), pipe.Get(ctx, s.key("count:"+id))})
 	})
 	hour := now / hourMs
 	fields := make([]string, 24)
 	for i := range fields {
 		fields[i] = strconv.FormatInt(hour-23+int64(i), 10)
 	}
-	hours := pipe.HMGet(ctx, "stats:hourly", fields...)
+	hours := pipe.HMGet(ctx, s.key("stats:hourly"), fields...)
 	day := strconv.FormatInt(now/dayMs, 10)
-	visitors := pipe.PFCount(ctx, "visitors:"+day)
+	visitors := pipe.PFCount(ctx, s.key("visitors:"+day))
 	if _, err := pipe.Exec(ctx); err != nil && !errors.Is(err, redis.Nil) {
 		return Stats{}, err
 	}
 
-	stats := Stats{Pixels: WorldWidth * WorldHeight, Colors: make([]int, len(Palette)), Hours: make([]int64, 24), Visitors: visitors.Val()}
+	stats := Stats{Pixels: s.size.Width * s.size.Height, Colors: make([]int, len(Palette)), Hours: make([]int64, 24), Visitors: visitors.Val()}
 	stats.Colors[0] = stats.Pixels // white until counted as another colour
 	for _, c := range chunks {
-		stats.addColors(c.cx, c.cy, c.data.Val())
-		stats.addCounts(c.cx, c.cy, c.data.Val(), c.counts.Val())
+		stats.addColors(s.size, c.cx, c.cy, c.data.Val())
+		stats.addCounts(s.size, c.cx, c.cy, c.data.Val(), c.counts.Val())
 	}
 	for i, v := range hours.Val() {
 		if v, ok := v.(string); ok {
@@ -69,10 +69,10 @@ func (s *Store) Stats(ctx context.Context, now int64) (Stats, error) {
 	return stats, nil
 }
 
-// addColors counts the colours of a chunk's world pixels.
-func (st *Stats) addColors(cx, cy int, data string) {
+// addColors counts the colours of a chunk's pixels on the board.
+func (st *Stats) addColors(size Size, cx, cy int, data string) {
 	for off, b := range []byte(data) {
-		if _, _, ok := chunkPixel(cx, cy, off); ok && b != 0 && int(b) < len(Palette) {
+		if _, _, ok := size.chunkPixel(cx, cy, off); ok && b != 0 && int(b) < len(Palette) {
 			st.Colors[b]++
 			st.Colors[0]--
 		}
@@ -80,9 +80,9 @@ func (st *Stats) addColors(cx, cy int, data string) {
 }
 
 // addCounts adds a chunk's change counts, and finds the most changed pixel.
-func (st *Stats) addCounts(cx, cy int, data, countData string) {
+func (st *Stats) addCounts(size Size, cx, cy int, data, countData string) {
 	for off, changes := range counts(countData) {
-		x, y, ok := chunkPixel(cx, cy, off)
+		x, y, ok := size.chunkPixel(cx, cy, off)
 		if !ok || changes == 0 {
 			continue
 		}

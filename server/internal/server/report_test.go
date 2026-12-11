@@ -15,16 +15,16 @@ import (
 
 func TestReportsReachTheAdminsUntilDismissed(t *testing.T) {
 	env, adminTok, kevinTok := adminEnv(t)
-	if res := request(t, http.MethodPost, env.url+"/api/reports", `{"x":3,"y":-4,"reason":"hate","comment":"  une croix  "}`, "session="+kevinTok); res.code != http.StatusNoContent {
+	if res := request(t, http.MethodPost, env.url+"/api/boards/main/reports", `{"x":3,"y":-4,"reason":"hate","comment":"  une croix  "}`, "session="+kevinTok); res.code != http.StatusNoContent {
 		t.Fatalf("report = %d %s", res.code, res.body)
 	}
-	if res := request(t, http.MethodPost, env.url+"/api/reports", `{"x":0,"y":0,"reason":"bug","comment":"rien ne charge"}`); res.code != http.StatusNoContent {
+	if res := request(t, http.MethodPost, env.url+"/api/boards/main/reports", `{"x":0,"y":0,"reason":"bug","comment":"rien ne charge"}`); res.code != http.StatusNoContent {
 		t.Fatalf("signed-out report = %d %s", res.code, res.body)
 	}
-	if res := request(t, http.MethodGet, env.url+"/api/admin/reports", "", "session="+kevinTok); res.code != http.StatusForbidden {
+	if res := request(t, http.MethodGet, env.url+"/api/boards/main/reports", "", "session="+kevinTok); res.code != http.StatusForbidden {
 		t.Errorf("a player listing the reports = %d; want 403", res.code)
 	}
-	res := request(t, http.MethodGet, env.url+"/api/admin/reports", "", "session="+adminTok)
+	res := request(t, http.MethodGet, env.url+"/api/boards/main/reports", "", "session="+adminTok)
 	var list []board.Report
 	if err := json.Unmarshal([]byte(res.body), &list); err != nil || len(list) != 2 {
 		t.Fatalf("reports = %s, %v", res.body, err)
@@ -37,13 +37,13 @@ func TestReportsReachTheAdminsUntilDismissed(t *testing.T) {
 		t.Errorf("signed-out report by %q; want anonymous", r.By)
 	}
 	id := byReason["hate"].ID
-	if res := request(t, http.MethodDelete, env.url+"/api/admin/reports/"+id, "", "session="+kevinTok); res.code != http.StatusForbidden {
+	if res := request(t, http.MethodDelete, env.url+"/api/boards/main/reports/"+id, "", "session="+kevinTok); res.code != http.StatusForbidden {
 		t.Errorf("a player dismissing = %d; want 403", res.code)
 	}
-	if res := request(t, http.MethodDelete, env.url+"/api/admin/reports/"+id, "", "session="+adminTok); res.code != http.StatusNoContent {
+	if res := request(t, http.MethodDelete, env.url+"/api/boards/main/reports/"+id, "", "session="+adminTok); res.code != http.StatusNoContent {
 		t.Errorf("dismiss = %d", res.code)
 	}
-	if list, _ := env.s.store.Reports(context.Background()); len(list) != 1 || list[0].Reason != "bug" {
+	if list, _ := env.main().Reports(context.Background()); len(list) != 1 || list[0].Reason != "bug" {
 		t.Errorf("left = %+v; want the bug only", list)
 	}
 }
@@ -63,7 +63,7 @@ func TestReportRefusals(t *testing.T) {
 		{`{"x":0,"y":0,"reason":"hate","comment":"` + long + `"}`, http.StatusBadRequest},
 		{`{"x":0,"y":0,"reason":"sexual"}`, http.StatusNoContent},
 	} {
-		if res := request(t, http.MethodPost, env.url+"/api/reports", c.body); res.code != c.want {
+		if res := request(t, http.MethodPost, env.url+"/api/boards/main/reports", c.body); res.code != c.want {
 			t.Errorf("%.40s = %d; want %d", c.body, res.code, c.want)
 		}
 	}
@@ -76,11 +76,11 @@ func TestReportsAreLimitedPerIP(t *testing.T) {
 	env, _, _ := adminEnv(t)
 	body := `{"x":0,"y":0,"reason":"hate"}`
 	for i := range reportsBurst {
-		if res := request(t, http.MethodPost, env.url+"/api/reports", body); res.code != http.StatusNoContent {
+		if res := request(t, http.MethodPost, env.url+"/api/boards/main/reports", body); res.code != http.StatusNoContent {
 			t.Fatalf("report %d = %d", i, res.code)
 		}
 	}
-	if res := request(t, http.MethodPost, env.url+"/api/reports", body); res.code != http.StatusTooManyRequests {
+	if res := request(t, http.MethodPost, env.url+"/api/boards/main/reports", body); res.code != http.StatusTooManyRequests {
 		t.Errorf("one report too many = %d; want 429", res.code)
 	}
 }
@@ -89,23 +89,23 @@ func TestReportsAreCappedWhilePending(t *testing.T) {
 	e, _, _ := adminEnv(t, unlimitedReports)
 	body := `{"x":0,"y":0,"reason":"hate"}`
 	for i := range board.MaxReports {
-		_ = e.s.store.AddReport(context.Background(), &board.Report{ID: strconv.Itoa(i)})
+		_ = e.main().AddReport(context.Background(), &board.Report{ID: strconv.Itoa(i)})
 	}
-	if res := request(t, http.MethodPost, e.url+"/api/reports", body); res.code != http.StatusServiceUnavailable {
+	if res := request(t, http.MethodPost, e.url+"/api/boards/main/reports", body); res.code != http.StatusServiceUnavailable {
 		t.Errorf("report while full = %d; want 503", res.code)
 	}
 }
 
 func TestReportsRedisErrors(t *testing.T) {
 	env, adminTok, _ := adminEnv(t, unlimitedReports)
-	_ = env.mr.Set("reports", "not a hash")
-	if res := request(t, http.MethodPost, env.url+"/api/reports", `{"x":0,"y":0,"reason":"hate"}`); res.code != http.StatusInternalServerError {
+	_ = env.mr.Set(board.Prefix(board.Main)+"reports", "not a hash")
+	if res := request(t, http.MethodPost, env.url+"/api/boards/main/reports", `{"x":0,"y":0,"reason":"hate"}`); res.code != http.StatusInternalServerError {
 		t.Errorf("report = %d; want 500", res.code)
 	}
-	if res := request(t, http.MethodGet, env.url+"/api/admin/reports", "", "session="+adminTok); res.code != http.StatusInternalServerError {
+	if res := request(t, http.MethodGet, env.url+"/api/boards/main/reports", "", "session="+adminTok); res.code != http.StatusInternalServerError {
 		t.Errorf("list = %d; want 500", res.code)
 	}
-	if res := request(t, http.MethodDelete, env.url+"/api/admin/reports/x", "", "session="+adminTok); res.code != http.StatusInternalServerError {
+	if res := request(t, http.MethodDelete, env.url+"/api/boards/main/reports/x", "", "session="+adminTok); res.code != http.StatusInternalServerError {
 		t.Errorf("dismiss = %d; want 500", res.code)
 	}
 }

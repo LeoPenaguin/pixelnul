@@ -29,12 +29,12 @@ const MaxReports = 200
 // ErrTooManyReports is returned while MaxReports reports are pending.
 var ErrTooManyReports = errors.New("too many pending reports")
 
-const reportsKey = "reports" // hash: report id → Report as JSON
+const reportsKey = "reports" // hash under the board's prefix: report id → Report as JSON
 
 // AddReport stores a report until a moderator dismisses it.
 // ponytail: the cap is checked then written, not atomically: a burst may exceed it by a few.
 func (s *Store) AddReport(ctx context.Context, report *Report) error {
-	n, err := s.rdb.HLen(ctx, reportsKey).Result()
+	n, err := s.rdb.HLen(ctx, s.key(reportsKey)).Result()
 	if err != nil {
 		return err
 	}
@@ -42,12 +42,12 @@ func (s *Store) AddReport(ctx context.Context, report *Report) error {
 		return ErrTooManyReports
 	}
 	b, _ := json.Marshal(report)
-	return s.rdb.HSet(ctx, reportsKey, report.ID, b).Err()
+	return s.rdb.HSet(ctx, s.key(reportsKey), report.ID, b).Err()
 }
 
 // Reports returns the pending reports, newest first.
 func (s *Store) Reports(ctx context.Context) ([]Report, error) {
-	vals, err := s.rdb.HVals(ctx, reportsKey).Result()
+	vals, err := s.rdb.HVals(ctx, s.key(reportsKey)).Result()
 	if err != nil {
 		return nil, err
 	}
@@ -63,5 +63,5 @@ func (s *Store) Reports(ctx context.Context) ([]Report, error) {
 
 // DeleteReport dismisses a report; an unknown id is not an error.
 func (s *Store) DeleteReport(ctx context.Context, id string) error {
-	return s.rdb.HDel(ctx, reportsKey, id).Err()
+	return s.rdb.HDel(ctx, s.key(reportsKey), id).Err()
 }

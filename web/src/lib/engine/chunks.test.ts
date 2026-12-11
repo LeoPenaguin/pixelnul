@@ -22,14 +22,14 @@ test('decodeChunk: byte = colour index, missing or unknown = white', () => {
 
 test('loads a chunk once, applies pixels received while loading', async () => {
   let release: (r: Response) => void = () => undefined
-  const fetch = stubFetch({ '/api/chunks/': () => new Promise<Response>((resolve) => (release = resolve)) })
+  const fetch = stubFetch({ '/api/boards/main/chunks/': () => new Promise<Response>((resolve) => (release = resolve)) })
   const changed = vi.fn()
   const chunks = new Chunks(config, changed)
 
   expect(chunks.get(-1, 0)).toBeUndefined()
   expect(chunks.get(-1, 0)).toBeUndefined()
   expect(fetch).toHaveBeenCalledTimes(1)
-  expect(fetch).toHaveBeenCalledWith('/api/chunks/-1/0', undefined)
+  expect(fetch).toHaveBeenCalledWith('/api/boards/main/chunks/-1/0', undefined)
 
   chunks.setPixel(-256, 1, 2) // chunk loading: set aside
   chunks.setPixel(5000, 5000, 1) // chunk never requested: ignored
@@ -48,7 +48,7 @@ test('loads a chunk once, applies pixels received while loading', async () => {
 
 test('a failed load is forgotten then requested again', async () => {
   vi.useFakeTimers()
-  const fetch = stubFetch({ '/api/chunks/': () => new Response('', { status: 500 }) })
+  const fetch = stubFetch({ '/api/boards/main/chunks/': () => new Response('', { status: 500 }) })
   const changed = vi.fn()
   const chunks = new Chunks(config, changed)
   chunks.get(0, 0)
@@ -63,7 +63,7 @@ test('a failed load is forgotten then requested again', async () => {
 
 test('a response arriving after clear() is ignored', async () => {
   let release: (r: Response) => void = () => undefined
-  stubFetch({ '/api/chunks/': () => new Promise<Response>((resolve) => (release = resolve)) })
+  stubFetch({ '/api/boards/main/chunks/': () => new Promise<Response>((resolve) => (release = resolve)) })
   const chunks = new Chunks(config, vi.fn())
   chunks.get(0, 0)
   chunks.clear()
@@ -74,7 +74,7 @@ test('a response arriving after clear() is ignored', async () => {
 
 test('a failure arriving after clear() does not touch the new load', async () => {
   let fail: (e: Error) => void = () => undefined
-  stubFetch({ '/api/chunks/': () => new Promise<Response>((_, reject) => (fail = reject)) })
+  stubFetch({ '/api/boards/main/chunks/': () => new Promise<Response>((_, reject) => (fail = reject)) })
   const chunks = new Chunks(config, vi.fn())
   chunks.get(0, 0)
   const first = fail
