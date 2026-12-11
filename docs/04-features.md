@@ -44,7 +44,7 @@ The « Modèle » button (layers icon, right of the quota gauge) lays any image 
 
 ## 4.5 Accounts
 
-When a sign-in provider is configured (Google, Discord): watching is free, painting needs a sign-in and a pseudo chosen at the first one. The account menu changes the pseudo (its rules listed under the field: characters, uniqueness, once a week, reserved names), signs out, or deletes the account (its past pixels stay, anonymous). Without any provider configured, anyone can paint, counted by IP.
+When a sign-in provider is configured (Google, Discord, GitHub): watching is free, painting needs a sign-in and a pseudo chosen at the first one. The account menu changes the pseudo (its rules listed under the field: characters, uniqueness, once a week, reserved names), signs out, or deletes the account (its past pixels stay, anonymous). Without any provider configured, anyone can paint, counted by IP.
 
 Pseudo rules are in [6.2](06-api.md#62-sign-in-and-account).
 

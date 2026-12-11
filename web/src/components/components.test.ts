@@ -230,7 +230,11 @@ describe('AccountDialog', () => {
   })
 
   test('signed out: explains and links to each provider, in order', async () => {
-    const screen = await render(AccountDialog, { ...props(), user: null, providers: ['discord', 'unknown', 'google'] })
+    const screen = await render(AccountDialog, {
+      ...props(),
+      user: null,
+      providers: ['discord', 'unknown', 'google', 'github'],
+    })
     screen.component.open()
     await expect.element(screen.getByRole('heading', { name: 'Se connecter' })).toBeVisible()
     const links = screen.getByRole('link').elements()
@@ -238,6 +242,7 @@ describe('AccountDialog', () => {
     expect(links.map((link) => [link.textContent.trim(), link.getAttribute('href')])).toEqual([
       ['Continuer avec Discord', `/api/auth/discord/login?next=${next}`],
       ['Continuer avec Google', `/api/auth/google/login?next=${next}`],
+      ['Continuer avec GitHub', `/api/auth/github/login?next=${next}`],
     ])
   })
 

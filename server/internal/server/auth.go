@@ -33,7 +33,7 @@ type Provider struct {
 	TokenURL         string
 	Scope            string
 	Prompt           string // "prompt" parameter of the authorization page
-	// UserURL, if set, is read with the access token for the account id ("id", e.g. Discord);
+	// UserURL, if set, is read with the access token for the account id ("id", e.g. Discord, GitHub);
 	// otherwise the id is the "sub" of the OpenID Connect ID token (e.g. Google).
 	UserURL string
 }
@@ -72,6 +72,7 @@ func (p *Provider) sub(ctx context.Context, code, publicURL string) (string, err
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json") // GitHub answers form-encoded otherwise
 	var tok struct {
 		IDToken     string `json:"id_token"`
 		AccessToken string `json:"access_token"`
@@ -106,14 +107,14 @@ func (p *Provider) user(ctx context.Context, accessToken string) (string, error)
 		return "", err
 	}
 	req.Header.Set("Authorization", "Bearer "+accessToken)
-	var profile struct{ ID string }
+	var profile struct{ ID json.Number } // a string for Discord, a number for GitHub
 	if err := call(req, &profile); err != nil {
 		return "", err
 	}
 	if profile.ID == "" {
 		return "", errors.New("no user id")
 	}
-	return profile.ID, nil
+	return profile.ID.String(), nil
 }
 
 func (s *Server) cookie(w http.ResponseWriter, name, value string, maxAge int) {

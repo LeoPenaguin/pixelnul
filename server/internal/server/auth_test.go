@@ -38,7 +38,8 @@ func fakeProvider(t *testing.T, name string, status int, body, user string) *Pro
 			return
 		}
 		if r.FormValue("code") != "ok" || r.FormValue("client_id") != "cid" || r.FormValue("client_secret") != "secret" ||
-			r.FormValue("redirect_uri") != "http://site.test/api/auth/"+name+"/callback" || r.FormValue("grant_type") != "authorization_code" {
+			r.FormValue("redirect_uri") != "http://site.test/api/auth/"+name+"/callback" || r.FormValue("grant_type") != "authorization_code" ||
+			r.Header.Get("Accept") != "application/json" {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
@@ -63,7 +64,12 @@ func goodGoogle(t *testing.T) *Provider {
 
 func goodDiscord(t *testing.T) *Provider {
 	t.Helper()
-	return fakeProvider(t, "discord", http.StatusOK, `{"access_token":"at"}`, `{"id":"d1","username":"minou"}`)
+	return fakeProvider(t, "discord", http.StatusOK, `{"access_token":"at"}`, `{"id":"41","username":"minou"}`)
+}
+
+func goodGitHub(t *testing.T) *Provider {
+	t.Helper()
+	return fakeProvider(t, "github", http.StatusOK, `{"access_token":"at"}`, `{"id":42,"login":"minou"}`)
 }
 
 // signInOn: Google sign-in on, served at site.
@@ -193,8 +199,8 @@ func TestCookiesAreSecureOverHTTPS(t *testing.T) {
 }
 
 func TestCallbackSignsIn(t *testing.T) {
-	env := newTestEnv(t, &Options{Burst: 1, Providers: []*Provider{goodGoogle(t), goodDiscord(t)}, PublicURL: site})
-	for provider, sub := range map[string]string{"google": "g1", "discord": "d1"} {
+	env := newTestEnv(t, &Options{Burst: 1, Providers: []*Provider{goodGoogle(t), goodDiscord(t), goodGitHub(t)}, PublicURL: site})
+	for provider, sub := range map[string]string{"google": "g1", "discord": "41", "github": "42"} {
 		res := request(t, http.MethodGet, env.url+"/api/auth/"+provider+"/callback?code=ok&state=s1", "", "oauth_state=s1")
 		sess := res.cookie(sessionCookie)
 		if res.code != http.StatusFound || res.loc != "/" || sess == nil {
@@ -249,7 +255,7 @@ func TestProviderErrors(t *testing.T) {
 		"other aud":     fakeProvider(t, "google", http.StatusOK, idTok(`{"sub":"g1","aud":"evil"}`), ""),
 		"unreachable":   {ClientID: "cid", TokenURL: "http://" + closedAddr(t)},
 		"bad url":       {ClientID: "cid", TokenURL: "http://bad host"}, //nolint:gosec // G101: test URL, no credential
-		"user refused":  fakeProvider(t, "discord", http.StatusOK, `{"access_token":"expired"}`, `{"id":"d1"}`),
+		"user refused":  fakeProvider(t, "discord", http.StatusOK, `{"access_token":"expired"}`, `{"id":"41"}`),
 		"user not json": fakeProvider(t, "discord", http.StatusOK, `{"access_token":"at"}`, `<html>`),
 		"user no id":    fakeProvider(t, "discord", http.StatusOK, `{"access_token":"at"}`, `{}`),
 		"user bad url":  {ClientID: "cid", UserURL: "http://bad host"},

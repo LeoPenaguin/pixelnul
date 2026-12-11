@@ -12,8 +12,8 @@ Also read from `server/.env` (ignored by Git; template: `server/.env.example`). 
 | `REDIS_URL` | `redis://localhost:6379` |
 | `PIXEL_BURST` | `10` (pixels in a row) |
 | `PIXEL_REFILL_MS` | `1000` (time to regain one pixel; `0` = unlimited, handy in dev: `PIXEL_REFILL_MS=0 go run .`) |
-| `GOOGLE_CLIENT_ID`, `DISCORD_CLIENT_ID` | empty: that provider is off; none set: sign-in off, anyone paints |
-| `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET` | required with the matching client id |
+| `GOOGLE_CLIENT_ID`, `DISCORD_CLIENT_ID`, `GITHUB_CLIENT_ID` | empty: that provider is off; none set: sign-in off, anyone paints |
+| `GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`, `GITHUB_CLIENT_SECRET` | required with the matching client id |
 | `PUBLIC_URL` | `http://localhost:5173` (the site's address; each provider calls back `{PUBLIC_URL}/api/auth/{provider}/callback`) |
 | `JOURNAL_DIR` | `journal` (where the paint journal's finished days are archived, relative to the working directory; see [5.3](05-storage.md#53-paint-journal)) |
 | `DB_PATH` | `pixelnul.db` (the SQLite file of espaces and toiles, relative to the working directory; WAL mode writes `-wal` and `-shm` files next to it, so its folder must be writable) |

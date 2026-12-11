@@ -80,7 +80,7 @@ type User struct {
 }
 
 // Providers are the sign-in services an account can come from; each name prefixes its Redis keys.
-var Providers = []string{"google", "discord"}
+var Providers = []string{"google", "discord", "github"}
 
 // Store keeps the accounts in Redis:
 //

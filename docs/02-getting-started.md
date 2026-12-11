@@ -35,7 +35,7 @@ Without any sign-in provider configured, anyone can paint, counted by IP. To pai
 ## 2.3 Sign-in and moderation locally
 
 1. Copy `server/.env.example` to `server/.env` (ignored by Git). Variables already set in the environment win over it.
-2. Fill in a Google or Discord client id and secret (the template says where to get them). Their redirect URL is `http://localhost:5173/api/auth/{provider}/callback`.
+2. Fill in a Google, Discord or GitHub client id and secret (the template says where to get them). Their redirect URL is `http://localhost:5173/api/auth/{provider}/callback`.
 3. Restart the server, sign in, choose a pseudo, then read your `id` at <http://localhost:5173/api/me>.
 4. Put that id in `ADMIN_IDS` in `server/.env` and restart: the « Modération » button appears.
 
