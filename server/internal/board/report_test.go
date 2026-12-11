@@ -38,7 +38,7 @@ func TestReportsAreCapped(t *testing.T) {
 func TestReportsRedisErrors(t *testing.T) {
 	store, mini := newTestStore(t)
 	ctx := context.Background()
-	_ = mini.Set(reportsKey, "not a hash")
+	_ = mini.Set(key(reportsKey), "not a hash")
 	if err := store.AddReport(ctx, &Report{ID: "a"}); err == nil {
 		t.Error("AddReport: want an error")
 	}
@@ -48,8 +48,8 @@ func TestReportsRedisErrors(t *testing.T) {
 	if err := store.DeleteReport(ctx, "a"); err == nil {
 		t.Error("DeleteReport: want an error")
 	}
-	mini.Del(reportsKey)
-	mini.HSet(reportsKey, "a", "not json")
+	mini.Del(key(reportsKey))
+	mini.HSet(key(reportsKey), "a", "not json")
 	if _, err := store.Reports(ctx); err == nil {
 		t.Error("Reports of a corrupt report: want an error")
 	}

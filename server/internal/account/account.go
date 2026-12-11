@@ -51,6 +51,19 @@ var unaccent = strings.NewReplacer(
 // pseudoKey is what makes a pseudo unique.
 func pseudoKey(pseudo string) string { return unaccent.Replace(strings.ToLower(pseudo)) }
 
+// CheckPseudo checks a pseudo's form and returns its key, what makes it unique (Léo and LEO are one):
+// ErrPseudoInvalid if malformed, ErrPseudoTaken if reserved. The same rules hold on every board.
+func CheckPseudo(pseudo string) (string, error) {
+	if !pseudoRe.MatchString(pseudo) {
+		return "", ErrPseudoInvalid
+	}
+	key := pseudoKey(pseudo)
+	if reserved[key] {
+		return "", ErrPseudoTaken
+	}
+	return key, nil
+}
+
 // reserved pseudos (by key) would pass for the site or its moderation.
 var reserved = map[string]bool{
 	"admin": true, "administrateur": true, "administrator": true, "modo": true, "moderateur": true,
@@ -175,11 +188,16 @@ func (s *Store) SetBanned(ctx context.Context, pseudo string, banned bool) error
 	return err
 }
 
-// CanPaint tells if a user still exists, has a pseudo and is not banned. Read on every paint: a ban or a
-// deletion applies at once, even to a connection opened before. False on a Redis error (painting would fail).
-func (s *Store) CanPaint(ctx context.Context, id string) bool {
-	v, err := s.rdb.HMGet(ctx, "user:"+id, "pseudo", "banned").Result()
-	return err == nil && v[0] != nil && v[1] == nil
+// Allowed tells if a user still exists and is not banned from the site, and returns their pseudo on the
+// public board ("" if none yet). Read on every paint: a ban or a deletion applies at once, even to a
+// connection opened before. False on a Redis error (painting would fail).
+func (s *Store) Allowed(ctx context.Context, id string) (pseudo string, ok bool) {
+	v, err := s.rdb.HMGet(ctx, "user:"+id, "created", "pseudo", "banned").Result()
+	if err != nil || v[0] == nil || v[2] != nil {
+		return "", false
+	}
+	pseudo, _ = v[1].(string)
+	return pseudo, true
 }
 
 // EndSession signs out.
@@ -211,12 +229,9 @@ return 2
 // SetPseudo gives the user of a session a pseudo, unique by pseudoKey, and frees the previous one;
 // changing it again must wait PseudoCooldown.
 func (s *Store) SetPseudo(ctx context.Context, tok, pseudo string, now time.Time) error {
-	if !pseudoRe.MatchString(pseudo) {
-		return ErrPseudoInvalid
-	}
-	key := pseudoKey(pseudo)
-	if reserved[key] {
-		return ErrPseudoTaken
+	key, err := CheckPseudo(pseudo)
+	if err != nil {
+		return err
 	}
 	res, err := pseudoScript.Run(ctx, s.rdb, []string{sessionKey(tok)}, pseudo, key, now.UnixMilli(), PseudoCooldown.Milliseconds()).Int()
 	switch {
@@ -258,6 +273,15 @@ func (s *Store) Delete(ctx context.Context, tok string) error {
 		return ErrNoSession
 	}
 	return err
+}
+
+// UserByPseudo returns the id of the user owning a pseudo (see pseudoKey); ErrNoPseudo if none.
+func (s *Store) UserByPseudo(ctx context.Context, pseudo string) (string, error) {
+	id, err := s.rdb.Get(ctx, "pseudo:"+pseudoKey(pseudo)).Result()
+	if errors.Is(err, redis.Nil) {
+		return "", ErrNoPseudo
+	}
+	return id, err
 }
 
 // Pseudos returns the pseudo of each user id ("" for a deleted account, or one without a pseudo yet).

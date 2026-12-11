@@ -1,5 +1,6 @@
 import { describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
+import type { Person, Role } from '../../lib/api'
 import type { Point, Rect } from '../../lib/engine/camera'
 import '../../app.css' // the dialog overlay needs its size to be clicked
 import AdminDialog from './AdminDialog.svelte'
@@ -75,7 +76,7 @@ describe('AdminDialog', () => {
     const testProps = props()
     const screen = await render(AdminDialog, testProps)
     screen.component.open()
-    await screen.getByRole('tab', { name: 'Joueurs' }).click()
+    await screen.getByRole('tab', { name: 'Personnes' }).click()
     const unban = screen.getByRole('button', { name: 'Débannir' })
     await expect.element(unban).toBeDisabled()
     await screen.getByRole('textbox', { name: 'Pseudo' }).fill(' Kevin ')
@@ -88,6 +89,88 @@ describe('AdminDialog', () => {
     testProps.onban.mockResolvedValueOnce('Aucun compte avec ce pseudo')
     await screen.getByRole('button', { name: 'Bannir' }).click()
     await expect.element(screen.getByText('Aucun compte avec ce pseudo')).toBeVisible()
+  })
+})
+
+describe('AdminDialog, for the board owner', () => {
+  const ownerProps = () => {
+    const people: Person[] = [{ pseudo: 'Kevin', role: 'admin' }]
+    return {
+      now: 0,
+      onreports: vi.fn(() => Promise.resolve([])),
+      ondismiss: vi.fn(() => Promise.resolve()),
+      onjump: vi.fn(),
+      onselect: vi.fn(),
+      onban: vi.fn(() => Promise.resolve<string | null>(null)),
+      onwelcome: vi.fn(() => Promise.resolve<string | null>(null)),
+      owner: {
+        see: 'everyone',
+        place: 'signedin',
+        onaccess: vi.fn(() => Promise.resolve<string | null>(null)),
+        onpeople: vi.fn(() => Promise.resolve(people.map((person) => ({ ...person })))),
+        onrole: vi.fn((pseudo: string, role: Role | '') => {
+          const index = people.findIndex((person) => person.pseudo === pseudo)
+          if (index >= 0) people.splice(index, 1)
+          if (role) people.push({ pseudo, role })
+          return Promise.resolve<string | null>(null)
+        }),
+      },
+    }
+  }
+
+  test('without the owner, no access settings nor roles', async () => {
+    const screen = await render(AdminDialog, { ...ownerProps(), owner: undefined })
+    screen.component.open()
+    await screen.getByRole('tab', { name: 'Personnes' }).click()
+    await expect.element(screen.getByRole('heading', { name: 'Rôles' })).not.toBeInTheDocument()
+    await screen.getByRole('tab', { name: 'Toile' }).click()
+    await expect.element(screen.getByRole('heading', { name: 'Accès' })).not.toBeInTheDocument()
+  })
+
+  test('chooses who sees the board and who places pixels', async () => {
+    const testProps = ownerProps()
+    const screen = await render(AdminDialog, testProps)
+    screen.component.open()
+    await screen.getByRole('tab', { name: 'Toile' }).click()
+    await expect.element(screen.getByRole('radio', { name: 'Tout le monde même sans compte' })).toBeChecked()
+    await screen.getByRole('radio', { name: 'Invités avec un rôle' }).click()
+    await screen.getByRole('radio', { name: "L'équipe seulement" }).click()
+    await screen.getByRole('button', { name: 'Enregistrer' }).click()
+    expect(testProps.owner.onaccess).toHaveBeenCalledWith('invited', 'team')
+    await expect.element(screen.getByText('Accès enregistré')).toBeVisible()
+    testProps.owner.onaccess.mockResolvedValueOnce('Impossible pour le moment')
+    await screen.getByRole('button', { name: 'Enregistrer' }).click()
+    await expect.element(screen.getByText('Impossible pour le moment')).toBeVisible()
+  })
+
+  test('gives a role by pseudo, takes it back, says why not', async () => {
+    const testProps = ownerProps()
+    const screen = await render(AdminDialog, testProps)
+    screen.component.open()
+    await screen.getByRole('tab', { name: 'Personnes' }).click()
+    await expect.element(screen.getByText('Kevin · Administrateur')).toBeVisible()
+    await screen.getByRole('textbox', { name: 'Pseudo à qui donner un rôle' }).fill(' Minou ')
+    await screen.getByRole('radio', { name: 'Spectateur regarde' }).click()
+    await screen.getByRole('button', { name: 'Donner le rôle' }).click()
+    expect(testProps.owner.onrole).toHaveBeenCalledWith('Minou', 'viewer')
+    await expect.element(screen.getByText('Minou : spectateur')).toBeVisible()
+    await expect.element(screen.getByText('Minou · Spectateur')).toBeVisible()
+    await screen.getByRole('button', { name: 'Retirer le rôle de Kevin' }).click()
+    expect(testProps.owner.onrole).toHaveBeenCalledWith('Kevin', '')
+    await expect.element(screen.getByText('Kevin : rôle retiré')).toBeVisible()
+    await expect.element(screen.getByText('Kevin · Administrateur')).not.toBeInTheDocument()
+    testProps.owner.onrole.mockResolvedValueOnce('Aucun compte avec ce pseudo')
+    await screen.getByRole('button', { name: 'Donner le rôle' }).click()
+    await expect.element(screen.getByText('Aucun compte avec ce pseudo')).toBeVisible()
+  })
+
+  test('says when the people cannot load', async () => {
+    const testProps = ownerProps()
+    testProps.owner.onpeople.mockRejectedValueOnce(new Error('down'))
+    const screen = await render(AdminDialog, testProps)
+    screen.component.open()
+    await screen.getByRole('tab', { name: 'Personnes' }).click()
+    await expect.element(screen.getByText('Impossible pour le moment')).toBeVisible()
   })
 })
 

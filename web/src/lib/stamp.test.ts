@@ -52,7 +52,7 @@ describe('toBlocks', () => {
 function fills(refuseAt = Infinity) {
   const calls: unknown[] = []
   stubFetch({
-    '/api/admin/fill': (_, init) => {
+    '/api/boards/main/fill': (_, init) => {
       calls.push(JSON.parse(init?.body as string))
       return new Response('', { status: calls.length >= refuseAt ? 413 : 200 })
     },

@@ -1,6 +1,6 @@
 # 10. Brand
 
-[Contents](README.md) · Previous: [9. Release and deploy](09-release-deploy.md)
+[Contents](README.md) · Previous: [9. Release and deploy](09-release-deploy.md) · Next: [11. Spaces and private toiles](11-spaces.md)
 
 ## 10.1 Tone
 

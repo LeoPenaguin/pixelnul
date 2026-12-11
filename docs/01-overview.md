@@ -29,10 +29,11 @@ The interface is in French; the code and its documentation are in English.
 
 ```text
 browser (Svelte 5, one full-screen <canvas>)
-   │  HTTP /api/*  : config, chunks, pixel history, stats, sign-in, reports, moderation
+   │  HTTP /api/*  : config, toiles and their chunks, pixel history, stats, sign-in, reports, moderation
    │  WebSocket /ws: paints up, batched pixels and quota down
    ▼
-Go server (:3007) ── Redis (board, history, accounts, sessions, reports, stats)
+Go server (:3007) ── Redis (pixels, history, accounts, sessions, reports, stats)
+                  └─ SQLite (espaces, toiles, roles)
 ```
 
 - **Server** (`server/`): validates every paint, applies it with an atomic Lua script in Redis, and broadcasts all pixels painted in the last 100 ms as one batch to every connection. It also serves the sign-in (Google, Discord), the stats, the reports and the moderation routes. Details: [5. Storage](05-storage.md), [6. API and protocol](06-api.md), [7. Protections](07-protections.md).

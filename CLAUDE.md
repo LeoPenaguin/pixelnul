@@ -9,17 +9,19 @@ User-facing behaviour, protocol and configuration are described in [docs/](docs/
 server/                     Go module github.com/LeoPenaguin/pixelnul/server
   main.go                   entry point only: signals → server.Run
   internal/account/         users, pseudos and sessions in Redis (Lua scripts)
-  internal/board/           world model: pixel geometry, palette, Redis Store (Lua paint script)
+  internal/board/           world model: pixel geometry, toile sizes, palette, Redis Store per toile (Lua paint script), key migration
+  internal/space/           espaces, toiles and roles in SQLite (only the public toile so far); Rights
   internal/server/          HTTP routes, sign-in (Google, Discord), WebSocket, moderation (fill, ban), quotas and connection limits, batched broadcast hub, Run
 web/                        Svelte 5 + Vite + TypeScript, pnpm
   src/App.svelte            wiring only: engine, live connection, keyboard, panels
   src/templateTool.svelte.ts  the template tool's state and changes (runes class wired by App)
+  src/session.svelte.ts     the page's toile and who looks at it: configuration, account, rights (wired by App)
   src/components/           presentational Svelte components (PascalCase.svelte); standalone panels and dialogs at the root
   src/components/admin/     moderation: dialog and its tabs, the zone bar on the board
   src/components/paint/     painting: toolbar, palette, quota gauge, colour swatch
   src/components/report/    reporting a drawing or a bug
   src/components/welcome/   the welcome tour (dialog and animated scene)
-  src/components/shared/    building blocks used across folders: Modal, CloseButton, TopBar, Segmented, KeyCap
+  src/components/shared/    building blocks used across folders: Modal, CloseButton, TopBar, RadioList, KeyCap
   src/components/ui/        shadcn-svelte components (copied by its CLI, then owned and restyled here)
   src/lib/                  framework-free logic: api, live (WebSocket), keyboard, quota, colors, format, settings, download, time, picture, template, stamp
   src/lib/engine/           canvas engine: camera and grip (pure maths), chunks (cache), draw (overlays), minimap, world (input + frame)
@@ -60,6 +62,7 @@ Never bypass them (`--no-verify`); fix the cause instead.
 - TypeScript files: `camelCase.ts`; Svelte components: `PascalCase.svelte`; tests sit next to the code as `*.test.ts` (e2e: `e2e/*.spec.ts`).
 - Types: `type`, never `interface` (lint rule). Constants: `UPPER_SNAKE_CASE` for tunables (`RETRY_MS`, `MAX_ZOOM`), with the unit in the name or a trailing comment.
 - Component callback props are lowercase DOM-style: `onjump`, `onzoomin`, `ontogglegrid`. Component methods exposed via `bind:this` are verbs: `open()`, `toggle()`, `focus()`.
+- Domain words in the code (identifiers, comments, tests): `board` for a drawing surface and `space` for what owns boards; « toile » and « espace » are only what the user reads. `world` is the canvas engine's coordinate space, not a board.
 - Pixel coordinates are `x`, `y` (world), `cx`, `cy` (chunk), `sx`, `sy` (screen, CSS px); colour index is `c`.
 - Words in full, no abbreviations: `template` not `t`, `event` not `e`, `config` not `cfg`, `element` not `el`. Only the conventions above, `dx`, `dy`, loop indexes `i` and `ctx` stay short (ESLint `id-length` and `id-denylist`; Go `varnamelen`, which also allows short names in a few-line scope and the usual `w`, `r`, `t`, receivers).
 

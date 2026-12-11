@@ -11,24 +11,47 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// Store keeps the world in Redis. For a chunk "cx:cy", one fixed-width record per pixel at its offset
-// (missing or short = zero: white, never changed), integers big-endian:
+// Store keeps one board in Redis. Every key carries the board's id as a hash tag, b:{id}:…, so that a board's
+// keys stay together under Redis Cluster (the paint script touches several at once) and no two boards share a
+// key. For a chunk "cx:cy", one fixed-width record per pixel at its offset (missing or short = zero: white,
+// never changed), integers big-endian:
 //
-//	chunk:cx:cy    1 byte: colour index (65,536 bytes when full)
-//	count:cx:cy    4 bytes: colour change count (256 KB)
-//	time:cx:cy     8 bytes: time of the last change, Unix ms (512 KB)
-//	painter:cx:cy  16 bytes: user id of the last painter, zero-padded; all zero if anonymous (1 MB)
+//	b:{id}:chunk:cx:cy    1 byte: colour index (65,536 bytes when full)
+//	b:{id}:count:cx:cy    4 bytes: colour change count (256 KB)
+//	b:{id}:time:cx:cy     8 bytes: time of the last change, Unix ms (512 KB)
+//	b:{id}:painter:cx:cy  16 bytes: user id of the last painter, zero-padded; all zero if anonymous (1 MB)
 //
 // so a full chunk takes under 2 MB, and the stats read the counts as one string instead of a hash field each.
-// For the whole world:
+// For the whole board:
 //
-//	stats:hourly hash, "{Unix hour}" = paints during that hour (counted since this key exists)
-//	visitors:{day} HyperLogLog of the visitors of that UTC day (~1 % error, 12 KB a day, kept)
-//	journal      stream of every paint and fill, without user id (see ArchiveJournal)
-type Store struct{ rdb redis.UniversalClient }
+//	b:{id}:stats:hourly    hash, "{Unix hour}" = paints during that hour (counted since this key exists)
+//	b:{id}:visitors:{day}  HyperLogLog of the visitors of that UTC day (~1 % error, 12 KB a day, kept)
+//	b:{id}:journal         stream of every paint and fill, without user id (see ArchiveJournal)
+//	b:{id}:reports         hash of the pending reports (see AddReport)
+//
+// Keys are built here only: a Store cannot reach another board's keys.
+type Store struct {
+	rdb  redis.UniversalClient
+	id   string
+	size Size
+}
 
-// NewStore stores the world in the given Redis.
-func NewStore(rdb redis.UniversalClient) *Store { return &Store{rdb} }
+// NewStore keeps the board `id` of that size in the given Redis.
+func NewStore(rdb redis.UniversalClient, id string, size Size) *Store {
+	return &Store{rdb, id, size}
+}
+
+// ID is the board's id.
+func (s *Store) ID() string { return s.id }
+
+// Size is the board's size.
+func (s *Store) Size() Size { return s.size }
+
+// Prefix is the start of every key of board id.
+func Prefix(id string) string { return "b:{" + id + "}:" }
+
+// key is one of the board's keys.
+func (s *Store) key(name string) string { return Prefix(s.id) + name }
 
 // Record widths, in bytes.
 const (
@@ -90,12 +113,12 @@ const (
 // Visit counts a visitor (an account or an IP) for the UTC day of `at` (Unix ms). A HyperLogLog keeps
 // no visitor, only an estimate of how many there were.
 func (s *Store) Visit(ctx context.Context, who string, at int64) error {
-	return s.rdb.PFAdd(ctx, "visitors:"+strconv.FormatInt(at/dayMs, 10), who).Err()
+	return s.rdb.PFAdd(ctx, s.key("visitors:"+strconv.FormatInt(at/dayMs, 10)), who).Err()
 }
 
 // chunkKeys are the keys of a chunk: colours, counts, times, painters.
-func chunkKeys(id string) []string {
-	return []string{"chunk:" + id, "count:" + id, "time:" + id, "painter:" + id}
+func (s *Store) chunkKeys(id string) []string {
+	return []string{s.key("chunk:" + id), s.key("count:" + id), s.key("time:" + id), s.key("painter:" + id)}
 }
 
 // Paint sets a pixel at time `at` (Unix ms) for a user ("" if anonymous, at most PainterLen bytes).
@@ -104,7 +127,7 @@ func (s *Store) Paint(ctx context.Context, pixel Pixel, paintedAt int64, user st
 		return fmt.Errorf("user id %q: longer than %d bytes", user, PainterLen)
 	}
 	id, off := Locate(pixel.X, pixel.Y)
-	keys := append(chunkKeys(id), "stats:hourly", journalKey)
+	keys := append(s.chunkKeys(id), s.key("stats:hourly"), s.key(journalKey))
 	padded := user + strings.Repeat("\x00", PainterLen-len(user))
 	entry := fmt.Sprintf("%d,%d,%d", pixel.X, pixel.Y, pixel.C)
 	return paintScript.Run(ctx, s.rdb, keys, off, pixel.C, paintedAt, paintedAt/hourMs, padded, entry).Err()
@@ -123,7 +146,7 @@ end
 return 1
 `)
 
-// Fill paints the rectangle [x0, x1] × [y0, y1] (inside the world) in colour c and erases its pixels'
+// Fill paints the rectangle [x0, x1] × [y0, y1] (inside the board) in colour c and erases its pixels'
 // history (counts, so the heatmap; time; painter): a moderation tool, nothing of what was there shows.
 func (s *Store) Fill(ctx context.Context, x0, y0, x1, y1, c int) error {
 	segs := map[string][]any{} // chunk id → offset, width pairs
@@ -137,17 +160,17 @@ func (s *Store) Fill(ctx context.Context, x0, y0, x1, y1, c int) error {
 	}
 	for id, pairs := range segs {
 		args := append([]any{c}, pairs...)
-		if err := fillScript.Run(ctx, s.rdb, chunkKeys(id), args...).Err(); err != nil {
+		if err := fillScript.Run(ctx, s.rdb, s.chunkKeys(id), args...).Err(); err != nil {
 			return err
 		}
 	}
 	entry := fmt.Sprintf("%d,%d,%d,%d,%d", x0, y0, x1, y1, c)
-	return s.rdb.XAdd(ctx, &redis.XAddArgs{Stream: journalKey, Values: []string{"p", entry}}).Err()
+	return s.rdb.XAdd(ctx, &redis.XAddArgs{Stream: s.key(journalKey), Values: []string{"p", entry}}).Err()
 }
 
 // Chunk returns a chunk's raw bytes; empty if it was never painted.
 func (s *Store) Chunk(ctx context.Context, cx, cy int) ([]byte, error) {
-	data, err := s.rdb.Get(ctx, "chunk:"+ChunkID(cx, cy)).Bytes()
+	data, err := s.rdb.Get(ctx, s.key("chunk:"+ChunkID(cx, cy))).Bytes()
 	if errors.Is(err, redis.Nil) {
 		return nil, nil
 	}
@@ -157,7 +180,7 @@ func (s *Store) Chunk(ctx context.Context, cx, cy int) ([]byte, error) {
 // Info reads a pixel's colour and history.
 func (s *Store) Info(ctx context.Context, x, y int) (Info, error) {
 	id, off := Locate(x, y)
-	keys := chunkKeys(id)
+	keys := s.chunkKeys(id)
 	pipe := s.rdb.Pipeline()
 	color := pipe.GetRange(ctx, keys[0], off, off)
 	count := pipe.GetRange(ctx, keys[1], off*countLen, off*countLen+countLen-1)
@@ -193,7 +216,7 @@ func counts(data string) []int64 {
 // Heat returns a chunk's change counts, one byte per pixel (capped at 255); empty if no pixel of
 // the chunk was ever painted.
 func (s *Store) Heat(ctx context.Context, cx, cy int) ([]byte, error) {
-	data, err := s.rdb.Get(ctx, "count:"+ChunkID(cx, cy)).Result()
+	data, err := s.rdb.Get(ctx, s.key("count:"+ChunkID(cx, cy))).Result()
 	if errors.Is(err, redis.Nil) {
 		return nil, nil
 	}

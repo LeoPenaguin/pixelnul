@@ -1,12 +1,12 @@
 <!-- Account: sign in (signed out), choose a pseudo (first sign-in), or manage it (pseudo, sign out, delete). -->
 <script lang="ts">
   import { tick } from 'svelte'
-  import Discord from '~icons/mingcute/discord-fill'
-  import Google from '~icons/mingcute/google-fill'
   import type { User } from '../lib/api'
   import { PSEUDO_RULE, validPseudo } from '../lib/pseudo'
   import Modal from './shared/Modal.svelte'
   import PixelCat from './shared/PixelCat.svelte'
+  import { PROVIDERS } from './shared/providers'
+  import SignInButtons from './shared/SignInButtons.svelte'
   import { Button } from './ui/button'
   import { Input } from './ui/input'
   import { Label } from './ui/label'
@@ -20,12 +20,6 @@
     ondelete: () => Promise<void>
   }
   const { user, providers, onsave, onsignout, ondelete }: Props = $props()
-
-  // Brand colours on the icons only: the buttons keep the house look.
-  const PROVIDERS: Record<string, { label: string; Icon: typeof Google; color: string } | undefined> = {
-    google: { label: 'Google', Icon: Google, color: '#4285f4' },
-    discord: { label: 'Discord', Icon: Discord, color: '#5865f2' },
-  }
 
   const id = $props.id()
   let modal: { open: () => void; close: () => void }
@@ -82,17 +76,7 @@
       Il faut que tu te connectes pour poser un pixel, mais promis, on garde juste ton identifiant (pas ton nom, ni ton
       e-mail).
     </p>
-    <!-- Links: the provider's page opens in this tab. -->
-    <div class="flex flex-col gap-2">
-      {#each providers as name (name)}
-        {@const provider = PROVIDERS[name]}
-        {#if provider}
-          <Button href={`/api/auth/${name}/login`} size="lg">
-            <provider.Icon aria-hidden="true" style={`color: ${provider.color}`} />{`Continuer avec ${provider.label}`}
-          </Button>
-        {/if}
-      {/each}
-    </div>
+    <SignInButtons {providers} />
   {:else}
     {#if user.pseudo}
       {@const provider = PROVIDERS[user.provider]}

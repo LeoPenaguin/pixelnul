@@ -234,9 +234,10 @@ describe('AccountDialog', () => {
     screen.component.open()
     await expect.element(screen.getByRole('heading', { name: 'Se connecter' })).toBeVisible()
     const links = screen.getByRole('link').elements()
+    const next = encodeURIComponent(location.pathname + location.search) // back to this page once signed in
     expect(links.map((link) => [link.textContent.trim(), link.getAttribute('href')])).toEqual([
-      ['Continuer avec Discord', '/api/auth/discord/login'],
-      ['Continuer avec Google', '/api/auth/google/login'],
+      ['Continuer avec Discord', `/api/auth/discord/login?next=${next}`],
+      ['Continuer avec Google', `/api/auth/google/login?next=${next}`],
     ])
   })
 
@@ -391,7 +392,7 @@ describe('StatsDialog', () => {
 
   test('shows the figures, the colours and jumps to the hottest pixel', async () => {
     let answer = () => Response.json(stats)
-    stubFetch({ '/api/stats': () => answer() })
+    stubFetch({ '/api/boards/main/stats': () => answer() })
     const onjump = vi.fn()
     const screen = await render(StatsDialog, { colors, onjump })
     await screen.component.open()
@@ -434,7 +435,7 @@ describe('StatsDialog', () => {
   })
 
   test('says it is loading until the figures arrive', async () => {
-    stubFetch({ '/api/stats': () => new Promise<Response>(() => undefined) })
+    stubFetch({ '/api/boards/main/stats': () => new Promise<Response>(() => undefined) })
     const screen = await render(StatsDialog, { colors, onjump: vi.fn() })
     void screen.component.open()
     await expect.element(screen.getByRole('status')).toHaveTextContent('Chargement…')

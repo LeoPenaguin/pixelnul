@@ -10,3 +10,6 @@ RECON-REPORT.md
 
 # Paint journal archives written by a local server
 server/journal
+
+# SQLite database of a local server (espaces, toiles, roles), with its WAL files
+server/pixelnul.db*

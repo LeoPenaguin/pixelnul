@@ -46,8 +46,8 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 600))
 beforeEach(() => {
   // Chunk 0:0: pixel (0, 0) black, (1, 0) red; other chunks are empty.
   stubFetch({
-    '/api/chunks/0/0': () => new Response(new Uint8Array([1, 2])),
-    '/api/chunks/': () => new Response(new Uint8Array()),
+    '/api/boards/main/chunks/0/0': () => new Response(new Uint8Array([1, 2])),
+    '/api/boards/main/chunks/': () => new Response(new Uint8Array()),
   })
 })
 
@@ -233,8 +233,8 @@ describe('rendering', () => {
 
   test('chunks sticking out of the world are clipped at its edge', async () => {
     stubFetch({
-      '/api/chunks/-2/0': () => new Response(new Uint8Array(256 * 256).fill(1)), // all black, x from -512
-      '/api/chunks/': () => new Response(new Uint8Array()),
+      '/api/boards/main/chunks/-2/0': () => new Response(new Uint8Array(256 * 256).fill(1)), // all black, x from -512
+      '/api/boards/main/chunks/': () => new Response(new Uint8Array()),
     })
     const world = setup()
     world.setGrid(false)

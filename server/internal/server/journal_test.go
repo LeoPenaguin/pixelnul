@@ -40,11 +40,11 @@ func TestJournalIsArchivedEveryInterval(t *testing.T) {
 		s.now = func() time.Time { return day.AddDate(0, 0, 1) }
 	})
 	e.mr.SetTime(day)
-	if err := e.s.store.Paint(context.Background(), board.Pixel{X: 1, C: 1}, day.UnixMilli(), ""); err != nil {
+	if err := e.main().Paint(context.Background(), board.Pixel{X: 1, C: 1}, day.UnixMilli(), ""); err != nil {
 		t.Fatal(err)
 	}
 	waitFor(t, func() bool {
-		_, err := os.Stat(filepath.Join(dir, "2026-12-05.csv.gz"))
+		_, err := os.Stat(filepath.Join(dir, board.Main, "2026-12-05.csv.gz"))
 		return err == nil
 	})
 }
@@ -61,8 +61,8 @@ func TestJournalArchiveFailureIsLogged(t *testing.T) {
 		s.now = func() time.Time { return day.AddDate(0, 0, 1) }
 	})
 	e.mr.SetTime(day)
-	_ = e.s.store.Paint(context.Background(), board.Pixel{X: 1, C: 1}, day.UnixMilli(), "")
-	waitFor(t, func() bool { return strings.Contains(logs.String(), "journal archive:") })
+	_ = e.main().Paint(context.Background(), board.Pixel{X: 1, C: 1}, day.UnixMilli(), "")
+	waitFor(t, func() bool { return strings.Contains(logs.String(), "archive: journal of main") })
 }
 
 // waitFor fails the test if cond is still false after 2 seconds.

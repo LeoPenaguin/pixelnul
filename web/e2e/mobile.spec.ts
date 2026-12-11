@@ -48,7 +48,7 @@ test('a tap on the board paints the colour picked with a tap', async ({ page }) 
   const said = page.locator('[aria-live]').filter({ hasText: /posé en/ })
   await expect(said).toHaveText(/^Rouge posé en -?\d+, -?\d+$/)
   const [x, y] = ((await said.textContent()) ?? '').split('posé en ').at(-1)?.split(', ') ?? []
-  const info = (await (await page.request.get(`/api/pixels/${x}/${y}`)).json()) as PixelInfo
+  const info = (await (await page.request.get(`/api/boards/main/pixels/${x}/${y}`)).json()) as PixelInfo
   const config = (await (await page.request.get('/api/config')).json()) as { palette: string[][] }
   const [red, green, blue] = [1, 3, 5].map((i) => parseInt(config.palette.flat()[info.c].slice(i, i + 2), 16))
   expect(`rgb(${String(red)}, ${String(green)}, ${String(blue)})`).toBe(rgb) // the server stored that very colour

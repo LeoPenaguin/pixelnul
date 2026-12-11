@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import { unmount } from 'svelte'
-import { config, stubFetch, stubWebSocket } from './test/fakes'
+import { board, config, stubFetch, stubWebSocket } from './test/fakes'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -12,7 +12,8 @@ test('mounts the app in the body', async () => {
   stubFetch({
     '/api/config': () => Response.json(config),
     '/api/me': () => Response.json(null),
-    '/api/': () => new Response(new Uint8Array()),
+    '/api/boards/main/': () => new Response(new Uint8Array()),
+    '/api/boards/main': () => Response.json(board),
   })
   const { default: app } = await import('./main')
   await expect.element(page.getByRole('application', { name: 'Toile de pixels' })).toBeInTheDocument()

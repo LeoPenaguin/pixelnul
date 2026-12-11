@@ -41,10 +41,6 @@ func pathInts(r *http.Request, a, b string) (x, y int, ok bool) {
 	return x, y, err1 == nil && err2 == nil
 }
 
-func redisError(w http.ResponseWriter) {
-	http.Error(w, "redis error", http.StatusInternalServerError)
-}
-
 func writeJSON(w http.ResponseWriter, v any) {
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(v)
@@ -78,7 +74,7 @@ func clientIP(r *http.Request) string {
 	return strings.TrimSpace(hops[len(hops)-1])
 }
 
-// cached keeps an answer that is costly to compute (it reads the whole world) for maxAge.
+// cached keeps an answer that is costly to compute (it reads a whole board) for maxAge.
 type cached struct {
 	maxAge time.Duration
 

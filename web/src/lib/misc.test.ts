@@ -55,7 +55,7 @@ test('the API returns the server JSON and fails on an HTTP error', async () => {
   await expect(fetchConfig()).resolves.toEqual({ x: 1 })
   expect(fetch).toHaveBeenCalledWith('/api/config', undefined)
   await expect(fetchPixelInfo(-3, 4)).resolves.toEqual({ x: 1 })
-  expect(fetch).toHaveBeenLastCalledWith('/api/pixels/-3/4', undefined)
+  expect(fetch).toHaveBeenLastCalledWith('/api/boards/main/pixels/-3/4', undefined)
 
   fetch.mockImplementation(() => Promise.resolve(new Response('', { status: 500 })))
   await expect(fetchConfig()).rejects.toThrow('/api/config : 500')

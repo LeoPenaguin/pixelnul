@@ -1,16 +1,16 @@
-// Package server serves the board over HTTP and WebSocket: routes, quotas, pixel broadcast.
+// Package server serves the boards over HTTP and WebSocket: routes, rights, quotas, pixel broadcast.
 package server
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"sync"
 	"time"
 
 	"github.com/LeoPenaguin/pixelnul/server/internal/account"
-	"github.com/LeoPenaguin/pixelnul/server/internal/board"
+	"github.com/LeoPenaguin/pixelnul/server/internal/space"
 
+	"github.com/redis/go-redis/v9"
 	"golang.org/x/time/rate"
 )
 
@@ -18,13 +18,13 @@ const (
 	maxConnsIP   = 10
 	lookupsBurst = 20               // pixel history lookups in a row per IP
 	lookupsRate  = 10               // per second after that: the front asks at most ~5/s (after a 200 ms pause)
-	statsMaxAge  = 10 * time.Second // the stats scan the whole world: computed at most this often
-	imageMaxAge  = 10 * time.Second // same for the board image
+	statsMaxAge  = 10 * time.Second // the stats scan the whole board: computed at most this often
+	imageMaxAge  = 10 * time.Second // same for the board's image
 	reportsBurst = 3                // reports in a row per IP, then one more per reportEvery
 	reportEvery  = time.Minute
 )
 
-// Options tunes the pixel quota and the sign-in.
+// Options tunes the pixel quota, the sign-in and the journal.
 type Options struct {
 	Burst  int           // pixels that can be painted in a row
 	Refill time.Duration // time to regain one pixel; 0 = unlimited
@@ -32,30 +32,25 @@ type Options struct {
 	// https://pixels.example): the providers call back under it, and https makes cookies Secure.
 	Providers  []*Provider
 	PublicURL  string
-	Admins     map[string]bool // user ids allowed to moderate (fill a rectangle, ban); needs sign-in
-	JournalDir string          // where the paint journal's finished days are archived
+	Admins     map[string]bool // user ids of the site admins: the public board's team
+	JournalDir string          // where the paint journal's finished days are archived, one folder per board
 }
 
 // Server is the state shared by the routes (storage, quotas, connections, broadcast).
 type Server struct {
-	store     *board.Store
+	rdb       redis.UniversalClient
 	accounts  *account.Store
+	spaces    *space.Store
 	providers map[string]*Provider // by name
 	opts      Options
-	quotas    *quotas // per account when sign-in is on, per IP otherwise
+	quotas    *quotas // per board and account when sign-in is on, per board and IP otherwise
 	lookups   *quotas // pixel history requests, per IP
 	// Reports, per IP.
 	reportQuotas *quotas
 	conns        *connLimit
-	hub          *hub
 
-	// ponytail: global lock around painting so Redis order = broadcast order. One Redis round trip
-	// per paint under it: ~20k pixels/s with a local Redis, ~1/RTT with a remote one (1 ms → 1k/s);
-	// beyond that, lock per chunk.
-	paintMu sync.Mutex
-
-	stats *cached // /api/stats
-	image *cached // /api/board.png
+	liveMu sync.Mutex
+	live   map[string]*liveBoard // the boards opened since the start, by id
 
 	flushEvery   time.Duration // batch broadcast interval
 	forgetEvery  time.Duration // quota cleanup interval
@@ -66,7 +61,7 @@ type Server struct {
 }
 
 // New creates a server; Loop must run for pixels to be broadcast.
-func New(store *board.Store, accounts *account.Store, opts *Options) *Server {
+func New(rdb redis.UniversalClient, accounts *account.Store, spaces *space.Store, opts *Options) *Server {
 	settings := *opts
 	settings.Burst = max(settings.Burst, 1)
 	every := rate.Inf
@@ -78,17 +73,16 @@ func New(store *board.Store, accounts *account.Store, opts *Options) *Server {
 		providers[p.Name] = p
 	}
 	return &Server{
-		store:        store,
+		rdb:          rdb,
 		accounts:     accounts,
+		spaces:       spaces,
 		providers:    providers,
 		opts:         settings,
 		quotas:       newQuotas(settings.Burst, every),
 		lookups:      newQuotas(lookupsBurst, lookupsRate),
 		reportQuotas: newQuotas(reportsBurst, rate.Every(reportEvery)),
 		conns:        newConnLimit(maxConnsIP),
-		hub:          newHub(),
-		stats:        &cached{maxAge: statsMaxAge},
-		image:        &cached{maxAge: imageMaxAge},
+		live:         map[string]*liveBoard{},
 		flushEvery:   100 * time.Millisecond,
 		forgetEvery:  time.Minute,
 		archiveEvery: time.Hour,
@@ -102,31 +96,54 @@ func New(store *board.Store, accounts *account.Store, opts *Options) *Server {
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/config", s.config)
-	mux.HandleFunc("GET /api/chunks/{cx}/{cy}", s.chunkRoute(s.store.Chunk))
-	mux.HandleFunc("GET /api/heat/{cx}/{cy}", s.chunkRoute(s.store.Heat))
-	mux.HandleFunc("GET /api/stats", s.statsRoute)
-	mux.HandleFunc("GET /api/board.png", s.boardImage)
-	mux.HandleFunc("GET /api/pixels/{x}/{y}", s.pixelInfo)
-	mux.HandleFunc("GET /ws", s.ws)
 	mux.HandleFunc("GET /api/me", s.me)
+	mux.HandleFunc("GET /api/board.png", s.mainImage) // the link previews of the home page point here
+	mux.HandleFunc("GET /ws", s.ws)                   // the public board
+	mux.HandleFunc("GET /ws/{id}", s.ws)
+	s.boardRoutes(mux)
 	if s.auth() {
-		mux.HandleFunc("GET /api/auth/{provider}/login", s.login)
-		mux.HandleFunc("GET /api/auth/{provider}/callback", s.callback)
-		mux.HandleFunc("POST /api/auth/logout", jsonOnly(s.logout))
-		mux.HandleFunc("POST /api/me/pseudo", jsonOnly(s.setPseudo))
-		mux.HandleFunc("DELETE /api/me", jsonOnly(s.deleteMe))
-		mux.HandleFunc("POST /api/reports", jsonOnly(s.report)) // read by admins only: needs sign-in
-		mux.HandleFunc("POST /api/admin/fill", jsonOnly(s.adminOnly(s.fill)))
-		mux.HandleFunc("POST /api/admin/ban", jsonOnly(s.adminOnly(s.ban)))
-		mux.HandleFunc("GET /api/admin/reports", s.adminOnly(s.reports))
-		mux.HandleFunc("DELETE /api/admin/reports/{id}", jsonOnly(s.adminOnly(s.dismissReport)))
+		s.accountRoutes(mux)
+		s.adminRoutes(mux)
 	}
 	return mux
 }
 
+// boardRoutes are a board's routes for whoever may see it.
+func (s *Server) boardRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/boards/{id}", s.onBoard(s.boardInfo))
+	mux.HandleFunc("GET /api/boards/{id}/chunks/{cx}/{cy}", s.onBoard(s.chunk))
+	mux.HandleFunc("GET /api/boards/{id}/heat/{cx}/{cy}", s.onBoard(s.heat))
+	mux.HandleFunc("GET /api/boards/{id}/stats", s.onBoard(s.statsRoute))
+	mux.HandleFunc("GET /api/boards/{id}/image.png", s.onBoard(s.boardImage))
+	mux.HandleFunc("GET /api/boards/{id}/pixels/{x}/{y}", s.onBoard(s.pixelInfo))
+}
+
+// accountRoutes are the sign-in and the account's own routes.
+func (s *Server) accountRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/auth/{provider}/login", s.login)
+	mux.HandleFunc("GET /api/auth/{provider}/callback", s.callback)
+	mux.HandleFunc("POST /api/auth/logout", jsonOnly(s.logout))
+	mux.HandleFunc("DELETE /api/me", jsonOnly(s.deleteMe))
+	mux.HandleFunc("POST /api/me/pseudo", jsonOnly(s.setPseudo))
+	mux.HandleFunc("POST /api/boards/{id}/reports", jsonOnly(s.onBoard(s.report))) // read by the team only: needs sign-in
+}
+
+// adminRoutes are the board's team's routes: moderation, and for its owners its people and settings.
+func (s *Server) adminRoutes(mux *http.ServeMux) {
+	admin := func(h boardHandler) http.HandlerFunc { return s.onBoard(teamOnly(h, false)) }
+	own := func(h boardHandler) http.HandlerFunc { return s.onBoard(teamOnly(h, true)) }
+	mux.HandleFunc("POST /api/boards/{id}/fill", jsonOnly(admin(s.fill)))
+	mux.HandleFunc("POST /api/boards/{id}/ban", jsonOnly(admin(s.ban)))
+	mux.HandleFunc("GET /api/boards/{id}/reports", admin(s.reports))
+	mux.HandleFunc("DELETE /api/boards/{id}/reports/{report}", jsonOnly(admin(s.dismissReport)))
+	mux.HandleFunc("GET /api/boards/{id}/people", own(s.people))
+	mux.HandleFunc("POST /api/boards/{id}/people", jsonOnly(own(s.setRole)))
+	mux.HandleFunc("PATCH /api/boards/{id}", jsonOnly(own(s.setAccess)))
+}
+
 // Loop broadcasts batches and cleans up quotas until ctx is cancelled.
 func (s *Server) Loop(ctx context.Context) {
-	go s.archiveLoop(ctx) // writing a day's archive can take a while: not in the way of the broadcast
+	go s.archiveLoop(ctx) // writing archives can take a while: not in the way of the broadcast
 	flush := time.NewTicker(s.flushEvery)
 	forget := time.NewTicker(s.forgetEvery)
 	defer flush.Stop()
@@ -134,7 +151,9 @@ func (s *Server) Loop(ctx context.Context) {
 	for {
 		select {
 		case <-flush.C:
-			s.hub.flush()
+			for _, live := range s.liveBoards() {
+				live.hub.flush()
+			}
 		case <-forget.C:
 			s.quotas.forgetFull()
 			s.lookups.forgetFull()
@@ -145,45 +164,10 @@ func (s *Server) Loop(ctx context.Context) {
 	}
 }
 
-// archiveLoop moves the paint journal's finished days from Redis to files, every archiveEvery.
-func (s *Server) archiveLoop(ctx context.Context) {
-	t := time.NewTicker(s.archiveEvery)
-	defer t.Stop()
-	for {
-		select {
-		case <-t.C:
-			if err := s.store.ArchiveJournal(ctx, s.opts.JournalDir, s.now().UnixMilli()); err != nil {
-				log.Println("journal archive:", err)
-			}
-		case <-ctx.Done():
-			return
-		}
-	}
-}
-
 // sendQuota tells a client how many pixels its quota holds.
 func (s *Server) sendQuota(q *rate.Limiter, reply chan []byte) {
 	if s.opts.Refill > 0 {
 		trySend(reply, mustJSON(map[string]any{"t": "q", "n": q.Tokens()}))
-	}
-}
-
-// place paints a pixel for a user ("" if anonymous) if its quota (counted under `key`) allows
-// it, and returns the remaining quota.
-func (s *Server) place(ctx context.Context, key, user string, pixel board.Pixel, reply chan []byte) {
-	if user != "" && !s.accounts.CanPaint(ctx, user) { // banned or deleted since the connection opened
-		return
-	}
-	q := s.quotas.get(key)
-	ok := q.Allow()
-	s.sendQuota(q, reply)
-	if !ok {
-		return
-	}
-	s.paintMu.Lock()
-	defer s.paintMu.Unlock()
-	if err := s.store.Paint(ctx, pixel, s.now().UnixMilli(), user); err == nil {
-		s.hub.queue(pixel)
 	}
 }
 

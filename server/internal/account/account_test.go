@@ -219,6 +219,22 @@ func TestPseudos(t *testing.T) {
 	}
 }
 
+func TestUserByPseudo(t *testing.T) {
+	store, mini := newTestStore(t)
+	tok, u := signIn(t, store, "a")
+	_ = store.SetPseudo(ctx, tok, "Léo", epoch)
+	if id, err := store.UserByPseudo(ctx, "LEO"); err != nil || id != u.ID {
+		t.Errorf("by a look-alike = %q, %v", id, err)
+	}
+	if _, err := store.UserByPseudo(ctx, "Personne"); !errors.Is(err, ErrNoPseudo) {
+		t.Errorf("unknown = %v", err)
+	}
+	mini.Close()
+	if _, err := store.UserByPseudo(ctx, "Léo"); err == nil || errors.Is(err, ErrNoPseudo) {
+		t.Errorf("Redis down = %v", err)
+	}
+}
+
 func TestSetBanned(t *testing.T) {
 	store, _ := newTestStore(t)
 	tok, user := signIn(t, store, "a")
@@ -226,13 +242,13 @@ func TestSetBanned(t *testing.T) {
 	if err := store.SetBanned(ctx, "MINOU", true); err != nil {
 		t.Fatal(err)
 	}
-	if b, _, _ := store.SessionUser(ctx, tok); !b.Banned || store.CanPaint(ctx, user.ID) {
+	if b, _, _ := store.SessionUser(ctx, tok); !b.Banned || allowed(store, user.ID) {
 		t.Error("the owner of the pseudo, any case, must be banned")
 	}
 	if err := store.SetBanned(ctx, "Minou", false); err != nil {
 		t.Fatal(err)
 	}
-	if b, _, _ := store.SessionUser(ctx, tok); b.Banned || !store.CanPaint(ctx, user.ID) {
+	if b, _, _ := store.SessionUser(ctx, tok); b.Banned || !allowed(store, user.ID) {
 		t.Error("the ban must be lifted")
 	}
 	if err := store.SetBanned(ctx, "personne", true); !errors.Is(err, ErrNoPseudo) {
@@ -262,23 +278,40 @@ func TestBanOutlivesTheAccount(t *testing.T) {
 	}
 }
 
-func TestCanPaint(t *testing.T) {
+func allowed(store *Store, id string) bool {
+	_, ok := store.Allowed(ctx, id)
+	return ok
+}
+
+func TestAllowed(t *testing.T) {
 	store, mini := newTestStore(t)
 	tok, user := signIn(t, store, "a")
-	if store.CanPaint(ctx, user.ID) {
-		t.Error("without a pseudo, no painting")
+	if pseudo, ok := store.Allowed(ctx, user.ID); !ok || pseudo != "" {
+		t.Errorf("without a pseudo: %q, %v; want allowed, no pseudo", pseudo, ok)
 	}
 	_ = store.SetPseudo(ctx, tok, "Minou", epoch)
-	if !store.CanPaint(ctx, user.ID) {
-		t.Error("with a pseudo, painting is allowed")
+	if pseudo, ok := store.Allowed(ctx, user.ID); !ok || pseudo != "Minou" {
+		t.Errorf("with a pseudo: %q, %v", pseudo, ok)
 	}
 	_ = store.Delete(ctx, tok)
-	if store.CanPaint(ctx, user.ID) {
+	if allowed(store, user.ID) {
 		t.Error("a deleted account must stop painting at once")
 	}
 	mini.Close()
-	if store.CanPaint(ctx, "x") {
+	if allowed(store, "x") {
 		t.Error("Redis down: no painting")
+	}
+}
+
+func TestCheckPseudo(t *testing.T) {
+	if key, err := CheckPseudo("Léo"); err != nil || key != "leo" {
+		t.Errorf("Léo = %q, %v", key, err)
+	}
+	if _, err := CheckPseudo("a"); !errors.Is(err, ErrPseudoInvalid) {
+		t.Errorf("too short: %v", err)
+	}
+	if _, err := CheckPseudo("Modérateur"); !errors.Is(err, ErrPseudoTaken) {
+		t.Errorf("reserved: %v", err)
 	}
 }
 

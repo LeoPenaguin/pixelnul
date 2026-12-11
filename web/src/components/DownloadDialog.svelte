@@ -4,7 +4,7 @@
   import { IMAGE_SCALES, imageSize } from '../lib/download'
   import Modal from './shared/Modal.svelte'
   import PixelCat from './shared/PixelCat.svelte'
-  import Segmented from './shared/Segmented.svelte'
+  import RadioList from './shared/RadioList.svelte'
   import { Button } from './ui/button'
 
   type Props = { width: number; height: number; ondownload: (scale: number) => Promise<void> }
@@ -34,7 +34,7 @@
 <Modal bind:this={modal} title="Télécharger l'image">
   <p>La toile actuelle, en PNG.</p>
   <p id={`${id}-size`} class="mb-2">Taille</p>
-  <Segmented
+  <RadioList
     label={`${id}-size`}
     options={IMAGE_SCALES.map((option) => ({
       value: option,
