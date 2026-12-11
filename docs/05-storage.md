@@ -33,7 +33,6 @@ Every change in order, to replay the board (time-lapses), and nothing about who 
 
 ## 5.4 Statistics
 
-- `stats:hourly` (hash): paints per Unix hour (`{hour}` = count), from the moment it was introduced.
 - `visitors:{day}` (HyperLogLog): estimated visitors of the UTC day, kept for every day.
 
 ## 5.5 Accounts and sessions

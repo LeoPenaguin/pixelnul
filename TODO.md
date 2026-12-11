@@ -26,7 +26,6 @@ The ones that matter first:
 - **Private toiles are centred like the public one**: a small toile costs ~4 MB of Redis instead of ~0.5
   (`ponytail:` in `board/pixel.go`). Store them from 0, 0 if memory becomes a concern.
 - **Admin fill**: capped at 65,536 pixels, sent as one batch to every client.
-- **`stats:hourly`** keeps one field per hour forever (a few hundred KB a year).
 - **Palette**: append only, never reorder (`PaletteRows`).
 - **E2E logs**: a Vite `ws proxy socket error: ECONNRESET` showed up once in nine runs, at teardown; tests still
   passed. Look closer if it becomes frequent.

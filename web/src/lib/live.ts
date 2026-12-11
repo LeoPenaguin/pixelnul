@@ -19,6 +19,7 @@ export const wsUrl = ({ protocol, host }: { protocol: string; host: string }) =>
 export class Live {
   private ws?: WebSocket
   private stopped = false
+  private retry?: ReturnType<typeof setTimeout> // the next attempt after a drop
 
   constructor(private handlers: LiveHandlers) {}
 
@@ -41,13 +42,14 @@ export class Live {
     }
     ws.onclose = () => {
       if (this.stopped) return
-      this.handlers.onClose()
-      setTimeout(
+      // Before the handler: it may close or reconnect, which cancels this attempt.
+      this.retry = setTimeout(
         () => {
           this.connect()
         },
         RECONNECT_MS * (1 + Math.random()),
       )
+      this.handlers.onClose()
     }
   }
 
@@ -61,6 +63,7 @@ export class Live {
   /** Opens a new connection without signalling a disconnection: the server reads the account
    *  when a connection opens, so this follows a sign-in, a pseudo or a sign-out. */
   reconnect() {
+    clearTimeout(this.retry)
     const old = this.ws
     if (old) {
       old.onclose = null
@@ -71,6 +74,7 @@ export class Live {
 
   close() {
     this.stopped = true
+    clearTimeout(this.retry)
     this.ws?.close()
   }
 }

@@ -33,7 +33,7 @@ A pseudo has 3 to 20 characters: Latin letters with French accents (no look-alik
 `/ws` for the public toile, `/ws/{id}` for a toile by id (404, 401 or 403 as above):
 
 - The client sends `{"x","y","c"}`.
-- With sign-in on, the account is read when the connection opens (the front reconnects after signing in or out). A pixel goes only if, at that moment, the user may place on the toile (rights read again on every pixel), has a pseudo; the quota is sent right away.
+- With sign-in on, the account is read when the connection opens (the front reconnects after signing in or out). A pixel goes only if, at that moment, the user may place on the toile (rights read again on every pixel), has a pseudo; the quota is sent right away, also for a refused pixel (the front already counted it).
 - The server sends `{"t":"q","n"}` (remaining quota) when the connection opens, if the client may paint, and after each pixel; it broadcasts every 100 ms a batch `{"t":"b","p":[x,y,c, x,y,c, …]}` of every pixel painted meanwhile on that toile.
 - Messages over 512 bytes are compressed (permessage-deflate) when the browser supports it.
 
@@ -55,4 +55,6 @@ Its owners only (on the public toile: `ADMIN_IDS`), otherwise 403.
 
 - `GET /api/boards/{id}/people` lists the people with a role there, by pseudo: `[{pseudo, role}]`.
 - `POST /api/boards/{id}/people` `{"pseudo","role"}` gives the owner of a pseudo a role there: `admin` (administrateur: moderates), `player` (joueur), `viewer` (spectateur), or `""` to take it back (400 any other role, 404 unknown pseudo). A ban goes through `/ban`.
-- `PATCH /api/boards/{id}` `{"see","place"}` saves who sees the toile (`everyone`, `signedin`, `invited`) and who places pixels (`signedin`, `invited`, `team`); 400 otherwise. It applies at once, even to connections already open.
+- `PATCH /api/boards/{id}` `{"see","place"}` saves who sees the toile (`everyone`, `signedin`, `invited`) and who places pixels (`signedin`, `invited`, `team`); 400 otherwise. It applies at once.
+
+After a role or an access change, the server closes the toile's live connections: who sees it is only checked when one opens. The front reconnects on its own and reads the toile again, so new rights show at once, and a toile it may no longer see shows the refusal screen.

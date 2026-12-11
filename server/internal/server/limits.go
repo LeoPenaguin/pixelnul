@@ -24,6 +24,21 @@ func newQuotas(burst int, every rate.Limit) *quotas {
 func (q *quotas) get(key string) *rate.Limiter {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	return q.bucket(key)
+}
+
+// take spends a token of key's bucket, if there is one left. Under the lock forgetFull takes: a bucket full when
+// fetched cannot be dropped before its token is spent, which would give it back.
+func (q *quotas) take(key string) (*rate.Limiter, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	l := q.bucket(key)
+	ok := l.Allow()
+	return l, ok
+}
+
+// bucket is key's bucket, made full on first use; the caller holds mu.
+func (q *quotas) bucket(key string) *rate.Limiter {
 	l := q.m[key]
 	if l == nil {
 		l = rate.NewLimiter(q.every, q.burst)

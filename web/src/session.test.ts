@@ -138,6 +138,24 @@ test('signed out of a board only its people see: refused, and no longer connecte
   expect(document.querySelector<HTMLElement>('canvas.world')?.hidden).toBe(true)
 })
 
+test('a connection closed on a board turned private: refused, and no longer connected', async () => {
+  await start()
+  const sockets = FakeWebSocket.instances.length
+  boardStatus = 403 // the owner made it private: the server closed the connections
+  FakeWebSocket.last.close()
+  await expect.element(page.getByRole('heading', { name: 'Accès refusé' })).toBeVisible()
+  await new Promise((resolve) => setTimeout(resolve, 2100)) // past the reconnection delay
+  expect(FakeWebSocket.instances).toHaveLength(sockets) // no new attempt
+})
+
+test('a connection closed after the rights changed: the new ones apply', async () => {
+  await start()
+  board.access = { ...board.access, place: false }
+  FakeWebSocket.last.close()
+  await page.getByRole('application').click()
+  await expect.element(page.getByText('Tu ne peux pas poser de pixels sur cette toile')).toBeInTheDocument()
+})
+
 test('its owner saves who sees it and gives roles', async () => {
   board.access = { see: true, place: true, admin: true, own: true }
   await start()

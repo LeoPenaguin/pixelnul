@@ -114,10 +114,10 @@ func TestHeat(t *testing.T) {
 func TestStats(t *testing.T) {
 	store, mini := newTestStore(t)
 	ctx := context.Background()
-	const now = 100*hourMs + 5
+	const now = 100*dayMs + 5
 
 	stats, err := store.Stats(ctx, now)
-	if err != nil || stats.Placed != 0 || stats.Painted != 0 || stats.Hottest != nil || stats.Colors[0] != 640*360 || len(stats.Hours) != 24 {
+	if err != nil || stats.Placed != 0 || stats.Painted != 0 || stats.Hottest != nil || stats.Colors[0] != 640*360 {
 		t.Fatalf("empty world: %+v, %v", stats, err)
 	}
 
@@ -131,8 +131,8 @@ func TestStats(t *testing.T) {
 	paint(5, 5, 4, now)  // same pixel: 2 changes, colour 4 now
 	paint(-5, 1, 4, now) // tie candidates with 2 changes: (-5, 1) is above (5, 5)
 	paint(-5, 1, 4, now)
-	paint(9, 1, 2, now-2*hourMs) // 2 hours ago, tied with (-5, 1) on the same row but further right
-	paint(9, 1, 2, now-2*hourMs)
+	paint(9, 1, 2, now) // tied with (-5, 1) on the same row but further right
+	paint(9, 1, 2, now)
 	// Left by a former, larger world in a border chunk: outside the current one, ignored.
 	id, off := Locate(-400, 0)
 	_ = mini.Set(key("count:"+id), strings.Repeat("\x00\x00\x00\x32", int(off)+1))
@@ -150,9 +150,6 @@ func TestStats(t *testing.T) {
 	}
 	if stats.Colors[4] != 2 || stats.Colors[2] != 1 || stats.Colors[3] != 0 || stats.Colors[0] != 640*360-3 {
 		t.Errorf("colors = %v", stats.Colors[:5])
-	}
-	if stats.Hours[23] != 4 || stats.Hours[21] != 2 || stats.Hours[22] != 0 {
-		t.Errorf("hours = %v", stats.Hours)
 	}
 
 	for _, v := range []struct {

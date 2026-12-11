@@ -66,7 +66,7 @@ async function fetchOk(url: string, init?: RequestInit) {
 const getJSON = async <T>(url: string) => (await fetchOk(url)).json() as Promise<T>
 
 /** World statistics, recomputed by the server at most every 10 s. colors[c] = pixels of colour c on the
- *  board (0 = white, never painted included); hours = paints per hour over the last 24 h, oldest first. */
+ *  board (0 = white, never painted included). */
 export type Stats = {
   placed: number
   painted: number
@@ -95,9 +95,12 @@ export const fetchPixelInfo = (x: number, y: number) =>
 /** Signed-in user, or null. */
 export const fetchMe = () => getJSON<User | null>('/api/me')
 
-// JSON body: not a "simple" request, so another site cannot send it with our cookie.
+// JSON body: not a "simple" request, so another site cannot send it with our cookie. Offline, an error answer (status
+// 0): every caller then gives its « later » refusal instead of hanging.
 const postJSON = (url: string, body: unknown, method = 'POST') =>
-  fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() =>
+    Response.error(),
+  )
 
 /** The refusal for a failure that is not the user's: the server is down, or answered something unexpected. */
 export const LATER = 'Impossible pour le moment'

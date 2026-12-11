@@ -65,11 +65,12 @@ func (s *Server) setRole(w http.ResponseWriter, r *http.Request, visit *boardVis
 		storeError(w)
 		return
 	}
+	visit.live.hub.endAll()
 	w.WriteHeader(http.StatusNoContent)
 }
 
 // setAccess saves who may see the board and who may place pixels on it: {"see", "place"}. Read again on every
-// request and every pixel: it applies at once, even to connections already open.
+// request and every pixel; open connections are closed, so that who sees it is checked again.
 func (s *Server) setAccess(w http.ResponseWriter, r *http.Request, visit *boardVisit) {
 	var body struct{ See, Place string }
 	if !readJSON(w, r, 1024, &body) {
@@ -84,5 +85,6 @@ func (s *Server) setAccess(w http.ResponseWriter, r *http.Request, visit *boardV
 		storeError(w)
 		return
 	}
+	visit.live.hub.endAll()
 	w.WriteHeader(http.StatusNoContent)
 }

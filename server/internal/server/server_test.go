@@ -248,7 +248,7 @@ func TestStatsRoute(t *testing.T) {
 		_ = json.Unmarshal(w.Body.Bytes(), &st)
 		return w.Code, st
 	}
-	c := visit.live.hub.subscribe("1.2.3.4") // one connected client
+	c := visit.live.hub.subscribe("1.2.3.4", func() {}) // one connected client
 	defer visit.live.hub.unsubscribe(c)
 
 	if code, st := stats(); code != 200 || st.Placed != 0 || st.Online != 1 || st.Pixels != 640*360 {

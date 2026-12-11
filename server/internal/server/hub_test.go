@@ -10,7 +10,7 @@ import (
 
 func TestHubFlush(t *testing.T) {
 	broadcast := newHub()
-	byIP, byUser := broadcast.subscribe("1.2.3.4"), broadcast.subscribe("u:1")
+	byIP, byUser := broadcast.subscribe("1.2.3.4", func() {}), broadcast.subscribe("u:1", func() {})
 
 	broadcast.flush()
 	if len(byIP) != 0 {
@@ -52,9 +52,9 @@ func TestTrySendDropsWhenFull(t *testing.T) {
 
 func TestOnlineCountsVisitorsNotTabs(t *testing.T) {
 	h := newHub()
-	h.subscribe("u:1")
-	h.subscribe("u:1") // a second tab of the same account
-	h.subscribe("1.2.3.4")
+	h.subscribe("u:1", func() {})
+	h.subscribe("u:1", func() {}) // a second tab of the same account
+	h.subscribe("1.2.3.4", func() {})
 	if n := h.online(); n != 2 {
 		t.Errorf("online = %d; want 2", n)
 	}
