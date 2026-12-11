@@ -6,9 +6,8 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// quotas is a token bucket per key (an account, or an IP without sign-in): `burst` pixels in a
-// row, then one more every `refill` (refill = 0: unlimited). Buckets outlive disconnection,
-// otherwise reconnecting would refill them.
+// quotas is a token bucket per key (an account or an IP): `burst` in a row, then `every` per second.
+// Buckets outlive disconnection, otherwise reconnecting would refill them.
 type quotas struct {
 	burst int
 	every rate.Limit
@@ -21,30 +20,17 @@ func newQuotas(burst int, every rate.Limit) *quotas {
 	return &quotas{burst: burst, every: every, m: map[string]*rate.Limiter{}}
 }
 
-func (q *quotas) get(key string) *rate.Limiter {
+// allow spends a token of key's bucket, made full on first use, if there is one left. Under the lock forgetFull
+// takes: a bucket full when fetched cannot be dropped before its token is spent, which would give it back.
+func (q *quotas) allow(key string) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	return q.bucket(key)
-}
-
-// take spends a token of key's bucket, if there is one left. Under the lock forgetFull takes: a bucket full when
-// fetched cannot be dropped before its token is spent, which would give it back.
-func (q *quotas) take(key string) (*rate.Limiter, bool) {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	l := q.bucket(key)
-	ok := l.Allow()
-	return l, ok
-}
-
-// bucket is key's bucket, made full on first use; the caller holds mu.
-func (q *quotas) bucket(key string) *rate.Limiter {
 	l := q.m[key]
 	if l == nil {
 		l = rate.NewLimiter(q.every, q.burst)
 		q.m[key] = l
 	}
-	return l
+	return l.Allow()
 }
 
 // forgetFull drops full buckets so the map does not grow forever. A full bucket is the same as a

@@ -11,7 +11,7 @@ import (
 
 // Read-only routes: a board, its pixels and its statistics, for whoever may see it.
 
-// config is what is the same on every board: chunks, palette, quota, sign-in.
+// config is what is the same on every board: chunks, palette, sign-in.
 func (s *Server) config(w http.ResponseWriter, _ *http.Request) {
 	names := make([]string, len(s.opts.Providers)) // in the configured order: the front shows them so
 	for i, p := range s.opts.Providers {
@@ -20,7 +20,6 @@ func (s *Server) config(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, map[string]any{
 		"chunkSize": board.ChunkSize,
 		"palette":   board.PaletteRows,
-		"quota":     map[string]any{"burst": s.opts.Burst, "refillMs": s.opts.Refill.Milliseconds()},
 		"auth":      names,
 	})
 }
@@ -125,7 +124,7 @@ func (s *Server) statsRoute(w http.ResponseWriter, r *http.Request, visit *board
 // pixelInfo returns the colour, change count, time of the last change (null if never changed) and
 // pseudo of the last painter on this board.
 func (s *Server) pixelInfo(w http.ResponseWriter, r *http.Request, visit *boardVisit) {
-	if _, ok := s.lookups.take(clientIP(r)); !ok {
+	if !s.lookups.allow(clientIP(r)) {
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return
 	}

@@ -4,7 +4,6 @@ import { render } from 'vitest-browser-svelte'
 import { config } from '../../test/fakes'
 import '../../app.css' // the dialog overlay needs its size to be clicked
 import Palette from './Palette.svelte'
-import Quota from './Quota.svelte'
 import TemplateBar from './TemplateBar.svelte'
 import Toolbar from './Toolbar.svelte'
 
@@ -44,49 +43,11 @@ describe('Palette', () => {
   })
 })
 
-describe('Quota', () => {
-  test('available pixels and refill, read by screen readers', async () => {
-    const rules = { burst: 3, refillMs: 1000 }
-    const screen = await render(Quota, { rules, snapshot: { n: 3, at: 0 }, now: 0 })
-    await expect.element(screen.getByText('3 pixels disponibles sur 3')).toBeInTheDocument()
-    await screen.rerender({ snapshot: { n: 0.5, at: 0 } })
-    await expect.element(screen.getByText('0 pixel disponible sur 3, prochain dans 1 secondes')).toBeInTheDocument()
-  })
-
-  test('fills one block per available pixel and the next one by its refill', async () => {
-    const screen = await render(Quota, { rules: { burst: 3, refillMs: 1000 }, snapshot: { n: 1.5, at: 0 }, now: 0 })
-    const fills = [...screen.container.querySelectorAll<HTMLElement>('.fill')].map((fill) => fill.style.height)
-    expect(fills).toEqual(['100%', '50%', '0%'])
-    await expect.element(screen.getByText('1', { exact: true })).toBeVisible()
-  })
-
-  test('shows empty blocks and no count until the server tells it', async () => {
-    const screen = await render(Quota, { rules: { burst: 3, refillMs: 1000 }, snapshot: null, now: 0 })
-    const fills = [...screen.container.querySelectorAll<HTMLElement>('.fill')].map((fill) => fill.style.height)
-    expect(fills).toEqual(['0%', '0%', '0%'])
-    expect(screen.container.querySelector('.num')?.textContent).toBe('')
-    expect(screen.container.querySelector('.quota')?.classList.contains('empty')).toBe(false) // not « 0 », unknown
-  })
-
-  test('animates a refill, not a painted pixel', async () => {
-    const screen = await render(Quota, { rules: { burst: 3, refillMs: 1000 }, snapshot: { n: 1.5, at: 0 }, now: 0 })
-    const fill = () => screen.container.querySelectorAll('.fill')[1]
-    expect(fill()).not.toHaveClass('rising')
-    await screen.rerender({ now: 250 }) // refilling
-    expect(fill()).toHaveClass('rising')
-    await screen.rerender({ snapshot: { n: 0.75, at: 250 } }) // a pixel painted
-    expect(fill()).not.toHaveClass('rising')
-  })
-})
-
 describe('Toolbar', () => {
   const props = {
     rows: config.palette,
     color: 1,
     open: false,
-    quota: { burst: 2, refillMs: 1000 },
-    snapshot: { n: 2, at: 0 },
-    now: 0,
     template: false,
     ontemplate: vi.fn(),
   }
@@ -113,8 +74,6 @@ describe('Toolbar', () => {
     ;(document.activeElement as HTMLElement).blur()
     screen.component.close() // focus elsewhere: left alone
     await expect.element(button).not.toHaveFocus()
-
-    await expect.element(screen.getByText('2 pixels disponibles sur 2')).toBeInTheDocument()
   })
 
   test('a click on a colour picks it and closes the palette, focus back on the button', async () => {
@@ -171,12 +130,6 @@ describe('Toolbar', () => {
     await expect.element(eye).toHaveAccessibleDescription('Afficher le modèle (M)')
     await screen.rerender({ template: true })
     await expect.element(eye).toBeDisabled() // the bar is open: editing shows it
-  })
-
-  test('without a limit, no gauge', async () => {
-    const screen = await render(Toolbar, { ...props, quota: null })
-    await expect.element(screen.getByRole('button', { name: /^Couleurs/ })).toBeVisible()
-    await expect.element(screen.getByText(/disponible/)).not.toBeInTheDocument()
   })
 })
 

@@ -10,7 +10,7 @@ Every toile route takes its id: `main` is the public toile. A toile that does no
 
 | Route | Returns |
 | --- | --- |
-| `GET /api/config` | the palette, quota and sign-in providers (`auth`, e.g. `["google", "discord", "github"]`, empty when off) |
+| `GET /api/config` | the palette and sign-in providers (`auth`, e.g. `["google", "discord", "github"]`, empty when off) |
 | `GET /api/boards/{id}` | the toile `{id, title, description, size, see, place, created, width, height}`, with what the user may do there `access: {see, place, admin, own}` |
 | `GET /api/boards/{id}/chunks/{cx}/{cy}` | the raw chunk bytes (gzipped when the client accepts it) |
 | `GET /api/boards/{id}/pixels/{x}/{y}` | `{x, y, c, changes, lastChange, by}` (`by` = pseudo of the last painter, or null) |
@@ -33,8 +33,8 @@ A pseudo has 3 to 20 characters: Latin letters with French accents (no look-alik
 `/ws` for the public toile, `/ws/{id}` for a toile by id (404, 401 or 403 as above):
 
 - The client sends `{"x","y","c"}`.
-- With sign-in on, the account is read when the connection opens (the front reconnects after signing in or out). A pixel goes only if, at that moment, the user may place on the toile (rights read again on every pixel), has a pseudo; the quota is sent right away, also for a refused pixel (the front already counted it).
-- The server sends `{"t":"q","n"}` (remaining quota) when the connection opens, if the client may paint, and after each pixel; it broadcasts every 100 ms a batch `{"t":"b","p":[x,y,c, x,y,c, …]}` of every pixel painted meanwhile on that toile.
+- With sign-in on, the account is read when the connection opens (the front reconnects after signing in or out). A pixel goes only if, at that moment, the user may place on the toile (rights read again on every pixel), has a pseudo.
+- Past a pixel ceiling (see [7. Protections](07-protections.md)) the server closes the connection (code 1008, the pixel is not painted); the front reconnects and reloads the board. It broadcasts every 100 ms a batch `{"t":"b","p":[x,y,c, x,y,c, …]}` of every pixel painted meanwhile on that toile.
 - Messages over 512 bytes are compressed (permessage-deflate) when the browser supports it.
 
 ## 6.4 Reports

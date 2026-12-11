@@ -13,11 +13,10 @@ import (
 	"golang.org/x/time/rate"
 )
 
-// Protocol, on /ws/{id} (/ws: the public board): the client sends {"x","y","c"}; the server answers
-// {"t":"q","n"} (remaining quota) and broadcasts the board's {"t":"b","p":[…]} batches. With sign-in on,
-// only a signed-in user with a pseudo, allowed to place pixels on the board, can paint, and its quota
-// (sent on connection) follows the account across tabs and devices; the user is read at connection (the
-// front reconnects after signing in or out), their rights on every paint.
+// Protocol, on /ws/{id} (/ws: the public board): the client sends {"x","y","c"}; the server broadcasts the
+// board's {"t":"b","p":[…]} batches. With sign-in on, only a signed-in user with a pseudo, allowed to place
+// pixels on the board, can paint; the user is read at connection (the front reconnects after signing in or
+// out), their rights on every paint. Painting faster than a human can (see pixelCeilings) closes the connection.
 func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	live, ok := s.wsBoard(w, r)
 	if !ok {
@@ -48,10 +47,6 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	send := live.hub.subscribe(visitor, cancel)
 	defer live.hub.unsubscribe(send)
 	go s.writeLoop(ctx, conn, send)
-	quota := live.store.ID() + "|" + visitor
-	if s.mayPlace(ctx, live.store.ID(), user) {
-		s.sendQuota(s.quotas.get(quota), send)
-	}
 
 	flood := rate.NewLimiter(10, 20) // messages per second: beyond that, the connection is closed
 	for {
@@ -63,8 +58,10 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 			_ = conn.Close(websocket.StatusPolicyViolation, "rate limit")
 			return
 		}
-		if p, ok := live.store.Size().ParsePixel(data); ok {
-			s.place(ctx, live, quota, user, p, send)
+		p, ok := live.store.Size().ParsePixel(data)
+		if ok && !s.place(ctx, live, visitor, user, p) {
+			_ = conn.Close(websocket.StatusPolicyViolation, "too many pixels")
+			return
 		}
 	}
 }
@@ -97,7 +94,7 @@ func (s *Server) wsBoard(w http.ResponseWriter, r *http.Request) (*liveBoard, bo
 	return s.liveBoard(&target), true
 }
 
-// visitor is who a connection counts as (quota, online, daily visitors): the account if signed in, the IP
+// visitor is who a connection counts as (pixel ceilings, online, daily visitors): the account if signed in, the IP
 // otherwise; user is the account id ("" if anonymous).
 func (s *Server) visitor(r *http.Request, ip string) (visitor, user string) {
 	u, ok := s.user(r)
@@ -107,23 +104,22 @@ func (s *Server) visitor(r *http.Request, ip string) (visitor, user string) {
 	return "u:" + u.ID, u.ID
 }
 
-// place paints a pixel for a user ("" if anonymous) if they may place pixels on the board and their quota
-// (counted under `key`) allows it, and returns the remaining quota, also when refused: the front counted the pixel.
-func (s *Server) place(ctx context.Context, live *liveBoard, key, user string, pixel board.Pixel, reply chan []byte) {
+// place paints a pixel for a user ("" if anonymous) if they may place pixels on the board. False when the
+// visitor went past a pixel ceiling: a bot, whose connection is closed. Its pixel is not painted, and the
+// front, reconnecting, reloads the board over the pixels it showed.
+func (s *Server) place(ctx context.Context, live *liveBoard, visitor, user string, pixel board.Pixel) bool {
 	if !s.mayPlace(ctx, live.store.ID(), user) {
-		s.sendQuota(s.quotas.get(key), reply)
-		return
+		return true
 	}
-	q, ok := s.quotas.take(key)
-	s.sendQuota(q, reply)
-	if !ok {
-		return
+	if !s.pixelsPerSecond.allow(visitor) || !s.pixelsPerHour.allow(visitor) {
+		return false
 	}
 	live.paintMu.Lock()
 	defer live.paintMu.Unlock()
 	if err := live.store.Paint(ctx, pixel, s.now().UnixMilli(), user); err == nil {
 		live.hub.queue(pixel)
 	}
+	return true
 }
 
 // writeLoop sends messages to the client and pings it. A write or ping slower than writeTimeout

@@ -1,4 +1,4 @@
-<!-- Bottom toolbar, for painting only: the current colour (opens the palette above), the quota, then the template, its
+<!-- Bottom toolbar, for painting only: the current colour (opens the palette above), then the template, its
      eye and the pipette (follow the template's colours). -->
 <script lang="ts">
   import { tick } from 'svelte'
@@ -7,9 +7,7 @@
   import EyeOff from '~icons/mingcute/eye-close-fill'
   import Layers from '~icons/mingcute/layers-2-fill'
   import { colorName } from '../../lib/colors'
-  import type { QuotaRules, QuotaSnapshot } from '../../lib/quota'
   import Palette from './Palette.svelte'
-  import Quota from './Quota.svelte'
   import Swatch from './Swatch.svelte'
   import Tip from '../shared/Tip.svelte'
   import { Button } from '../ui/button'
@@ -19,9 +17,6 @@
     rows: string[][]
     color: number
     open: boolean // palette is open
-    quota: QuotaRules | null // null: no limit
-    snapshot: QuotaSnapshot | null // null: the server has not told the count yet
-    now: number
     template?: boolean // the template bar is open: the button is pressed
     ontemplate: () => void
     hidden?: boolean // the template is hidden: the eye is pressed
@@ -33,9 +28,6 @@
     rows,
     color = $bindable(),
     open = $bindable(),
-    quota,
-    snapshot,
-    now,
     template = false,
     ontemplate,
     hidden = false,
@@ -94,10 +86,6 @@
         </Button>
       {/snippet}
     </Tip>
-    {#if quota}
-      <Separator orientation="vertical" />
-      <Quota rules={quota} {snapshot} {now} />
-    {/if}
     <Separator orientation="vertical" />
     <Tip label="Modèle : une image à reproduire, visible pour toi seulement">
       {#snippet children(props)}

@@ -22,8 +22,6 @@ func TestRunConfigErrors(t *testing.T) {
 	_ = os.WriteFile(file, nil, 0o600)
 	redisURL := "redis://" + mini.Addr()
 	cases := map[string]map[string]string{
-		"PIXEL_BURST":           {"PIXEL_BURST": "beaucoup"},
-		"PIXEL_REFILL_MS":       {"PIXEL_REFILL_MS": "vite"},
 		"REDIS_URL":             {"REDIS_URL": "not-a-url"},
 		"redis:":                {"REDIS_URL": "redis://" + closedAddr(t)},
 		"listen":                {"REDIS_URL": redisURL, "ADDR": "127.0.0.1:-1", "DB_PATH": ":memory:"},

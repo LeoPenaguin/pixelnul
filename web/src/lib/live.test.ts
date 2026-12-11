@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { FakeWebSocket, stubWebSocket } from '../test/fakes'
 import { Live, wsUrl } from './live'
 
-const handlers = () => ({ onOpen: vi.fn(), onClose: vi.fn(), onPixel: vi.fn(), onQuota: vi.fn() })
+const handlers = () => ({ onOpen: vi.fn(), onClose: vi.fn(), onPixel: vi.fn() })
 
 beforeEach(stubWebSocket)
 afterEach(() => {
@@ -24,8 +24,6 @@ test('connects to /ws on the same host and relays messages', () => {
   expect(live.send(1, 2, 3)).toBe(true)
   expect(ws.sent).toEqual([{ x: 1, y: 2, c: 3 }])
 
-  ws.receive({ t: 'q', n: 4.5 })
-  expect(spies.onQuota).toHaveBeenCalledWith(4.5)
   ws.receive({ t: 'b', p: [1, 2, 3, -4, 5, 6] })
   expect(spies.onPixel.mock.calls).toEqual([
     [1, 2, 3],

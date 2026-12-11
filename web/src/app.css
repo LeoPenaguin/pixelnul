@@ -19,7 +19,7 @@
   --paper: #fff;
   --highlight: #ffe135; /* palette yellow: hover, fields, keys */
   --active: #1f5bff; /* palette blue: active controls, available pixels, links; white text on it */
-  --focus: #e52521; /* palette red: keyboard focus, refilling pixel */
+  --focus: #e52521; /* palette red: keyboard focus, destructive actions */
   --red: #e52521; /* white text on it: 4.55:1 */
   --stroke: 3px;
   --shadow: 4px 4px 0 var(--ink);

@@ -17,10 +17,10 @@ The ones that matter first:
 
 - **Paint throughput**: one global lock and one Redis round trip per paint, ~1/RTT pixels/s
   (1k/s with a remote Redis at 1 ms). Lock per chunk beyond that.
-- **Single process**: the broadcast hub and the quotas live in memory. Several instances need Redis Pub/Sub
-  and quotas in Redis.
+- **Single process**: the broadcast hub and the pixel ceilings live in memory. Several instances need Redis Pub/Sub
+  and ceilings in Redis.
 - **No Redis Cluster**: the Lua scripts touch keys they compute themselves.
-- **No sign-in configured = quota per IP**: an IPv6 user can rotate addresses inside their /64. Keep a provider on in production.
+- **No sign-in configured = pixel ceilings per IP**: an IPv6 user can rotate addresses inside their /64, and a crowd behind one NAT shares them. Keep a provider on in production.
 - **Painter ids**: a paint records at most 16 bytes of user id (`board.PainterLen`), the length of account ids
   (8 random bytes in hex). Longer ids are refused: change both together.
 - **Private toiles are centred like the public one**: a small toile costs ~4 MB of Redis instead of ~0.5

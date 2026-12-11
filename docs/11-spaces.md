@@ -31,7 +31,7 @@ Espace « Soirée de Léa »          Espace « Boîte SA »
 | Qui voit | `everyone` (even signed out), `signedin`, `invited` |
 | Qui pose | `signedin`, `invited`, `team` (only its team) |
 
-Same palette on every toile. Pixel quota: the site's, counted per toile. The public toile's settings are fixed.
+Same palette on every toile. Pixel ceilings: the site's, counted across all toiles at once. The public toile's settings are fixed.
 
 ## 11.3 Roles
 

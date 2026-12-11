@@ -11,19 +11,19 @@ server/                     Go module github.com/LeoPenaguin/pixelnul/server
   internal/account/         users, pseudos and sessions in Redis (Lua scripts)
   internal/board/           world model: pixel geometry, toile sizes, palette, Redis Store per toile (Lua paint script), key migration
   internal/space/           espaces, toiles and roles in SQLite (only the public toile so far); Rights
-  internal/server/          HTTP routes, sign-in (Google, Discord), WebSocket, moderation (fill, ban), quotas and connection limits, batched broadcast hub, Run
+  internal/server/          HTTP routes, sign-in (Google, Discord), WebSocket, moderation (fill, ban), pixel ceilings and connection limits, batched broadcast hub, Run
 web/                        Svelte 5 + Vite + TypeScript, pnpm
   src/App.svelte            wiring only: engine, live connection, keyboard, panels
   src/templateTool.svelte.ts  the template tool's state and changes (runes class wired by App)
   src/session.svelte.ts     the page's toile and who looks at it: configuration, account, rights (wired by App)
   src/components/           presentational Svelte components (PascalCase.svelte); standalone panels and dialogs at the root
   src/components/admin/     moderation: dialog and its tabs, the zone bar on the board
-  src/components/paint/     painting: toolbar, palette, quota gauge, colour swatch
+  src/components/paint/     painting: toolbar, palette, colour swatch
   src/components/report/    reporting a drawing or a bug
   src/components/welcome/   the welcome tour (dialog and animated scene)
   src/components/shared/    building blocks used across folders: Modal, CloseButton, TopBar, RadioList, KeyCap
   src/components/ui/        shadcn-svelte components (copied by its CLI, then owned and restyled here)
-  src/lib/                  framework-free logic: api, live (WebSocket), keyboard, quota, colors, format, settings, download, time, picture, template, stamp
+  src/lib/                  framework-free logic: api, live (WebSocket), keyboard, colors, format, settings, download, time, picture, template, stamp
   src/lib/engine/           canvas engine: camera and grip (pure maths), chunks (cache), draw (overlays), minimap, world (input + frame)
   src/test/fakes.ts         shared test doubles (fetch, WebSocket, frames)
   e2e/                      Playwright end-to-end tests
@@ -39,7 +39,7 @@ Run from the directory shown. Hooks run them too, so a commit or push fails if a
 | Task | Command |
 | --- | --- |
 | Start Redis | `redis-server --daemonize yes` |
-| Dev server (Go, `:3007`) | `cd server && go run .` (unlimited quota: `PIXEL_REFILL_MS=0 go run .`) |
+| Dev server (Go, `:3007`) | `cd server && go run .` |
 | Dev front (`:5173`) | `cd web && pnpm dev` |
 | Front lint / auto-fix | `cd web && pnpm lint` / `pnpm format` |
 | Front type check | `cd web && pnpm check` |

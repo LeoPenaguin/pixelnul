@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -70,19 +69,10 @@ func withDefaults(getenv func(string) string) func(k, def string) string {
 	}
 }
 
-// options reads the quota, sign-in and moderation settings from the environment.
+// options reads the sign-in and moderation settings from the environment.
 func options(getenv func(string) string) (*Options, error) {
 	env := withDefaults(getenv)
-	burst, err := strconv.Atoi(env("PIXEL_BURST", "10"))
-	if err != nil {
-		return nil, fmt.Errorf("PIXEL_BURST: %w", err)
-	}
-	refillMs, err := strconv.Atoi(env("PIXEL_REFILL_MS", "1000"))
-	if err != nil {
-		return nil, fmt.Errorf("PIXEL_REFILL_MS: %w", err)
-	}
 	settings := &Options{
-		Burst: burst, Refill: time.Duration(refillMs) * time.Millisecond,
 		PublicURL:  env("PUBLIC_URL", "http://localhost:5173"),
 		Admins:     map[string]bool{},
 		JournalDir: env("JOURNAL_DIR", "journal"),
@@ -90,6 +80,7 @@ func options(getenv func(string) string) (*Options, error) {
 	for _, id := range strings.FieldsFunc(getenv("ADMIN_IDS"), func(r rune) bool { return r == ',' || r == ' ' }) {
 		settings.Admins[id] = true
 	}
+	var err error
 	settings.Providers, err = providers(getenv)
 	return settings, err
 }
