@@ -108,6 +108,11 @@ func providers(getenv func(string) string) ([]*Provider, error) {
 			AuthURL: "https://discord.com/oauth2/authorize", TokenURL: "https://discord.com/api/oauth2/token",
 			UserURL: "https://discord.com/api/users/@me",
 		},
+		{ //nolint:gosec // G101: public endpoints; the secrets come from the environment
+			Name:    "github", // no scope (the public profile, of which only id is kept), no prompt
+			AuthURL: "https://github.com/login/oauth/authorize", TokenURL: "https://github.com/login/oauth/access_token",
+			UserURL: "https://api.github.com/user",
+		},
 	} {
 		name := strings.ToUpper(provider.Name)
 		if provider.ClientID = getenv(name + "_CLIENT_ID"); provider.ClientID == "" {

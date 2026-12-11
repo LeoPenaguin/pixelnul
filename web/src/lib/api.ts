@@ -8,7 +8,7 @@ export type Config = {
   worldHeight: number
   palette: string[][]
   quota: { burst: number; refillMs: number } // refillMs = 0: unlimited
-  auth: string[] // sign-in providers ('google', 'discord'); any: painting needs an account with a pseudo
+  auth: string[] // sign-in providers ('google', 'discord', 'github'); any: painting needs an account with a pseudo
 }
 
 /** What the asking user may do on a board. */

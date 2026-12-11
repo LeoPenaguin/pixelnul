@@ -10,7 +10,7 @@ Every toile route takes its id: `main` is the public toile. A toile that does no
 
 | Route | Returns |
 | --- | --- |
-| `GET /api/config` | the palette, quota and sign-in providers (`auth`, e.g. `["google", "discord"]`, empty when off) |
+| `GET /api/config` | the palette, quota and sign-in providers (`auth`, e.g. `["google", "discord", "github"]`, empty when off) |
 | `GET /api/boards/{id}` | the toile `{id, title, description, size, see, place, created, width, height}`, with what the user may do there `access: {see, place, admin, own}` |
 | `GET /api/boards/{id}/chunks/{cx}/{cy}` | the raw chunk bytes (gzipped when the client accepts it) |
 | `GET /api/boards/{id}/pixels/{x}/{y}` | `{x, y, c, changes, lastChange, by}` (`by` = pseudo of the last painter, or null) |

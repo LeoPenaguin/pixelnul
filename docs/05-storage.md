@@ -37,13 +37,13 @@ Every change in order, to replay the board (time-lapses), and nothing about who 
 
 ## 5.5 Accounts and sessions
 
-- `{provider}:{sub}` → user id (`google:{sub}`, `discord:{id}`; the same person through two providers is two accounts).
-- `user:{id}` (hash): `google` or `discord` = that id, `pseudo`, `pkey`, `created`, `renamed` = time of the last pseudo change, `banned` = `1` when banned.
+- `{provider}:{sub}` → user id (`google:{sub}`, `discord:{id}`, `github:{id}`; the same person through two providers is two accounts).
+- `user:{id}` (hash): `google`, `discord` or `github` = that id, `pseudo`, `pkey`, `created`, `renamed` = time of the last pseudo change, `banned` = `1` when banned.
 - `pseudo:{key}` → user id, where the key is the pseudo in lower case without accents nor `.`, `_`, `-` (Léo, LEO and l.e_o are one pseudo).
 - `banned:{provider}:{sub}` → user id, so that an account deleted while banned comes back banned.
 - `session:{sha256(token)}` → user id, 30 days. Only the hash is kept: a leaked Redis dump opens no session.
 
-Only the account id is requested from the provider (Google: scope `openid`; Discord: scope `identify`, of which only `id` is kept): no name, no e-mail.
+Only the account id is requested from the provider (Google: scope `openid`; Discord: scope `identify`, of which only `id` is kept; GitHub: no scope, the public profile, of which only `id` is kept): no name, no e-mail.
 
 ## 5.6 Reports
 
