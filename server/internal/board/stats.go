@@ -18,12 +18,11 @@ type Hot struct {
 
 // Stats sums up the board.
 type Stats struct {
-	Placed  int64   `json:"placed"`  // paints since the beginning, repaints included
-	Painted int     `json:"painted"` // pixels painted at least once
-	Pixels  int     `json:"pixels"`  // pixels on the board
-	Hottest *Hot    `json:"hottest"` // nil while nothing is painted
-	Colors  []int   `json:"colors"`  // pixels of each palette colour on the board (index 0 = white, unpainted included)
-	Hours   []int64 `json:"hours"`   // paints during each of the last 24 hours, oldest first, current hour last
+	Placed  int64 `json:"placed"`  // paints since the beginning, repaints included
+	Painted int   `json:"painted"` // pixels painted at least once
+	Pixels  int   `json:"pixels"`  // pixels on the board
+	Hottest *Hot  `json:"hottest"` // nil while nothing is painted
+	Colors  []int `json:"colors"`  // pixels of each palette colour on the board (index 0 = white, unpainted included)
 	// Visitors today (UTC): signed-in accounts and anonymous IPs, estimated.
 	Visitors int64 `json:"visitors"`
 }
@@ -43,28 +42,17 @@ func (s *Store) Stats(ctx context.Context, now int64) (Stats, error) {
 		id := ChunkID(cx, cy)
 		chunks = append(chunks, chunk{cx, cy, pipe.Get(ctx, s.key("chunk:"+id)), pipe.Get(ctx, s.key("count:"+id))})
 	})
-	hour := now / hourMs
-	fields := make([]string, 24)
-	for i := range fields {
-		fields[i] = strconv.FormatInt(hour-23+int64(i), 10)
-	}
-	hours := pipe.HMGet(ctx, s.key("stats:hourly"), fields...)
 	day := strconv.FormatInt(now/dayMs, 10)
 	visitors := pipe.PFCount(ctx, s.key("visitors:"+day))
 	if _, err := pipe.Exec(ctx); err != nil && !errors.Is(err, redis.Nil) {
 		return Stats{}, err
 	}
 
-	stats := Stats{Pixels: s.size.Width * s.size.Height, Colors: make([]int, len(Palette)), Hours: make([]int64, 24), Visitors: visitors.Val()}
+	stats := Stats{Pixels: s.size.Width * s.size.Height, Colors: make([]int, len(Palette)), Visitors: visitors.Val()}
 	stats.Colors[0] = stats.Pixels // white until counted as another colour
 	for _, c := range chunks {
 		stats.addColors(s.size, c.cx, c.cy, c.data.Val())
 		stats.addCounts(s.size, c.cx, c.cy, c.data.Val(), c.counts.Val())
-	}
-	for i, v := range hours.Val() {
-		if v, ok := v.(string); ok {
-			stats.Hours[i], _ = strconv.ParseInt(v, 10, 64)
-		}
 	}
 	return stats, nil
 }

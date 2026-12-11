@@ -51,6 +51,21 @@ test('reconnects after a drop, not after close()', () => {
   expect(spies.onClose).toHaveBeenCalledTimes(1)
 })
 
+test('close() or reconnect() during the wait after a drop cancels the pending attempt', () => {
+  vi.useFakeTimers()
+  const live = new Live(handlers())
+  live.connect()
+  FakeWebSocket.last.close()
+  live.reconnect() // e.g. a pseudo chosen meanwhile
+  vi.advanceTimersByTime(5000)
+  expect(FakeWebSocket.instances).toHaveLength(2) // one new connection, not two
+
+  FakeWebSocket.last.close()
+  live.close() // e.g. the board turned private
+  vi.advanceTimersByTime(5000)
+  expect(FakeWebSocket.instances).toHaveLength(2)
+})
+
 test('reconnect() opens a new connection without signalling a drop', () => {
   const spies = handlers()
   const live = new Live(spies)

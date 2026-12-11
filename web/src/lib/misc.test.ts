@@ -97,6 +97,14 @@ test('account calls: refusals are explained, other failures throw', async () => 
   await expect(signOut()).rejects.toThrow('/api/auth/logout : 500')
 })
 
+test('a save while offline resolves to its refusal instead of hanging', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))),
+  )
+  await expect(savePseudo('x')).resolves.toBe("Impossible d'enregistrer pour le moment")
+})
+
 test('settings: defaults, remembered, safe when storage fails', () => {
   localStorage.clear()
   expect(loadSettings()).toEqual({ grid: true, night: false, color: 5, follow: false })

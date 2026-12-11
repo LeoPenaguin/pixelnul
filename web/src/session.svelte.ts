@@ -69,6 +69,11 @@ export class Session {
   /** Signed out, or the account deleted: back to watching, with the rights of anyone, if they may still see it. */
   async leave() {
     this.me = null
+    await this.recheck()
+  }
+
+  /** Reads the board again: the rights may have changed, or it may no longer be seen. */
+  async recheck() {
     try {
       this.board = await fetchBoard()
     } catch (error) {

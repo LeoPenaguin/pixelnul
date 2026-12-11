@@ -344,6 +344,9 @@ func TestPaintingNeedsAnAccountWithAPseudo(t *testing.T) {
 	anon, noPseudo := dial(t, env), dialAs(t, env, signedIn(t, env, "a", ""))
 	send(t, anon, `{"x":1,"y":1,"c":5}`)
 	send(t, noPseudo, `{"x":2,"y":1,"c":5}`)
+	if m := read(t, noPseudo); m.T != "q" || int(m.N) != 5 {
+		t.Errorf("a refused pixel still gets the quota back, untouched: %+v", m)
+	}
 
 	tok := signedIn(t, env, "b", "Pixel")
 	conn := dialAs(t, env, tok)

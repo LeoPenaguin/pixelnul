@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"sync"
 
@@ -13,22 +14,39 @@ const sendBuffer = 256 // queued messages per client before it starts dropping
 // ponytail: in memory, single process. Several instances → Redis Pub/Sub.
 type hub struct {
 	mu      sync.Mutex
-	clients map[chan []byte]string // → visitor: an account or an IP
+	clients map[chan []byte]client
 
 	pendMu  sync.Mutex
 	pending map[[2]int]int // pixels painted since the last batch; for the same pixel, the last one wins
 }
 
-func newHub() *hub {
-	return &hub{clients: map[chan []byte]string{}, pending: map[[2]int]int{}}
+// client is a connection: who it counts as (an account or an IP), and how to close it.
+type client struct {
+	visitor string
+	end     context.CancelFunc
 }
 
-func (h *hub) subscribe(visitor string) chan []byte {
+func newHub() *hub {
+	return &hub{clients: map[chan []byte]client{}, pending: map[[2]int]int{}}
+}
+
+// subscribe adds a connection; end closes it (see endAll).
+func (h *hub) subscribe(visitor string, end context.CancelFunc) chan []byte {
 	c := make(chan []byte, sendBuffer)
 	h.mu.Lock()
-	h.clients[c] = visitor
+	h.clients[c] = client{visitor, end}
 	h.mu.Unlock()
 	return c
+}
+
+// endAll closes every connection: who may see the board changed, and each one is only checked when it opens. The
+// clients reconnect on their own, and those who may no longer see it are refused.
+func (h *hub) endAll() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, c := range h.clients {
+		c.end()
+	}
 }
 
 func (h *hub) unsubscribe(c chan []byte) {
@@ -42,8 +60,8 @@ func (h *hub) online() int {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	seen := make(map[string]struct{}, len(h.clients))
-	for _, v := range h.clients {
-		seen[v] = struct{}{}
+	for _, c := range h.clients {
+		seen[c.visitor] = struct{}{}
 	}
 	return len(seen)
 }

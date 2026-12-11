@@ -2,8 +2,12 @@ package server
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
+	"time"
+
+	"github.com/coder/websocket"
 
 	"github.com/LeoPenaguin/pixelnul/server/internal/board"
 	"github.com/LeoPenaguin/pixelnul/server/internal/space"
@@ -86,6 +90,33 @@ func TestTheOwnerMakesThePublicBoardPrivate(t *testing.T) {
 		if res := request(t, http.MethodPatch, url, body, "session="+owner); res.code != http.StatusBadRequest {
 			t.Errorf("%s = %d; want 400", body, res.code)
 		}
+	}
+}
+
+func TestChangingAccessOrRolesEndsTheConnections(t *testing.T) {
+	env, owner, _ := adminEnv(t)
+	url := env.url + "/api/boards/main"
+	closed := func(conn *websocket.Conn, why string) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		for { // skips what came before (a quota)
+			if _, _, err := conn.Read(ctx); err != nil {
+				if errors.Is(err, context.DeadlineExceeded) {
+					t.Errorf("%s: the connection stays open", why)
+				}
+				return
+			}
+		}
+	}
+	viewer := dial(t, env)
+	_ = request(t, http.MethodPost, url+"/people", `{"pseudo":"Kevin","role":"viewer"}`, "session="+owner)
+	closed(viewer, "a role given")
+	viewer = dial(t, env)
+	_ = request(t, http.MethodPatch, url, `{"see":"invited","place":"invited"}`, "session="+owner)
+	closed(viewer, "the access changed")
+	if _, err := tryDial(env, nil); err == nil {
+		t.Error("signed out, the private board must refuse the connection")
 	}
 }
 

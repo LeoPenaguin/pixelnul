@@ -31,7 +31,7 @@
     type PixelInfo,
   } from './lib/api'
   import { colorName } from './lib/colors'
-  import { plural } from './lib/format'
+  import { describePixel } from './lib/format'
   import { downloadBoard } from './lib/download'
   import type { Box, Point, Rect } from './lib/engine/camera'
   import { World } from './lib/engine/world'
@@ -116,6 +116,9 @@
     world?.setTemplate(current && !current.hidden ? current : null)
   })
   $effect(() => {
+    if (session.refused) live?.close() // the board can no longer be seen: Refused says why
+  })
+  $effect(() => {
     const paintable = canPaint // read first: `world?.` would skip it, and the effect would never re-run
     world?.setCanPaint(paintable)
   })
@@ -143,11 +146,7 @@
       const i = await fetchPixelInfo(hover.x, hover.y)
       info = i
       if (!speak || !isHovered(i)) return
-      const changes = i.changes ? `, ${plural(i.changes, 'changement')}` : ''
-      const by = i.by ? `, par ${i.by}` : ''
-      const want = template && templateColor(template, i)
-      const model = want ? `, modèle : ${colorName(want)}` : ''
-      announce(`${String(i.x)}, ${String(i.y)} : ${colorName(colors[i.c])}${changes}${by}${model}`)
+      announce(describePixel(i, colors[i.c], template && templateColor(template, i)))
     } catch {
       // harmless: the info comes back on the next hover
     }
@@ -205,9 +204,7 @@
     try {
       await action()
       await session.leave()
-      if (session.refused)
-        live?.close() // the board can no longer be seen: Refused says why
-      else live?.reconnect()
+      if (!session.refused) live?.reconnect() // refused: the effect above closes it
       announce(done)
     } catch {
       announce('Impossible pour le moment, réessaie')
@@ -359,7 +356,10 @@
           lost = 0
           newWorld.reload() // pixels placed before the connection, or during a drop, may have been missed
         },
-        onClose: () => (lost ||= Date.now()), // kept across retries: the time of the first one
+        onClose: () => {
+          lost ||= Date.now() // kept across retries: the time of the first one
+          void session.recheck() // the rights may have changed (the server then closes the connections)
+        },
         onPixel: (x, y, c) => {
           newWorld.setPixel(x, y, c)
           if (isHovered({ x, y })) loadInfo() // the targeted pixel just changed
@@ -428,12 +428,12 @@
 
 <WelcomeDialog bind:this={welcome} />
 
-<!-- Server unreachable on load, or the live connection dropped later: same screen, both retry on their own. Only
-     once it lasts: until then, and while the page loads, a plain loading notice. -->
-{#if (down || lost) && now - (down || lost) >= DOWN_DELAY_MS}
-  <ServerDown />
-{:else if session.refused}
+<!-- Refused first (its connection closed on purpose). Server unreachable, or connection dropped: both retry, shown
+     once it lasts; until then, and while the page loads, a plain loading notice. -->
+{#if session.refused}
   <Refused status={session.refused} providers={session.providers} />
+{:else if (down || lost) && now - (down || lost) >= DOWN_DELAY_MS}
+  <ServerDown />
 {:else if !config}
   <p class="panel loading" role="status">Chargement…</p>
 {/if}
