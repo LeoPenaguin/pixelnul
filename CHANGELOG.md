@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.1](https://github.com/LeoPenaguin/pixelnul/compare/v0.20.0...v0.20.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* load the page without flicker or a wrong pixel count ([#91](https://github.com/LeoPenaguin/pixelnul/issues/91)) ([c5e430e](https://github.com/LeoPenaguin/pixelnul/commit/c5e430e56ff85978a30feca4950021349c13c014))
+
 ## [0.20.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.19.0...v0.20.0) (2026-12-11)
 
 
