@@ -18,7 +18,8 @@ export function decodeChunk(bytes: Uint8Array, palette: Uint32Array, size: numbe
 const RETRY_MS = 2000
 
 type Pending = [x: number, y: number, c: number][]
-type Entry = { canvas: OffscreenCanvas } | { pending: Pending }
+/** `canvas`: the image shown, once loaded. `pending`: a load in progress, with the live pixels to replay on its result. */
+type Entry = { cx: number; cy: number; canvas?: OffscreenCanvas; pending?: Pending }
 
 export class Chunks {
   private entries = new Map<string, Entry>()
@@ -46,18 +47,15 @@ export class Chunks {
   get(cx: number, cy: number): OffscreenCanvas | undefined {
     const entry = this.entries.get(this.key(cx, cy))
     if (!entry) void this.load(cx, cy)
-    else if ('canvas' in entry) return entry.canvas
+    return entry?.canvas
   }
 
-  /** A live pixel. Chunk still loading: applied on arrival. Never requested: ignored, it will be
+  /** A live pixel. Chunk loading: also applied to its new image on arrival. Never requested: ignored, it will be
    *  right when loaded. */
   setPixel(x: number, y: number, c: number) {
     const entry = this.entries.get(this.key(x >> this.shift, y >> this.shift))
-    if (!entry) return
-    if ('pending' in entry) {
-      entry.pending.push([x, y, c])
-      return
-    }
+    entry?.pending?.push([x, y, c])
+    if (!entry?.canvas) return
     const ctx = context2d(entry.canvas)
     ctx.fillStyle = this.colors[c]
     const mask = this.config.chunkSize - 1
@@ -89,28 +87,37 @@ export class Chunks {
     ctx.restore()
   }
 
-  /** Forgets everything (e.g. after a reconnection: pixels may have been missed). */
-  clear() {
-    this.entries.clear()
-    this.changed()
+  /** Loads every chunk again (pixels may have been missed while not connected), each one shown as it was until its
+   *  new image arrives: nothing blinks. */
+  reload() {
+    for (const entry of this.entries.values()) void this.load(entry.cx, entry.cy)
   }
 
   private async load(cx: number, cy: number) {
     const key = this.key(cx, cy)
-    const entry = { pending: [] as Pending }
+    const entry = this.entries.get(key) ?? { cx, cy }
+    const pending: Pending = []
+    entry.pending = pending
     this.entries.set(key, entry)
     try {
       const bytes = await fetchChunk(cx, cy)
-      if (this.entries.get(key) !== entry) return // cleared meanwhile
+      if (entry.pending !== pending) return // a newer load took over
       const chunkSize = this.config.chunkSize
       const canvas = new OffscreenCanvas(chunkSize, chunkSize)
       context2d(canvas).putImageData(decodeChunk(bytes, this.palette, chunkSize), 0, 0)
-      this.entries.set(key, { canvas })
-      for (const [x, y, c] of entry.pending) this.setPixel(x, y, c)
+      entry.canvas = canvas
+      entry.pending = undefined
+      for (const [x, y, c] of pending) this.setPixel(x, y, c)
       this.changed()
     } catch {
-      if (this.entries.get(key) === entry) this.entries.delete(key)
-      setTimeout(this.changed, RETRY_MS) // retry on the next render
+      if (entry.pending !== pending) return
+      entry.pending = undefined
+      if (entry.canvas)
+        setTimeout(() => void this.load(cx, cy), RETRY_MS) // still shown: tried again in place
+      else {
+        this.entries.delete(key)
+        setTimeout(this.changed, RETRY_MS) // retry on the next render
+      }
     }
   }
 }

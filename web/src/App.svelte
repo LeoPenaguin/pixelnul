@@ -356,8 +356,8 @@
       void tool.load()
       live = new Live({
         onOpen: () => {
-          if (lost) newWorld.reload() // pixels may have been missed while disconnected
           lost = 0
+          newWorld.reload() // pixels placed before the connection, or during a drop, may have been missed
         },
         onClose: () => (lost ||= Date.now()), // kept across retries: the time of the first one
         onPixel: (x, y, c) => {
