@@ -110,6 +110,7 @@ const fields = () => [...document.querySelectorAll('.coords span')].map((span) =
 async function start() {
   const screen = await render(App)
   await expect.element(page.getByRole('button', { name: 'Zoomer' })).toBeVisible()
+  await frames() // the panels just appeared: the pointer leaving the board for them is reported now, not mid-test
   const c = board()
   c.setPointerCapture = vi.fn()
   FakeWebSocket.last.open()

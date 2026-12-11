@@ -77,7 +77,7 @@
   let hover = $state<Point | null>(null) // targeted pixel (mouse or keyboard cursor)
   let center = $state<Point>({ x: 0, y: 0 }) // pixel at the view centre
   let info = $state<PixelInfo | null>(null)
-  let quota = $state({ n: Infinity, at: 0 }) // the server is authoritative ("q" message)
+  let quota = $state({ n: Infinity, at: 0 }) // the server is authoritative ("q" message); Infinity: not told yet
   let now = $state(Date.now())
   let lost = $state(0) // when the live connection dropped after loading; 0: connected (or not yet)
   let down = $state(0) // when the server became unreachable on load (retried every RETRY_MS); 0: reachable
@@ -326,7 +326,6 @@
       if (!loadedConfig) return // the board cannot be seen: Refused says why
       colors = loadedConfig.palette.flat()
       half = { x: loadedConfig.worldWidth / 2, y: loadedConfig.worldHeight / 2 }
-      quota = { n: loadedConfig.quota.burst, at: Date.now() }
       if (session.me && needsAccount) setTimeout(() => accountDialog.open()) // first visit signed in: choose a pseudo
       const newWorld = new World(canvas, loadedConfig)
       newWorld.setGrid(settings.grid)
@@ -357,8 +356,8 @@
       void tool.load()
       live = new Live({
         onOpen: () => {
+          if (lost) newWorld.reload() // pixels may have been missed while disconnected
           lost = 0
-          newWorld.reload() // pixels may have been missed while disconnected
         },
         onClose: () => (lost ||= Date.now()), // kept across retries: the time of the first one
         onPixel: (x, y, c) => {
@@ -439,17 +438,18 @@
   <p class="panel loading" role="status">Chargement…</p>
 {/if}
 
-<!-- Top-left column: the site panel, then the pixel panel (once loaded) which grows on its own. -->
+<!-- Top-left column, once loaded (the account with it, so nothing changes after): the site panel, then the pixel
+     panel which grows on its own. -->
 <div class="top-left" hidden={session.refused > 0}>
-  <SitePanel
-    onabout={() => about.open()}
-    onstats={() => void statsDialog?.open()}
-    {auth}
-    {user}
-    onaccount={() => accountDialog.open()}
-    onadmin={() => adminDialog?.open()}
-  />
   {#if config}
+    <SitePanel
+      onabout={() => about.open()}
+      onstats={() => void statsDialog?.open()}
+      {auth}
+      {user}
+      onaccount={() => accountDialog.open()}
+      onadmin={() => adminDialog?.open()}
+    />
     <PixelPanel position={hover ?? center} info={shownInfo} color={shownColor} {now} {wanted} />
   {/if}
 </div>
@@ -536,7 +536,7 @@
     bind:color={settings.color}
     bind:open={paletteOpen}
     quota={needsAccount ? null : limits}
-    snapshot={quota}
+    snapshot={quota.n === Infinity ? null : quota}
     {now}
     template={tool.open}
     ontemplate={tool.toggleBar}

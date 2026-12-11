@@ -20,7 +20,7 @@
     color: number
     open: boolean // palette is open
     quota: QuotaRules | null // null: no limit
-    snapshot: QuotaSnapshot
+    snapshot: QuotaSnapshot | null // null: the server has not told the count yet
     now: number
     template?: boolean // the template bar is open: the button is pressed
     ontemplate: () => void

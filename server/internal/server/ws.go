@@ -49,7 +49,7 @@ func (s *Server) ws(w http.ResponseWriter, r *http.Request) {
 	defer live.hub.unsubscribe(send)
 	go s.writeLoop(ctx, conn, send)
 	quota := live.store.ID() + "|" + visitor
-	if user != "" && s.mayPlace(ctx, live.store.ID(), user) {
+	if s.mayPlace(ctx, live.store.ID(), user) {
 		s.sendQuota(s.quotas.get(quota), send)
 	}
 

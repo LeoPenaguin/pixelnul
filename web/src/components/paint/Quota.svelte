@@ -1,15 +1,17 @@
-<!-- Quota gauge: one block per pixel of the burst, the refilling one filling up, and the count. -->
+<!-- Quota gauge: one block per pixel of the burst, the refilling one filling up, and the count; empty blocks until the
+     server tells the count (snapshot null). -->
 <script lang="ts">
   import { plural } from '../../lib/format'
   import { quotaAt, type QuotaRules, type QuotaSnapshot } from '../../lib/quota'
 
-  type Props = { rules: QuotaRules; snapshot: QuotaSnapshot; now: number }
+  type Props = { rules: QuotaRules; snapshot: QuotaSnapshot | null; now: number }
   const { rules, snapshot, now }: Props = $props()
 
-  const current = $derived(quotaAt(rules, snapshot, now))
+  const current = $derived(snapshot && quotaAt(rules, snapshot, now))
   // Fill level of each block: 1 when available, the refill progress for the next one, 0 beyond.
   const blocks = $derived(
     Array.from({ length: rules.burst }, (_, i) => {
+      if (!current) return 0
       if (i < current.available) return 1
       return i === current.available ? current.progress : 0
     }),
@@ -23,11 +25,12 @@
   })
 </script>
 
-<div class="quota" class:empty={current.available === 0}>
+<div class="quota" class:empty={current?.available === 0}>
   <span class="sr-only">
-    {`${plural(current.available, 'pixel disponible')} sur ${String(rules.burst)}${
-      current.full ? '' : `, prochain dans ${String(current.nextIn)} secondes`
-    }`}
+    {current &&
+      `${plural(current.available, 'pixel disponible')} sur ${String(rules.burst)}${
+        current.full ? '' : `, prochain dans ${String(current.nextIn)} secondes`
+      }`}
   </span>
   <!-- ponytail: 5 blocks per row fits the toolbar up to a burst of ~10-15; switch to a bar for bigger bursts. -->
   <span class="blocks" aria-hidden="true">
@@ -37,7 +40,7 @@
       </span>
     {/each}
   </span>
-  <span class="num" aria-hidden="true">{current.available}</span>
+  <span class="num" aria-hidden="true">{current?.available}</span>
 </div>
 
 <style>
