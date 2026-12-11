@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.21.0...v0.22.0) (2026-12-11)
+
+
+### Features
+
+* replace the pixel quota with hidden human-pace ceilings ([#97](https://github.com/LeoPenaguin/pixelnul/issues/97)) ([15c9018](https://github.com/LeoPenaguin/pixelnul/commit/15c901896360d471537b5de5bcf6825d7f36c3d1))
+
 ## [0.21.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.20.1...v0.21.0) (2026-12-11)
 
 
