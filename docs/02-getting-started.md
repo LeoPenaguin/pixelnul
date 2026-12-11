@@ -30,7 +30,7 @@ Then open <http://localhost:5173>. Vite proxies `/api` and `/ws` to the Go serve
 
 `pnpm install` also installs the Git hooks (see [3.1](03-development.md#31-commands-and-hooks)). To run the front unit tests, install their browser once: `cd web && pnpm exec playwright install chromium`.
 
-Without any sign-in provider configured, anyone can paint, counted by IP. To paint without waiting for the quota: `PIXEL_REFILL_MS=0 go run .`.
+Without any sign-in provider configured, anyone can paint, counted by IP.
 
 ## 2.3 Sign-in and moderation locally
 

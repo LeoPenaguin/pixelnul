@@ -73,9 +73,9 @@ func goodGitHub(t *testing.T) *Provider {
 }
 
 // signInOn: Google sign-in on, served at site.
-func signInOn(t *testing.T, burst int, refill time.Duration) *Options {
+func signInOn(t *testing.T) *Options {
 	t.Helper()
-	return &Options{Burst: burst, Refill: refill, Providers: []*Provider{goodGoogle(t)}, PublicURL: site}
+	return &Options{Providers: []*Provider{goodGoogle(t)}, PublicURL: site}
 }
 
 type response struct {
@@ -145,7 +145,7 @@ func TestConfigListsTheProviders(t *testing.T) {
 		{nil, `[]`},
 		{[]*Provider{goodDiscord(t), goodGoogle(t)}, `["discord","google"]`},
 	} {
-		_, body := get(t, newTestEnv(t, &Options{Burst: 1, Providers: c.providers}).url+"/api/config")
+		_, body := get(t, newTestEnv(t, &Options{Providers: c.providers}).url+"/api/config")
 		var cfg struct{ Auth json.RawMessage }
 		if err := json.Unmarshal(body, &cfg); err != nil || string(cfg.Auth) != c.want {
 			t.Errorf("auth = %s; want %s (%v)", cfg.Auth, c.want, err)
@@ -154,7 +154,7 @@ func TestConfigListsTheProviders(t *testing.T) {
 }
 
 func TestSignInRoutesOffWithoutProviders(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
+	e := newTestEnv(t, &Options{})
 	if res := request(t, http.MethodGet, e.url+"/api/auth/google/login", ""); res.code != http.StatusNotFound {
 		t.Errorf("login without providers: %d", res.code)
 	}
@@ -164,7 +164,7 @@ func TestSignInRoutesOffWithoutProviders(t *testing.T) {
 }
 
 func TestUnknownProvider(t *testing.T) {
-	e := newTestEnv(t, signInOn(t, 1, 0))
+	e := newTestEnv(t, signInOn(t))
 	for _, path := range []string{"/api/auth/discord/login", "/api/auth/discord/callback?code=ok&state=s1"} {
 		if res := request(t, http.MethodGet, e.url+path, "", "oauth_state=s1"); res.code != http.StatusNotFound {
 			t.Errorf("%s: %d; want 404", path, res.code)
@@ -173,7 +173,7 @@ func TestUnknownProvider(t *testing.T) {
 }
 
 func TestLoginRedirectsToTheProvider(t *testing.T) {
-	e := newTestEnv(t, signInOn(t, 1, 0))
+	e := newTestEnv(t, signInOn(t))
 	res := request(t, http.MethodGet, e.url+"/api/auth/google/login", "")
 	loc, _ := url.Parse(res.loc)
 	state := res.cookie(stateCookie)
@@ -190,7 +190,7 @@ func TestLoginRedirectsToTheProvider(t *testing.T) {
 }
 
 func TestCookiesAreSecureOverHTTPS(t *testing.T) {
-	o := signInOn(t, 1, 0)
+	o := signInOn(t)
 	o.PublicURL = "https://site.test"
 	e := newTestEnv(t, o)
 	if res := request(t, http.MethodGet, e.url+"/api/auth/google/login", ""); !res.cookie(stateCookie).Secure {
@@ -199,7 +199,7 @@ func TestCookiesAreSecureOverHTTPS(t *testing.T) {
 }
 
 func TestCallbackSignsIn(t *testing.T) {
-	env := newTestEnv(t, &Options{Burst: 1, Providers: []*Provider{goodGoogle(t), goodDiscord(t), goodGitHub(t)}, PublicURL: site})
+	env := newTestEnv(t, &Options{Providers: []*Provider{goodGoogle(t), goodDiscord(t), goodGitHub(t)}, PublicURL: site})
 	for provider, sub := range map[string]string{"google": "g1", "discord": "41", "github": "42"} {
 		res := request(t, http.MethodGet, env.url+"/api/auth/"+provider+"/callback?code=ok&state=s1", "", "oauth_state=s1")
 		sess := res.cookie(sessionCookie)
@@ -220,7 +220,7 @@ func TestCallbackSignsIn(t *testing.T) {
 }
 
 func TestCallbackRefusals(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 1, 0))
+	env := newTestEnv(t, signInOn(t))
 	for _, c := range []struct {
 		query, cookie string
 		want          int
@@ -273,7 +273,7 @@ func TestProviderErrors(t *testing.T) {
 }
 
 func TestPseudoRoute(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 1, 0))
+	env := newTestEnv(t, signInOn(t))
 	tok := signedIn(t, env, "a", "")
 	other := signedIn(t, env, "b", "Pixel")
 	for _, c := range []struct {
@@ -309,7 +309,7 @@ func TestPseudoRoute(t *testing.T) {
 }
 
 func TestLogout(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 1, 0))
+	env := newTestEnv(t, signInOn(t))
 	tok := signedIn(t, env, "a", "Pixel")
 	res := request(t, http.MethodPost, env.url+"/api/auth/logout", "", "session="+tok)
 	if c := res.cookie(sessionCookie); res.code != http.StatusNoContent || c == nil || c.MaxAge >= 0 {
@@ -321,7 +321,7 @@ func TestLogout(t *testing.T) {
 }
 
 func TestDeleteMe(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 1, 0))
+	env := newTestEnv(t, signInOn(t))
 	tok := signedIn(t, env, "a", "Pixel")
 	if res := request(t, http.MethodDelete, env.url+"/api/me", "", "session="+tok); res.code != http.StatusNoContent {
 		t.Errorf("delete = %d", res.code)
@@ -346,29 +346,18 @@ func dialAs(t *testing.T, e testEnv, tok string) *websocket.Conn {
 }
 
 func TestPaintingNeedsAnAccountWithAPseudo(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	env := newTestEnv(t, signInOn(t))
 	anon, noPseudo := dial(t, env), dialAs(t, env, signedIn(t, env, "a", ""))
 	send(t, anon, `{"x":1,"y":1,"c":5}`)
 	send(t, noPseudo, `{"x":2,"y":1,"c":5}`)
-	if m := read(t, noPseudo); m.T != "q" || int(m.N) != 5 {
-		t.Errorf("a refused pixel still gets the quota back, untouched: %+v", m)
-	}
 
 	tok := signedIn(t, env, "b", "Pixel")
 	conn := dialAs(t, env, tok)
-	if m := read(t, conn); m.T != "q" || int(m.N) != 5 {
-		t.Errorf("on connection, the account's quota: %+v", m)
-	}
 	send(t, conn, `{"x":3,"y":1,"c":5}`)
-	read(t, conn) // quota
 	if m := read(t, conn); m.T != "b" || m.P[0] != 3 {
 		t.Errorf("only the pixel of the account with a pseudo is painted: %+v", m)
 	}
 
-	// The quota follows the account to another tab.
-	if m := read(t, dialAs(t, env, tok)); m.T != "q" || int(m.N) != 4 {
-		t.Errorf("second tab quota: %+v; want 4", m)
-	}
 	u, _, _ := env.s.accounts.SessionUser(context.Background(), tok)
 	if info, _ := env.main().Info(context.Background(), 3, 1); info.User != u.ID || info.Changes != 1 {
 		t.Errorf("pixel = %+v; want one paint by %s", info, u.ID)
@@ -376,10 +365,9 @@ func TestPaintingNeedsAnAccountWithAPseudo(t *testing.T) {
 }
 
 func TestDeletedAccountStopsPaintingOnItsOpenConnection(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	env := newTestEnv(t, signInOn(t))
 	tok := signedIn(t, env, "a", "Pixel")
 	ws := dialAs(t, env, tok)
-	read(t, ws) // quota
 	_ = env.s.accounts.Delete(context.Background(), tok)
 	send(t, ws, `{"x":4,"y":4,"c":5}`)
 	time.Sleep(50 * time.Millisecond)
@@ -389,7 +377,7 @@ func TestDeletedAccountStopsPaintingOnItsOpenConnection(t *testing.T) {
 }
 
 func TestChangesNeedAJSONBody(t *testing.T) {
-	e := newTestEnv(t, signInOn(t, 1, 0))
+	e := newTestEnv(t, signInOn(t))
 	tok := signedIn(t, e, "a", "Pixel")
 	req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, e.url+"/api/me/pseudo",
 		strings.NewReader(`{"pseudo":"Minou"}`))

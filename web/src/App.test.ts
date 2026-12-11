@@ -150,25 +150,6 @@ describe('painting pixels', () => {
     expect(ws.sent).toEqual([{ x: 0, y: 0, c: 6 }])
   })
 
-  test('quota exhausted, then refilled by the server', async () => {
-    const { ws } = await start()
-    board().dispatchEvent(new PointerEvent('pointermove', { clientX: 10, clientY: 10 }))
-    click(10, 10)
-    click(10, 10)
-    click(10, 10) // quota of 2: refused without sending anything
-    expect(ws.sent).toHaveLength(2)
-    await vi.waitFor(() => {
-      expect(board().style.cursor).toBe('not-allowed')
-    })
-    await announced('Plus de pixel disponible, prochain dans 1 secondes')
-    ws.receive({ t: 'q', n: 2 })
-    await vi.waitFor(() => {
-      expect(board().style.cursor).not.toBe('not-allowed')
-    })
-    click(10, 10)
-    expect(ws.sent).toHaveLength(3)
-  })
-
   test('offline: nothing is sent, a short drop shows nothing, a lasting one is shown until reconnected', async () => {
     const { ws } = await start()
     ws.close()
@@ -193,13 +174,10 @@ describe('painting pixels', () => {
     await expect.element(page.getByRole('heading', { name: 'Petit souci technique' })).not.toBeInTheDocument()
   })
 
-  test('without a quota limit, no gauge or countdown', async () => {
-    configResponse = () => Response.json({ ...config, quota: { burst: 1, refillMs: 0 } })
+  test('paints click after click, with no quota', async () => {
     const { ws } = await start()
-    click(10, 10)
-    click(10, 10)
-    expect(ws.sent).toHaveLength(2)
-    await expect.element(page.getByText(/disponible/)).not.toBeInTheDocument()
+    for (let i = 0; i < 5; i++) click(10, 10)
+    expect(ws.sent).toHaveLength(5)
   })
 })
 
@@ -224,7 +202,6 @@ describe('accounts', () => {
     click(10, 10)
     await expect.element(page.getByRole('heading', { name: 'Se connecter' })).toBeVisible()
     expect(ws.sent).toEqual([])
-    await expect.element(page.getByText(/disponible/)).not.toBeInTheDocument() // no quota without an account
     board().dispatchEvent(new PointerEvent('pointermove', { clientX: 10, clientY: 10 }))
     await vi.waitFor(() => {
       expect(board().style.cursor).toBe('not-allowed')

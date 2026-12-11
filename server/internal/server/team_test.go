@@ -100,7 +100,7 @@ func TestChangingAccessOrRolesEndsTheConnections(t *testing.T) {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 		defer cancel()
-		for { // skips what came before (a quota)
+		for { // skips what came before (a batch)
 			if _, _, err := conn.Read(ctx); err != nil {
 				if errors.Is(err, context.DeadlineExceeded) {
 					t.Errorf("%s: the connection stays open", why)

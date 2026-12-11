@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/time/rate"
+
 	"github.com/LeoPenaguin/pixelnul/server/internal/account"
 	"github.com/LeoPenaguin/pixelnul/server/internal/board"
 	"github.com/LeoPenaguin/pixelnul/server/internal/space"
@@ -82,32 +84,23 @@ func get(t *testing.T, url string) (code int, body []byte) {
 	return res.StatusCode, body
 }
 
-func TestNewDefaults(t *testing.T) {
-	s := New(nil, nil, nil, &Options{Burst: 0})
-	if s.opts.Burst != 1 {
-		t.Error("the quota must allow at least one pixel")
-	}
-}
-
 func TestConfig(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 7, Refill: 1500 * time.Millisecond})
+	e := newTestEnv(t, &Options{})
 	code, body := get(t, e.url+"/api/config")
 	var cfg struct {
 		ChunkSize int
 		Palette   [][]string
-		Quota     struct{ Burst, RefillMs int }
 	}
 	if err := json.Unmarshal(body, &cfg); err != nil || code != 200 {
 		t.Fatal(code, err)
 	}
-	if cfg.ChunkSize != 256 || len(cfg.Palette) != len(board.PaletteRows) ||
-		cfg.Quota.Burst != 7 || cfg.Quota.RefillMs != 1500 {
+	if cfg.ChunkSize != 256 || len(cfg.Palette) != len(board.PaletteRows) {
 		t.Errorf("config = %+v", cfg)
 	}
 }
 
 func TestChunkRoute(t *testing.T) {
-	env := newTestEnv(t, &Options{Burst: 1})
+	env := newTestEnv(t, &Options{})
 	_ = env.mr.Set(board.Prefix(board.Main)+"chunk:-2:0", "\x05")
 	if code, body := get(t, env.url+"/api/boards/main/chunks/-2/0"); code != 200 || string(body) != "\x05" {
 		t.Errorf("chunk = %d %q", code, body)
@@ -139,7 +132,7 @@ func TestChunkRoute(t *testing.T) {
 }
 
 func TestPixelRoute(t *testing.T) {
-	env := newTestEnv(t, &Options{Burst: 1})
+	env := newTestEnv(t, &Options{})
 	code, body := get(t, env.url+"/api/boards/main/pixels/-1/2")
 	var info board.Info
 	if err := json.Unmarshal(body, &info); err != nil || code != 200 || info != (board.Info{X: -1, Y: 2}) {
@@ -157,7 +150,7 @@ func TestPixelRoute(t *testing.T) {
 }
 
 func TestPixelRouteNamesTheLastPainter(t *testing.T) {
-	env := newTestEnv(t, &Options{Burst: 1})
+	env := newTestEnv(t, &Options{})
 	tok := signedIn(t, env, "a", "Minou")
 	user, _, _ := env.s.accounts.SessionUser(context.Background(), tok)
 	_ = env.main().Paint(context.Background(), board.Pixel{X: 1, Y: 1, C: 2}, 0, user.ID)
@@ -175,7 +168,7 @@ func TestPixelRouteNamesTheLastPainter(t *testing.T) {
 }
 
 func TestPixelRouteRateLimit(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
+	e := newTestEnv(t, &Options{})
 	limited := 0
 	for range lookupsBurst + 10 {
 		if code, _ := get(t, e.url+"/api/boards/main/pixels/0/0"); code == 429 {
@@ -188,10 +181,10 @@ func TestPixelRouteRateLimit(t *testing.T) {
 }
 
 func TestPlaceIgnoresRedisErrors(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
+	e := newTestEnv(t, &Options{})
 	l := e.mainVisit(t).live
 	e.mr.Close()
-	e.s.place(context.Background(), l, "ip", "", board.Pixel{X: 1, Y: 1, C: 1}, make(chan []byte, 1))
+	e.s.place(context.Background(), l, "ip", "", board.Pixel{X: 1, Y: 1, C: 1})
 	l.hub.pendMu.Lock()
 	defer l.hub.pendMu.Unlock()
 	if len(l.hub.pending) != 0 {
@@ -200,18 +193,22 @@ func TestPlaceIgnoresRedisErrors(t *testing.T) {
 }
 
 func TestForgetLoop(t *testing.T) {
-	env := newTestEnv(t, &Options{Burst: 1})
-	env.s.quotas.get("parti")
-	env.s.reportQuotas.get("signaleur")
+	env := newTestEnv(t, &Options{})
+	all := []*quotas{env.s.pixelsPerSecond, env.s.pixelsPerHour, env.s.reportQuotas}
+	for _, q := range all {
+		q.mu.Lock()
+		q.m["parti"] = rate.NewLimiter(q.every, q.burst) // full: forgotten
+		q.mu.Unlock()
+	}
 	deadline := time.Now().Add(time.Second)
 	for {
-		env.s.quotas.mu.Lock()
-		n := len(env.s.quotas.m)
-		env.s.quotas.mu.Unlock()
-		env.s.reportQuotas.mu.Lock()
-		n += len(env.s.reportQuotas.m)
-		env.s.reportQuotas.mu.Unlock()
-		if n == 0 {
+		left := 0
+		for _, q := range all {
+			q.mu.Lock()
+			left += len(q.m)
+			q.mu.Unlock()
+		}
+		if left == 0 {
 			return
 		}
 		if time.Now().After(deadline) {
@@ -222,7 +219,7 @@ func TestForgetLoop(t *testing.T) {
 }
 
 func TestHeatRoute(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
+	e := newTestEnv(t, &Options{})
 	_ = e.main().Paint(context.Background(), board.Pixel{X: 0, Y: 0, C: 1}, 0, "")
 	if code, body := get(t, e.url+"/api/boards/main/heat/0/0"); code != 200 || len(body) != board.ChunkSize*board.ChunkSize || body[0] != 1 {
 		t.Errorf("heat = %d, %d bytes", code, len(body))
@@ -233,7 +230,7 @@ func TestHeatRoute(t *testing.T) {
 }
 
 func TestStatsRoute(t *testing.T) {
-	env := newTestEnv(t, &Options{Burst: 1})
+	env := newTestEnv(t, &Options{})
 	clock := time.UnixMilli(42)
 	env.s.now = func() time.Time { return clock } // the route is called directly below: no concurrent reader
 	visit := env.mainVisit(t)
@@ -291,7 +288,7 @@ func TestClientIPTrustsOnlyTheLocalProxy(t *testing.T) {
 // adminEnv: sign-in on, with an admin (session adminTok) and a painter "Kevin" (session kevinTok).
 func adminEnv(t *testing.T, tweaks ...func(*Server)) (e testEnv, adminTok, kevinTok string) {
 	t.Helper()
-	o := signInOn(t, 100, 0)
+	o := signInOn(t)
 	o.Admins = map[string]bool{}
 	e = newTestEnv(t, o, tweaks...)
 	adminTok = signedIn(t, e, "admin", "Chef")
@@ -379,7 +376,7 @@ func TestBanStopsPaintingAtOnce(t *testing.T) {
 }
 
 func TestBoardImageRoute(t *testing.T) {
-	env := newTestEnv(t, &Options{Burst: 1})
+	env := newTestEnv(t, &Options{})
 	clock := time.UnixMilli(42)
 	env.s.now = func() time.Time { return clock } // the route is called directly below: no concurrent reader
 	ctx := context.Background()

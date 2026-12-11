@@ -38,7 +38,7 @@ export class Session {
     return this.providers.length > 0 && !this.me?.pseudo
   }
 
-  /** Why no pixel can be placed here whatever the quota; '' if they can. */
+  /** Why no pixel can be placed here; '' if they can. */
   get blocked() {
     if (this.me?.banned) return 'Ton compte est banni : tu ne peux plus poser de pixels'
     if (this.board?.access.place === false) return 'Tu ne peux pas poser de pixels sur cette toile'

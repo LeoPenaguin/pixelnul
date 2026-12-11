@@ -37,7 +37,6 @@
   import { World } from './lib/engine/world'
   import { shortcut, type Action } from './lib/keyboard'
   import { Live } from './lib/live'
-  import { quotaAt } from './lib/quota'
   import { loadSettings, saveSettings } from './lib/settings'
   import welcomeUrl from './assets/welcome.png' // tools/pixeltext.py, see docs/04-features.md
   import { readImage } from './lib/picture'
@@ -77,7 +76,6 @@
   let hover = $state<Point | null>(null) // targeted pixel (mouse or keyboard cursor)
   let center = $state<Point>({ x: 0, y: 0 }) // pixel at the view centre
   let info = $state<PixelInfo | null>(null)
-  let quota = $state({ n: Infinity, at: 0 }) // the server is authoritative ("q" message); Infinity: not told yet
   let now = $state(Date.now())
   let lost = $state(0) // when the live connection dropped after loading; 0: connected (or not yet)
   let down = $state(0) // when the server became unreachable on load (retried every RETRY_MS); 0: reachable
@@ -94,16 +92,13 @@
   let half: Point = { x: 0, y: 0 } // half the world's size, once the configuration loads
 
   let colors = $state.raw<string[]>([]) // flattened palette, filled when the configuration loads
-  const limits = $derived(config?.quota.refillMs ? config.quota : null)
   const shownInfo = $derived(info && isHovered(info) ? info : null)
   const shownColor = $derived(shownInfo ? colors[shownInfo.c] : null)
   const wanted = $derived(template && templateColor(template, hover ?? center))
   const shown = $derived(config !== undefined && !session.refused) // signed out of a private board: hidden
   const auth = $derived(session.providers.length > 0) // sign-in services; none: anyone paints
   const needsAccount = $derived(session.needsAccount) // sign-in on: painting needs a pseudo
-  const canPaint = $derived(
-    !lost && !needsAccount && !session.blocked && (!limits || quotaAt(limits, quota, now).available >= 1),
-  )
+  const canPaint = $derived(!lost && !needsAccount && !session.blocked)
   $effect(() => {
     saveSettings($state.snapshot(settings))
   })
@@ -164,15 +159,6 @@
     if (!live?.open) {
       announce('Hors ligne, pixel non posé')
       return
-    }
-    if (limits) {
-      now = Date.now()
-      const current = quotaAt(limits, quota, now)
-      if (current.available < 1) {
-        announce(`Plus de pixel disponible, prochain dans ${String(current.nextIn)} secondes`)
-        return
-      }
-      quota = { n: current.tokens - 1, at: now } // optimistic, corrected by the server's answer
     }
     // Following the template: its colour where it covers the pixel (always a palette colour), the picked one elsewhere.
     const want = settings.follow && template ? templateColor(template, { x, y }) : null
@@ -364,7 +350,6 @@
           newWorld.setPixel(x, y, c)
           if (isHovered({ x, y })) loadInfo() // the targeted pixel just changed
         },
-        onQuota: (tokens) => (quota = { n: tokens, at: Date.now() }),
       })
       live.connect()
     } catch {
@@ -535,9 +520,6 @@
     rows={config.palette}
     bind:color={settings.color}
     bind:open={paletteOpen}
-    quota={needsAccount ? null : limits}
-    snapshot={quota.n === Infinity ? null : quota}
-    {now}
     template={tool.open}
     ontemplate={tool.toggleBar}
     hidden={template?.hidden}

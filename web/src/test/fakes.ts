@@ -10,7 +10,6 @@ export const config: Config = {
     ['#FFFFFF', '#000000'],
     ['#E52521', '#1F5BFF', '#2ECC40'],
   ],
-  quota: { burst: 2, refillMs: 1000 },
   auth: [],
 }
 

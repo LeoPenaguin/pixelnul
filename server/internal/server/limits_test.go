@@ -10,20 +10,20 @@ import (
 func TestQuotas(t *testing.T) {
 	limiter := newQuotas(3, rate.Every(time.Hour))
 	for i := range 3 {
-		if !limiter.get("a").Allow() {
+		if !limiter.allow("a") {
 			t.Fatalf("pixel %d refused with a quota of 3", i+1)
 		}
 	}
-	if limiter.get("a").Allow() {
+	if limiter.allow("a") {
 		t.Error("4th pixel accepted")
 	}
-	if !limiter.get("b").Allow() {
-		t.Error("the quota must be per IP")
+	if !limiter.allow("b") {
+		t.Error("the quota must be per key")
 	}
 
 	limiter = newQuotas(1, rate.Inf)
 	for range 100 {
-		if !limiter.get("a").Allow() {
+		if !limiter.allow("a") {
 			t.Fatal("an infinite refill must be unlimited")
 		}
 	}
@@ -31,8 +31,8 @@ func TestQuotas(t *testing.T) {
 
 func TestForgetFull(t *testing.T) {
 	limiter := newQuotas(2, rate.Every(time.Hour))
-	limiter.get("plein")
-	limiter.get("entame").Allow()
+	limiter.m["plein"] = rate.NewLimiter(limiter.every, limiter.burst)
+	limiter.allow("entame")
 	limiter.forgetFull()
 	if _, ok := limiter.m["plein"]; ok {
 		t.Error("a full bucket must be forgotten")

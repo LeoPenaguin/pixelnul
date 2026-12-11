@@ -1,15 +1,14 @@
 // Real-time connection to the server (WebSocket /ws), reconnected automatically.
 //   sent:     {"x","y","c"}
-//   received: {"t":"q","n"} remaining quota; {"t":"b","p":[x,y,c, x,y,c, …]} batch of painted pixels
+//   received: {"t":"b","p":[x,y,c, x,y,c, …]} batch of painted pixels; painting faster than a human closes it
 const RECONNECT_MS = 1000 // plus up to as much at random: after a server restart, clients do not all come back at once
 
-type Message = { t: 'q'; n: number } | { t: 'b'; p: number[] }
+type Message = { t: 'b'; p: number[] }
 
 export type LiveHandlers = {
   onOpen: () => void
   onClose: () => void
   onPixel: (x: number, y: number, c: number) => void
-  onQuota: (n: number) => void
 }
 
 /** WebSocket URL of the page's server (wss over https). */
@@ -35,10 +34,8 @@ export class Live {
     }
     ws.onmessage = (event: MessageEvent<string>) => {
       const message = JSON.parse(event.data) as Message
-      if (message.t === 'q') this.handlers.onQuota(message.n)
-      else
-        for (let i = 0; i < message.p.length; i += 3)
-          this.handlers.onPixel(message.p[i], message.p[i + 1], message.p[i + 2])
+      for (let i = 0; i < message.p.length; i += 3)
+        this.handlers.onPixel(message.p[i], message.p[i + 1], message.p[i + 2])
     }
     ws.onclose = () => {
       if (this.stopped) return

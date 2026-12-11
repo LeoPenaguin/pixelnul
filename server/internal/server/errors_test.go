@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/LeoPenaguin/pixelnul/server/internal/board"
 	"github.com/LeoPenaguin/pixelnul/server/internal/space"
@@ -29,7 +28,7 @@ func wantStorageError(t *testing.T, env testEnv, method, path, tok string) {
 }
 
 func TestBoardRoutesWithTheDatabaseDown(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	env := newTestEnv(t, signInOn(t))
 	_ = env.s.spaces.Close()
 	wantStorageError(t, env, http.MethodGet, "/api/boards/main", "")
 	if _, err := tryDial(env, nil); err == nil {
@@ -41,7 +40,7 @@ func TestBoardRoutesWithTheDatabaseDown(t *testing.T) {
 }
 
 func TestRolesUnreadable(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	env := newTestEnv(t, signInOn(t))
 	owner := signedIn(t, env, "a", "Léa")
 	id := newBoard(t, env, owner, space.Everyone, space.Invited)
 	sqlExec(t, env, "ALTER TABLE space_roles RENAME TO space_roles_gone")
@@ -57,7 +56,7 @@ func TestRolesUnreadable(t *testing.T) {
 }
 
 func TestHeatAndPixelsWithRedisFailing(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	env := newTestEnv(t, signInOn(t))
 	_ = env.main().Paint(context.Background(), board.Pixel{C: 3}, 1, "u1")
 	_ = env.mr.Set("user:u1", "not a hash")
 	wantStorageError(t, env, http.MethodGet, "/api/boards/main/pixels/0/0", "")
@@ -66,7 +65,7 @@ func TestHeatAndPixelsWithRedisFailing(t *testing.T) {
 }
 
 func TestDeletingTheAccountWithTheDatabaseFailing(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	env := newTestEnv(t, signInOn(t))
 	owner := signedIn(t, env, "a", "Léa")
 	newBoard(t, env, owner, space.Everyone, space.SignedIn)
 	failOn(t, env, "DELETE", "space_roles")

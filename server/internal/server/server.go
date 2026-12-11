@@ -24,10 +24,18 @@ const (
 	reportEvery  = time.Minute
 )
 
-// Options tunes the pixel quota, the sign-in and the journal.
+// pixelCeilings are what no human reaches, per account (all its tabs, devices and boards), or per IP
+// without sign-in: a short one against scripts, a long one against slow bots painting all day.
+// ponytail: per IP without sign-in, a crowd behind one NAT could reach them; keep a sign-in provider on.
+const (
+	secondBurst  = 30   // pixels in a row
+	secondRate   = 8    // pixels per second after that
+	hourBurst    = 3000 // pixels in a row
+	hourlyPixels = 3000 // pixels per hour after that
+)
+
+// Options tunes the sign-in and the journal.
 type Options struct {
-	Burst  int           // pixels that can be painted in a row
-	Refill time.Duration // time to regain one pixel; 0 = unlimited
 	// Sign-in providers; none = sign-in off. PublicURL is where the site is served (e.g.
 	// https://pixels.example): the providers call back under it, and https makes cookies Secure.
 	Providers  []*Provider
@@ -43,8 +51,9 @@ type Server struct {
 	spaces    *space.Store
 	providers map[string]*Provider // by name
 	opts      Options
-	quotas    *quotas // per board and account when sign-in is on, per board and IP otherwise
-	lookups   *quotas // pixel history requests, per IP
+	// Pixels per account when sign-in is on, per IP otherwise (pixelCeilings).
+	pixelsPerSecond, pixelsPerHour *quotas
+	lookups                        *quotas // pixel history requests, per IP
 	// Reports, per IP.
 	reportQuotas *quotas
 	conns        *connLimit
@@ -63,32 +72,28 @@ type Server struct {
 // New creates a server; Loop must run for pixels to be broadcast.
 func New(rdb redis.UniversalClient, accounts *account.Store, spaces *space.Store, opts *Options) *Server {
 	settings := *opts
-	settings.Burst = max(settings.Burst, 1)
-	every := rate.Inf
-	if settings.Refill > 0 {
-		every = rate.Every(settings.Refill)
-	}
 	providers := make(map[string]*Provider, len(settings.Providers))
 	for _, p := range settings.Providers {
 		providers[p.Name] = p
 	}
 	return &Server{
-		rdb:          rdb,
-		accounts:     accounts,
-		spaces:       spaces,
-		providers:    providers,
-		opts:         settings,
-		quotas:       newQuotas(settings.Burst, every),
-		lookups:      newQuotas(lookupsBurst, lookupsRate),
-		reportQuotas: newQuotas(reportsBurst, rate.Every(reportEvery)),
-		conns:        newConnLimit(maxConnsIP),
-		live:         map[string]*liveBoard{},
-		flushEvery:   100 * time.Millisecond,
-		forgetEvery:  time.Minute,
-		archiveEvery: time.Hour,
-		pingEvery:    30 * time.Second,
-		writeTimeout: 10 * time.Second,
-		now:          time.Now,
+		rdb:             rdb,
+		accounts:        accounts,
+		spaces:          spaces,
+		providers:       providers,
+		opts:            settings,
+		pixelsPerSecond: newQuotas(secondBurst, secondRate),
+		pixelsPerHour:   newQuotas(hourBurst, rate.Every(time.Hour/hourlyPixels)),
+		lookups:         newQuotas(lookupsBurst, lookupsRate),
+		reportQuotas:    newQuotas(reportsBurst, rate.Every(reportEvery)),
+		conns:           newConnLimit(maxConnsIP),
+		live:            map[string]*liveBoard{},
+		flushEvery:      100 * time.Millisecond,
+		forgetEvery:     time.Minute,
+		archiveEvery:    time.Hour,
+		pingEvery:       30 * time.Second,
+		writeTimeout:    10 * time.Second,
+		now:             time.Now,
 	}
 }
 
@@ -155,19 +160,13 @@ func (s *Server) Loop(ctx context.Context) {
 				live.hub.flush()
 			}
 		case <-forget.C:
-			s.quotas.forgetFull()
+			s.pixelsPerSecond.forgetFull()
+			s.pixelsPerHour.forgetFull()
 			s.lookups.forgetFull()
 			s.reportQuotas.forgetFull()
 		case <-ctx.Done():
 			return
 		}
-	}
-}
-
-// sendQuota tells a client how many pixels its quota holds.
-func (s *Server) sendQuota(q *rate.Limiter, reply chan []byte) {
-	if s.opts.Refill > 0 {
-		trySend(reply, mustJSON(map[string]any{"t": "q", "n": q.Tokens()}))
 	}
 }
 

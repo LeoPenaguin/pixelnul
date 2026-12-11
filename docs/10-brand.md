@@ -28,7 +28,7 @@ A single light theme, « neo-brutal pop »: white panels, thick ink borders, har
 | `--paper` | `#fff` | panels |
 | `--highlight` | `#ffe135` (palette yellow) | hover, fields, keys; background of the home screen icon |
 | `--active` | `#1f5bff` (palette blue) | active controls, available pixels, links; white text on it |
-| `--focus` | `#e52521` (palette red) | keyboard focus, refilling pixel, destructive actions |
+| `--focus` | `#e52521` (palette red) | keyboard focus, destructive actions |
 | `--stroke` | `3px` | border width |
 | `--shadow` | `4px 4px 0` ink, no blur | hard shadow |
 | `--radius` | `6px` | corners |

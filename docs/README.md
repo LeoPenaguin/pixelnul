@@ -10,7 +10,7 @@ Everything the [project README](../README.md) leaves out. Read in order the firs
 4. [Features and controls](04-features.md): what a player and a moderator can do.
 5. [Storage](05-storage.md): the world, every Redis key and the paint journal.
 6. [API and protocol](06-api.md): HTTP routes and the WebSocket.
-7. [Protections](07-protections.md): validation, quotas and limits.
+7. [Protections](07-protections.md): validation, pixel ceilings and limits.
 8. [Configuration](08-configuration.md): environment variables and reverse proxy.
 9. [Release and deploy](09-release-deploy.md): versions, CI, production.
 10. [Brand](10-brand.md): tone of voice and look.

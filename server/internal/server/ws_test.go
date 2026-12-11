@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"golang.org/x/time/rate"
 )
 
 type msg struct {
 	T string
-	N float64
 	P []int
 }
 
@@ -84,18 +84,9 @@ func read(t *testing.T, c *websocket.Conn) msg {
 }
 
 func TestPlaceAndBroadcast(t *testing.T) {
-	env := newTestEnv(t, &Options{Burst: 2, Refill: time.Hour})
+	env := newTestEnv(t, &Options{})
 	first, second := dial(t, env), dial(t, env)
-	for _, c := range []*websocket.Conn{first, second} {
-		if m := read(t, c); m.T != "q" || int(m.N) != 2 {
-			t.Errorf("quota on connection = %+v; want 2", m)
-		}
-	}
-
 	send(t, first, `{"x":3,"y":-4,"c":5}`)
-	if m := read(t, first); m.T != "q" || int(m.N) != 1 {
-		t.Errorf("quota = %+v; want 1 left", m)
-	}
 	for _, c := range []*websocket.Conn{first, second} {
 		if m := read(t, c); m.T != "b" || len(m.P) != 3 || m.P[0] != 3 || m.P[1] != -4 || m.P[2] != 5 {
 			t.Errorf("batch = %+v", m)
@@ -107,49 +98,61 @@ func TestPlaceAndBroadcast(t *testing.T) {
 
 	send(t, first, `not json`) // ignored
 	send(t, first, `{"x":0,"y":0,"c":1}`)
-	if m := read(t, first); m.T != "q" || int(m.N) != 0 {
-		t.Errorf("quota = %+v; want 0 left", m)
-	}
-	read(t, first) // batch of the 2nd pixel
-	send(t, first, `{"x":9,"y":9,"c":1}`)
-	if m := read(t, first); m.T != "q" || int(m.N) != 0 {
-		t.Errorf("exhausted quota = %+v", m)
-	}
-	if info, _ := env.main().Info(context.Background(), 9, 9); info.C != 0 {
-		t.Error("exhausted quota: the pixel must not be painted")
+	if m := read(t, first); m.T != "b" || m.P[0] != 0 {
+		t.Errorf("after an ignored message, the next pixel is painted: %+v", m)
 	}
 }
 
-func TestUnlimitedSendsNoQuota(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
-	a := dial(t, e)
-	send(t, a, `{"x":1,"y":1,"c":2}`)
-	send(t, a, `{"x":2,"y":1,"c":2}`)
-	if m := read(t, a); m.T != "b" {
-		t.Errorf("without a limit, the first message must be a batch: %+v", m)
-	}
-}
-
-func TestFloodClosesConnection(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
-	conn := dial(t, e)
-	for range 30 {
-		_ = conn.Write(context.Background(), websocket.MessageText, []byte(`{}`))
-	}
+// closedAsPolicyViolation reads conn until the server closes it, and tells if it was for a policy violation.
+func closedAsPolicyViolation(t *testing.T, conn *websocket.Conn) bool {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	for {
 		if _, _, err := conn.Read(ctx); err != nil {
-			if websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
-				t.Errorf("close = %v; want StatusPolicyViolation", err)
-			}
-			return
+			return websocket.CloseStatus(err) == websocket.StatusPolicyViolation
 		}
 	}
 }
 
+func TestPixelCeilingsCloseTheConnection(t *testing.T) {
+	ceilings := map[string]func(*Server){
+		"per second": func(s *Server) { s.pixelsPerSecond = newQuotas(2, rate.Every(time.Hour)) },
+		"per hour":   func(s *Server) { s.pixelsPerHour = newQuotas(2, rate.Every(time.Hour)) },
+	}
+	for name, ceiling := range ceilings {
+		env := newTestEnv(t, &Options{}, ceiling)
+		conn := dial(t, env)
+		for x := range 3 {
+			send(t, conn, fmt.Sprintf(`{"x":%d,"y":7,"c":1}`, x))
+		}
+		if !closedAsPolicyViolation(t, conn) {
+			t.Errorf("%s: past the ceiling, the connection must be closed", name)
+		}
+		if info, _ := env.main().Info(context.Background(), 2, 7); info.Changes != 0 {
+			t.Errorf("%s: the pixel past the ceiling must not be painted", name)
+		}
+		again := dial(t, env)
+		send(t, again, `{"x":3,"y":7,"c":1}`)
+		if !closedAsPolicyViolation(t, again) {
+			t.Errorf("%s: reconnecting must not reset the ceiling", name)
+		}
+	}
+}
+
+func TestFloodClosesConnection(t *testing.T) {
+	e := newTestEnv(t, &Options{})
+	conn := dial(t, e)
+	for range 30 {
+		_ = conn.Write(context.Background(), websocket.MessageText, []byte(`{}`))
+	}
+	if !closedAsPolicyViolation(t, conn) {
+		t.Error("a flood must close the connection")
+	}
+}
+
 func TestTooManyConnections(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
+	e := newTestEnv(t, &Options{})
 	for range maxConnsIP {
 		dial(t, e)
 	}
@@ -159,7 +162,7 @@ func TestTooManyConnections(t *testing.T) {
 }
 
 func TestRejectsOtherOrigin(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
+	e := newTestEnv(t, &Options{})
 	opts := &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://ailleurs.example"}}}
 	if _, err := tryDial(e, opts); err == nil {
 		t.Error("another origin must be refused")
@@ -167,7 +170,7 @@ func TestRejectsOtherOrigin(t *testing.T) {
 }
 
 func TestDisconnectReleasesSlot(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1})
+	e := newTestEnv(t, &Options{})
 	a := dial(t, e)
 	_ = a.Close(websocket.StatusNormalClosure, "")
 	deadline := time.Now().Add(time.Second)
@@ -183,7 +186,7 @@ func TestDisconnectReleasesSlot(t *testing.T) {
 func slowPings(s *Server) { s.pingEvery, s.writeTimeout = 5*time.Millisecond, 50*time.Millisecond }
 
 func TestKeepsAConnectionThatAnswersPings(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1}, slowPings)
+	e := newTestEnv(t, &Options{}, slowPings)
 	a := dial(t, e)
 	a.CloseRead(context.Background()) // reads in the background, which answers pings
 	time.Sleep(150 * time.Millisecond)
@@ -193,7 +196,7 @@ func TestKeepsAConnectionThatAnswersPings(t *testing.T) {
 }
 
 func TestClosesAConnectionThatDoesNotAnswerPings(t *testing.T) {
-	e := newTestEnv(t, &Options{Burst: 1}, slowPings)
+	e := newTestEnv(t, &Options{}, slowPings)
 	dial(t, e) // never reads: pings go unanswered
 	deadline := time.Now().Add(2 * time.Second)
 	for e.s.conns.connected("127.0.0.1") {

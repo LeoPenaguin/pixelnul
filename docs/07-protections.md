@@ -3,7 +3,7 @@
 [Contents](README.md) · Previous: [6. API and protocol](06-api.md) · Next: [8. Configuration](08-configuration.md)
 
 - Strict validation: integers, within world bounds, colour in the palette.
-- Quota (token bucket): 10 pixels in a row, then one more every second, per account (shared by its tabs and devices), or per IP without sign-in. The quota survives disconnection.
+- No visible quota, but two pixel ceilings no human reaches (token buckets): 30 pixels in a row then 8 per second, against scripts, and 3,000 in a row then 3,000 per hour, against slow bots painting all day. Counted per account (all its tabs, devices and toiles), or per IP without sign-in, and kept across disconnections. Past either one, the pixel is refused and the connection closed (code 1008).
 - Batched broadcast every 100 ms: outgoing messages no longer scale with clicks.
 - Anti-flood: 10 messages/s (burst 20) per connection, beyond that the connection is closed; messages are 256 bytes max.
 - 10 WebSocket connections max per IP; cross-origin WebSockets are refused.

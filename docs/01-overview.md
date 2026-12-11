@@ -10,14 +10,14 @@ How a player uses it:
 
 1. **Pick a colour.** The palette sits at the bottom of the screen (or press `C`).
 2. **Click.** The pixel appears for everyone, instantly.
-3. **Wait a little.** Each player has a small stock of pixels that refills over time, so nobody can flood the board alone: big drawings need a team.
+3. **Keep going.** No stock of pixels to wait for: paint as fast as your hand goes. Only a pace no human reaches is refused, to keep bots out.
 4. **Wander around.** Drag to move, pinch or Ctrl + scroll to zoom, like a Figma board. The minimap shows where the action is.
 
 Watching is free; painting needs a Google, Discord or GitHub sign-in and a pseudo. Around that: the history of every pixel, stats, a PNG download, a template to paint by, reports and moderation. All of it is in [4. Features and controls](04-features.md).
 
 Goals that shape the code:
 
-- **Fair**: same quota for everyone, no paid pixels, no ads, no tracking. Sign-in keeps only an account id, never a name or an e-mail.
+- **Fair**: same rules for everyone, no paid pixels, no ads, no tracking. Sign-in keeps only an account id, never a name or an e-mail.
 - **Live**: a pixel reaches every viewer within about 100 ms.
 - **Accessible**: fully usable with a keyboard and a screen reader, colours have names, animations respect reduced motion.
 - **Friendly**: players report hateful content, moderators repaint zones and ban accounts.
@@ -30,7 +30,7 @@ The interface is in French; the code and its documentation are in English.
 ```text
 browser (Svelte 5, one full-screen <canvas>)
    │  HTTP /api/*  : config, toiles and their chunks, pixel history, stats, sign-in, reports, moderation
-   │  WebSocket /ws: paints up, batched pixels and quota down
+   │  WebSocket /ws: paints up, batched pixels down
    ▼
 Go server (:3007) ── Redis (pixels, history, accounts, sessions, reports, stats)
                   └─ SQLite (espaces, toiles, roles)
@@ -46,9 +46,9 @@ Go server (:3007) ── Redis (pixels, history, accounts, sessions, reports, st
 server/            Go server (entry point main.go, code in internal/)
   internal/account/  users, pseudos and sessions
   internal/board/    pixel geometry, palette, Redis store
-  internal/server/   HTTP routes, sign-in, WebSocket, moderation, quotas, broadcast hub
+  internal/server/   HTTP routes, sign-in, WebSocket, moderation, rate limits, broadcast hub
 web/               Svelte 5 + Vite + TypeScript front (pnpm)
-  src/lib/           framework-free logic (API, live connection, keyboard, quota, …)
+  src/lib/           framework-free logic (API, live connection, keyboard, template, …)
   src/lib/engine/    canvas engine: camera, chunk cache, minimap, rendering and input
   src/components/    Svelte components
   e2e/               Playwright end-to-end tests

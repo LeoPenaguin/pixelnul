@@ -7,7 +7,6 @@ export type Config = {
   worldWidth: number // the board's, from its Board; the world is centred on 0, 0
   worldHeight: number
   palette: string[][]
-  quota: { burst: number; refillMs: number } // refillMs = 0: unlimited
   auth: string[] // sign-in providers ('google', 'discord', 'github'); any: painting needs an account with a pseudo
 }
 

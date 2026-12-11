@@ -1,10 +1,9 @@
-// Small stateless modules: colours, dates, quota, API.
+// Small stateless modules: colours, dates, API.
 import { afterEach, expect, test, vi } from 'vitest'
 import { deleteAccount, fetchConfig, fetchMe, fetchPixelInfo, savePseudo, signOut } from './api'
 import { colorName } from './colors'
 import { validPseudo } from './pseudo'
 import { colorShares, paintedShare, percentLabel } from './stats'
-import { quotaAt } from './quota'
 import { loadSettings, saveSettings } from './settings'
 import { ago, roughly } from './time'
 
@@ -39,18 +38,6 @@ test('roughly: rough age in French', () => {
   expect(roughly(now - 25 * day, now)).toBe('il y a plus de 3 semaines')
   expect(roughly(now - 40 * day, now)).toBe("il y a plus d'un mois")
   expect(roughly(now - 400 * day, now)).toBe("il y a plus d'un an")
-})
-
-test('quotaAt: refill, cap and next pixel', () => {
-  const rules = { burst: 10, refillMs: 2000 }
-  const empty = quotaAt(rules, { n: 0, at: 0 }, 500)
-  expect(empty).toEqual({ tokens: 0.25, available: 0, full: false, progress: 0.25, nextIn: 2 })
-  const full = quotaAt(rules, { n: 9, at: 0 }, 60_000)
-  expect(full).toEqual({ tokens: 10, available: 10, full: true, progress: 1, nextIn: 2 })
-})
-
-test('quotaAt: a clock a little older than the count loses nothing', () => {
-  expect(quotaAt({ burst: 10, refillMs: 1000 }, { n: 10, at: 1000 }, 900).available).toBe(10)
 })
 
 test('the API returns the server JSON and fails on an HTTP error', async () => {

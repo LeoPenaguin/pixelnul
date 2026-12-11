@@ -75,7 +75,7 @@ func info(t *testing.T, env testEnv, id, tok string) (code int, got struct {
 }
 
 func TestBoardInfoOfThePublicBoard(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 1, 0))
+	env := newTestEnv(t, signInOn(t))
 	code, got := info(t, env, board.Main, "")
 	if code != 200 || got.Title != "pixelnul" || got.Width != 640 || got.Height != 360 || got.Access != (space.Access{See: true}) {
 		t.Errorf("signed out = %d %+v", code, got)
@@ -90,7 +90,7 @@ func TestBoardInfoOfThePublicBoard(t *testing.T) {
 }
 
 func TestAPrivateBoardShowsOnlyToItsPeople(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	env := newTestEnv(t, signInOn(t))
 	owner := signedIn(t, env, "a", "Léa")
 	id := newBoard(t, env, owner, space.Invited, space.Invited)
 	stranger := signedIn(t, env, "b", "Tom")
@@ -115,16 +115,14 @@ func TestAPrivateBoardShowsOnlyToItsPeople(t *testing.T) {
 }
 
 func TestPaintingOnAPrivateBoard(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	env := newTestEnv(t, signInOn(t))
 	owner := signedIn(t, env, "a", "Léa")
 	id := newBoard(t, env, owner, space.Invited, space.Invited)
 	tom := signedIn(t, env, "b", "Tom")
 	setRole(t, env, id, tom, space.Player)
 
 	conn := dialTo(t, env, "/ws/"+id, tom)
-	read(t, conn) // quota
 	send(t, conn, `{"x":2,"y":1,"c":5}`)
-	read(t, conn) // quota
 	if m := read(t, conn); m.T != "b" || m.P[0] != 2 {
 		t.Errorf("batch = %+v", m)
 	}
@@ -146,7 +144,7 @@ func TestPaintingOnAPrivateBoard(t *testing.T) {
 }
 
 func TestDeletingTheAccountLeavesEveryBoard(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	env := newTestEnv(t, signInOn(t))
 	owner := signedIn(t, env, "a", "Léa")
 	id := newBoard(t, env, owner, space.Everyone, space.SignedIn)
 	setRole(t, env, id, owner, space.Admin)
@@ -161,7 +159,7 @@ func TestDeletingTheAccountLeavesEveryBoard(t *testing.T) {
 }
 
 func TestASiteBanReachesEveryBoard(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	env := newTestEnv(t, signInOn(t))
 	owner := signedIn(t, env, "a", "Léa")
 	id := newBoard(t, env, owner, space.Everyone, space.SignedIn)
 	_ = env.s.accounts.SetBanned(context.Background(), "Léa", true)
@@ -171,7 +169,7 @@ func TestASiteBanReachesEveryBoard(t *testing.T) {
 }
 
 func TestTheMainImageRouteServesThePublicBoard(t *testing.T) {
-	env := newTestEnv(t, &Options{Burst: 1})
+	env := newTestEnv(t, &Options{})
 	res := request(t, http.MethodGet, env.url+"/api/board.png", "")
 	if res.code != 200 || !strings.HasPrefix(res.body, "\x89PNG") {
 		t.Errorf("board.png = %d", res.code)
@@ -179,7 +177,7 @@ func TestTheMainImageRouteServesThePublicBoard(t *testing.T) {
 }
 
 func TestAPrivateBoardImageIsNotCachedPublicly(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	env := newTestEnv(t, signInOn(t))
 	owner := signedIn(t, env, "a", "Léa")
 	id := newBoard(t, env, owner, space.Invited, space.Invited)
 	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, env.url+"/api/boards/"+id+"/image.png", http.NoBody)
@@ -195,7 +193,7 @@ func TestAPrivateBoardImageIsNotCachedPublicly(t *testing.T) {
 }
 
 func TestWithoutSignInEveryoneAnywhere(t *testing.T) {
-	env := newTestEnv(t, &Options{Burst: 1})
+	env := newTestEnv(t, &Options{})
 	if !env.s.mayPlace(context.Background(), board.Main, "") {
 		t.Error("sign-in off: anyone paints, as before accounts")
 	}
@@ -205,7 +203,7 @@ func TestWithoutSignInEveryoneAnywhere(t *testing.T) {
 }
 
 func TestLoginComesBackWhereItStarted(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 1, 0))
+	env := newTestEnv(t, signInOn(t))
 	login := request(t, http.MethodGet, env.url+"/api/auth/google/login?next="+"%2Fa%2Fb%3Fc%3Dd", "")
 	next, state := login.cookie(nextCookie), login.cookie(stateCookie)
 	if next == nil || state == nil {
@@ -239,7 +237,7 @@ func TestLocalPath(t *testing.T) {
 }
 
 func TestPixelOfAPainterWithoutAPseudoThere(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	env := newTestEnv(t, signInOn(t))
 	_ = env.main().Paint(context.Background(), board.Pixel{C: 3}, 1, "gone")
 	if got := request(t, http.MethodGet, env.url+"/api/boards/main/pixels/0/0", "").body; !strings.Contains(got, `"by":null`) {
 		t.Errorf("pixel = %s; want no pseudo", got)
@@ -247,7 +245,7 @@ func TestPixelOfAPainterWithoutAPseudoThere(t *testing.T) {
 }
 
 func TestTheWebSocketOfAnUnknownBoard(t *testing.T) {
-	env := newTestEnv(t, signInOn(t, 5, time.Hour))
+	env := newTestEnv(t, signInOn(t))
 	if _, err := tryDialPath(env, "/ws/nope", nil); err == nil || !strings.HasPrefix(err.Error(), "404") {
 		t.Errorf("unknown board: %v; want 404", err)
 	}

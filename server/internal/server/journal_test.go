@@ -35,7 +35,7 @@ func (b *syncBuffer) String() string {
 func TestJournalIsArchivedEveryInterval(t *testing.T) {
 	day := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
 	dir := t.TempDir()
-	e := newTestEnv(t, &Options{Burst: 1, JournalDir: dir}, func(s *Server) {
+	e := newTestEnv(t, &Options{JournalDir: dir}, func(s *Server) {
 		s.archiveEvery = 5 * time.Millisecond
 		s.now = func() time.Time { return day.AddDate(0, 0, 1) }
 	})
@@ -56,7 +56,7 @@ func TestJournalArchiveFailureIsLogged(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "file")
 	_ = os.WriteFile(file, nil, 0o600)
 	day := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
-	e := newTestEnv(t, &Options{Burst: 1, JournalDir: filepath.Join(file, "journal")}, func(s *Server) {
+	e := newTestEnv(t, &Options{JournalDir: filepath.Join(file, "journal")}, func(s *Server) {
 		s.archiveEvery = 5 * time.Millisecond
 		s.now = func() time.Time { return day.AddDate(0, 0, 1) }
 	})
