@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.19.0...v0.20.0) (2026-12-11)
+
+
+### Features
+
+* put the public board in spaces, with owner roles and access settings ([#88](https://github.com/LeoPenaguin/pixelnul/issues/88)) ([edaf51e](https://github.com/LeoPenaguin/pixelnul/commit/edaf51e7310b0c4ae793594a832593a9251c7391))
+
 ## [0.19.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.18.0...v0.19.0) (2026-12-08)
 
 
