@@ -110,8 +110,11 @@ func (s *Server) visitor(r *http.Request, ip string) (visitor, user string) {
 // place paints a pixel for a user ("" if anonymous) if they may place pixels on the board and their quota
 // (counted under `key`) allows it, and returns the remaining quota, also when refused: the front counted the pixel.
 func (s *Server) place(ctx context.Context, live *liveBoard, key, user string, pixel board.Pixel, reply chan []byte) {
-	q := s.quotas.get(key)
-	ok := s.mayPlace(ctx, live.store.ID(), user) && q.Allow()
+	if !s.mayPlace(ctx, live.store.ID(), user) {
+		s.sendQuota(s.quotas.get(key), reply)
+		return
+	}
+	q, ok := s.quotas.take(key)
 	s.sendQuota(q, reply)
 	if !ok {
 		return

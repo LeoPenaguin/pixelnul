@@ -67,7 +67,7 @@ const maxComment = 500
 // report stores a report from anyone who sees the board: {"x", "y", "reason", "comment"}. "other"
 // and "bug" need a comment: the reason alone says nothing.
 func (s *Server) report(w http.ResponseWriter, r *http.Request, visit *boardVisit) {
-	if !s.reportQuotas.get(clientIP(r)).Allow() {
+	if _, ok := s.reportQuotas.take(clientIP(r)); !ok {
 		http.Error(w, "too many reports", http.StatusTooManyRequests)
 		return
 	}

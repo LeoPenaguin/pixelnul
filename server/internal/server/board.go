@@ -125,7 +125,7 @@ func (s *Server) statsRoute(w http.ResponseWriter, r *http.Request, visit *board
 // pixelInfo returns the colour, change count, time of the last change (null if never changed) and
 // pseudo of the last painter on this board.
 func (s *Server) pixelInfo(w http.ResponseWriter, r *http.Request, visit *boardVisit) {
-	if !s.lookups.get(clientIP(r)).Allow() {
+	if _, ok := s.lookups.take(clientIP(r)); !ok {
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return
 	}

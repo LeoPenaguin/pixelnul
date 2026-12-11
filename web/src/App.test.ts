@@ -98,10 +98,14 @@ afterEach(() => {
 })
 
 const board = () => document.querySelector<HTMLCanvasElement>('canvas.world')!
+// Up to 5 s: some come after slow work in CI (a picture read, a PNG written).
 const announced = (text: string) =>
-  vi.waitFor(() => {
-    expect(document.querySelector('[aria-live]')?.textContent).toBe(text)
-  })
+  vi.waitFor(
+    () => {
+      expect(document.querySelector('[aria-live]')?.textContent).toBe(text)
+    },
+    { timeout: 5000 },
+  )
 // The settings dialog is unmounted while closed: the grid setting is read where it is remembered.
 const grid = () => (JSON.parse(localStorage.getItem('pixels:settings') ?? '{}') as { grid?: boolean }).grid ?? true
 const fields = () => [...document.querySelectorAll('.coords span')].map((span) => Number(span.textContent))
@@ -631,6 +635,7 @@ describe('template', () => {
     const { ws } = await start()
     await page.getByRole('button', { name: 'Modèle' }).click()
     await userEvent.upload(page.getByLabelText('Choisir un modèle'), await png())
+    await announced('Modèle ajouté : place-le sur la toile') // read: a click now lays it
     const bounds = board().getBoundingClientRect()
     click(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2 + 200) // off it: lays it, paints nothing
     await announced('Modèle posé en -1, 0')
