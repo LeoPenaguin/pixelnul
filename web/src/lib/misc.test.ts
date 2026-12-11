@@ -49,6 +49,10 @@ test('quotaAt: refill, cap and next pixel', () => {
   expect(full).toEqual({ tokens: 10, available: 10, full: true, progress: 1, nextIn: 2 })
 })
 
+test('quotaAt: a clock a little older than the count loses nothing', () => {
+  expect(quotaAt({ burst: 10, refillMs: 1000 }, { n: 10, at: 1000 }, 900).available).toBe(10)
+})
+
 test('the API returns the server JSON and fails on an HTTP error', async () => {
   const fetch = vi.fn(() => Promise.resolve(Response.json({ x: 1 })))
   vi.stubGlobal('fetch', fetch)

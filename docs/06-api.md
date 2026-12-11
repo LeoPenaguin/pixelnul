@@ -34,7 +34,7 @@ A pseudo has 3 to 20 characters: Latin letters with French accents (no look-alik
 
 - The client sends `{"x","y","c"}`.
 - With sign-in on, the account is read when the connection opens (the front reconnects after signing in or out). A pixel goes only if, at that moment, the user may place on the toile (rights read again on every pixel), has a pseudo; the quota is sent right away.
-- The server answers `{"t":"q","n"}` (remaining quota) and broadcasts every 100 ms a batch `{"t":"b","p":[x,y,c, x,y,c, …]}` of every pixel painted meanwhile on that toile.
+- The server sends `{"t":"q","n"}` (remaining quota) when the connection opens, if the client may paint, and after each pixel; it broadcasts every 100 ms a batch `{"t":"b","p":[x,y,c, x,y,c, …]}` of every pixel painted meanwhile on that toile.
 - Messages over 512 bytes are compressed (permessage-deflate) when the browser supports it.
 
 ## 6.4 Reports

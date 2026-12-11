@@ -30,6 +30,7 @@ export type MinimapHandlers = {
 export class Minimap {
   private area = { x0: 0, y0: 0, span: MINIMAP_SPAN[0] as number } // world area shown
   private target: number = MINIMAP_SPAN[0] // target step; `area.span` glides towards it
+  private drawn = false // the first drawing takes the step at once: no glide as the page opens
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -79,7 +80,8 @@ export class Minimap {
     const ctx = context2d(canvas)
 
     this.target = stepSpan(this.target, Math.max(bottomRight.x - topLeft.x, bottomRight.y - topLeft.y))
-    const span = smoothSpan(this.area.span, this.target)
+    const span = this.drawn ? smoothSpan(this.area.span, this.target) : this.target
+    this.drawn = true
     const x0 = center.x - span / 2
     const y0 = center.y - span / 2
     this.area = { x0, y0, span }

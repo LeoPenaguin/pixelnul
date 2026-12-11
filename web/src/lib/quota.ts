@@ -14,7 +14,8 @@ export type QuotaState = {
 }
 
 export function quotaAt(rules: QuotaRules, snap: QuotaSnapshot, now: number): QuotaState {
-  const tokens = Math.min(rules.burst, snap.n + (now - snap.at) / rules.refillMs)
+  // `now` ticks every 250 ms, so it can be a little older than a snapshot just received: no time runs backwards.
+  const tokens = Math.min(rules.burst, snap.n + Math.max(0, now - snap.at) / rules.refillMs)
   const available = Math.floor(tokens)
   const full = available >= rules.burst
   return {

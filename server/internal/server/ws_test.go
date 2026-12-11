@@ -86,6 +86,11 @@ func read(t *testing.T, c *websocket.Conn) msg {
 func TestPlaceAndBroadcast(t *testing.T) {
 	env := newTestEnv(t, &Options{Burst: 2, Refill: time.Hour})
 	first, second := dial(t, env), dial(t, env)
+	for _, c := range []*websocket.Conn{first, second} {
+		if m := read(t, c); m.T != "q" || int(m.N) != 2 {
+			t.Errorf("quota on connection = %+v; want 2", m)
+		}
+	}
 
 	send(t, first, `{"x":3,"y":-4,"c":5}`)
 	if m := read(t, first); m.T != "q" || int(m.N) != 1 {

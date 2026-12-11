@@ -212,6 +212,32 @@ label:has(input[type='radio']) {
   transform: translate(-50%, -50%);
   margin: 0;
   padding: 12px 16px;
+  animation: appear 1ms 500ms both; /* only when the load lasts: a quick one shows nothing */
+}
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+/* The interface comes in at once, as the board loads. */
+.top-left > *,
+.minimap,
+.panel.toolbar,
+.panel.controls {
+  animation: fade-in 200ms ease-out both;
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .top-left > *,
+  .minimap,
+  .panel.toolbar,
+  .panel.controls {
+    animation: none;
+  }
 }
 .minimap {
   top: 12px;

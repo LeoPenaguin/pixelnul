@@ -60,6 +60,14 @@ describe('Quota', () => {
     await expect.element(screen.getByText('1', { exact: true })).toBeVisible()
   })
 
+  test('shows empty blocks and no count until the server tells it', async () => {
+    const screen = await render(Quota, { rules: { burst: 3, refillMs: 1000 }, snapshot: null, now: 0 })
+    const fills = [...screen.container.querySelectorAll<HTMLElement>('.fill')].map((fill) => fill.style.height)
+    expect(fills).toEqual(['0%', '0%', '0%'])
+    expect(screen.container.querySelector('.num')?.textContent).toBe('')
+    expect(screen.container.querySelector('.quota')?.classList.contains('empty')).toBe(false) // not « 0 », unknown
+  })
+
   test('animates a refill, not a painted pixel', async () => {
     const screen = await render(Quota, { rules: { burst: 3, refillMs: 1000 }, snapshot: { n: 1.5, at: 0 }, now: 0 })
     const fill = () => screen.container.querySelectorAll('.fill')[1]
