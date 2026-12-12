@@ -174,6 +174,14 @@ describe('painting pixels', () => {
     await expect.element(page.getByRole('heading', { name: 'Petit souci technique' })).not.toBeInTheDocument()
   })
 
+  test('a pixel the server never paints is taken back and announced', async () => {
+    const { ws } = await start()
+    const bounds = board().getBoundingClientRect()
+    click(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
+    expect(ws.sent).toHaveLength(1)
+    await announced('Pixel refusé en 0, 0') // no echo within 3 s
+  })
+
   test('paints click after click, with no quota', async () => {
     const { ws } = await start()
     for (let i = 0; i < 5; i++) click(10, 10)

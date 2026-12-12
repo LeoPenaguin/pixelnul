@@ -88,9 +88,11 @@ export class Chunks {
   }
 
   /** Loads every chunk again (pixels may have been missed while not connected), each one shown as it was until its
-   *  new image arrives: nothing blinks. */
-  reload() {
-    for (const entry of this.entries.values()) void this.load(entry.cx, entry.cy)
+   *  new image arrives: nothing blinks. `at`: only the chunk holding that pixel, if shown (a pixel drawn ahead of the
+   *  server turned out refused). */
+  reload(at?: Point) {
+    const entries = at ? [this.entries.get(this.key(at.x >> this.shift, at.y >> this.shift))] : this.entries.values()
+    for (const entry of entries) if (entry) void this.load(entry.cx, entry.cy)
   }
 
   private async load(cx: number, cy: number) {

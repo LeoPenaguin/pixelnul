@@ -164,6 +164,7 @@
     const want = settings.follow && template ? templateColor(template, { x, y }) : null
     const c = want ? colors.indexOf(want) : settings.color
     live.send(x, y, c)
+    world?.setPixel(x, y, c) // shown at once; Live's onRefused takes it back if the server does not paint it
     announce(`${colorName(colors[c])} posé en ${String(x)}, ${String(y)}${want ? ' (modèle)' : ''}`)
   }
 
@@ -349,6 +350,10 @@
         onPixel: (x, y, c) => {
           newWorld.setPixel(x, y, c)
           if (isHovered({ x, y })) loadInfo() // the targeted pixel just changed
+        },
+        onRefused: (x, y) => {
+          newWorld.reload({ x, y })
+          announce(`Pixel refusé en ${String(x)}, ${String(y)}`)
         },
       })
       live.connect()

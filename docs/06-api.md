@@ -34,7 +34,7 @@ A pseudo has 3 to 20 characters: Latin letters with French accents (no look-alik
 
 - The client sends `{"x","y","c"}`.
 - With sign-in on, the account is read when the connection opens (the front reconnects after signing in or out). A pixel goes only if, at that moment, the user may place on the toile (rights read again on every pixel), has a pseudo.
-- Past a pixel ceiling (see [7. Protections](07-protections.md)) the server closes the connection (code 1008, the pixel is not painted); the front reconnects and reloads the board. It broadcasts every 100 ms a batch `{"t":"b","p":[x,y,c, x,y,c, …]}` of every pixel painted meanwhile on that toile.
+- Past a pixel ceiling (see [7. Protections](07-protections.md)) the server closes the connection (code 1008, the pixel is not painted); the front reconnects and reloads the board. It broadcasts every 100 ms a batch `{"t":"b","p":[x,y,c, x,y,c, …]}` of every pixel painted meanwhile on that toile. There is no acknowledgement: the front shows a pixel as soon as it is sent, and if that pixel is not broadcast back within 3 s (refused silently: rights, storage error) it reloads the chunk and announces « Pixel refusé ».
 - Messages over 512 bytes are compressed (permessage-deflate) when the browser supports it.
 
 ## 6.4 Reports

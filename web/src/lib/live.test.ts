@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { FakeWebSocket, stubWebSocket } from '../test/fakes'
 import { Live, wsUrl } from './live'
 
-const handlers = () => ({ onOpen: vi.fn(), onClose: vi.fn(), onPixel: vi.fn() })
+const handlers = () => ({ onOpen: vi.fn(), onClose: vi.fn(), onPixel: vi.fn(), onRefused: vi.fn() })
 
 beforeEach(stubWebSocket)
 afterEach(() => {
@@ -29,6 +29,30 @@ test('connects to /ws on the same host and relays messages', () => {
     [1, 2, 3],
     [-4, 5, 6],
   ])
+})
+
+test('a pixel not broadcast back within 3 s is refused; its echo, or a paint over it, settles it', () => {
+  vi.useFakeTimers()
+  const spies = handlers()
+  const live = new Live(spies)
+  live.connect()
+  const ws = FakeWebSocket.last
+  ws.open()
+  live.send(1, 2, 3)
+  live.send(4, 5, 6)
+  live.send(7, 8, 9)
+  vi.advanceTimersByTime(2000)
+  live.send(7, 8, 1) // sent again: waits from now
+  ws.receive({ t: 'b', p: [1, 2, 3, 4, 5, 0] }) // (4, 5): someone else's colour came after ours
+  vi.advanceTimersByTime(2999)
+  expect(spies.onRefused).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1)
+  expect(spies.onRefused.mock.calls).toEqual([[7, 8]])
+
+  live.send(1, 1, 1)
+  live.close() // nothing left to take back
+  vi.advanceTimersByTime(5000)
+  expect(spies.onRefused).toHaveBeenCalledTimes(1)
 })
 
 test('reconnects after a drop, not after close()', () => {
