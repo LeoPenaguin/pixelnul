@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.1](https://github.com/LeoPenaguin/pixelnul/compare/v0.23.0...v0.23.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **web:** let clicks reach the board beside the toolbar and the top-left panels ([#101](https://github.com/LeoPenaguin/pixelnul/issues/101)) ([8192bff](https://github.com/LeoPenaguin/pixelnul/commit/8192bfff7cfd0667091b5732256aca55815d14d5))
+
 ## [0.23.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.22.0...v0.23.0) (2026-12-12)
 
 
