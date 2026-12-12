@@ -152,6 +152,10 @@
     flex-direction: column;
     align-items: center;
     gap: 8px;
+    pointer-events: none; /* as wide as the palette: the board stays clickable beside the toolbar */
+  }
+  .dock > :global(*) {
+    pointer-events: auto;
   }
   .toolbar {
     position: static;
