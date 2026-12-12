@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.22.0...v0.23.0) (2026-12-12)
+
+
+### Features
+
+* **web:** show a pixel as soon as it is sent, take it back if refused ([#99](https://github.com/LeoPenaguin/pixelnul/issues/99)) ([5d3925b](https://github.com/LeoPenaguin/pixelnul/commit/5d3925bebcab4b89161faa582fc7e9276fa290ef))
+
 ## [0.22.0](https://github.com/LeoPenaguin/pixelnul/compare/v0.21.0...v0.22.0) (2026-12-11)
 
 
