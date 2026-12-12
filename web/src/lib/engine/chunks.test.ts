@@ -86,6 +86,17 @@ test('a reload keeps showing the chunk until its new image, then replays the pix
   expect(pixelAt(fresh, 2, 0)).toEqual([0x1f, 0x5b, 0xff])
 })
 
+test('reload(at) loads again the chunk holding a pixel, only if shown', () => {
+  const fetch = stubFetch({ '/api/boards/main/chunks/': () => new Response(new Uint8Array()) })
+  const chunks = new Chunks(config, vi.fn())
+  chunks.reload({ x: 300, y: 0 }) // never requested: nothing to take back
+  expect(fetch).not.toHaveBeenCalled()
+  chunks.get(1, 0)
+  chunks.reload({ x: 300, y: 0 })
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(fetch.mock.calls[1][0]).toContain('/chunks/1/0')
+})
+
 test('a response superseded by a newer load is ignored', async () => {
   const releases: ((r: Response) => void)[] = []
   stubFetch({ '/api/boards/main/chunks/': () => new Promise<Response>((resolve) => releases.push(resolve)) })

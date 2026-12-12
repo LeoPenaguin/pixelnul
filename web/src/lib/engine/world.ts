@@ -115,9 +115,9 @@ export class World {
     this.board.setPixel(x, y, c)
   }
 
-  /** Reloads every chunk in place (once connected, pixels may have been missed). */
-  reload() {
-    this.board.reload()
+  /** Reloads every chunk in place (once connected, pixels may have been missed), or only the one holding `at`. */
+  reload(at?: Point) {
+    this.board.reload(at)
   }
 
   setGrid(on: boolean) {

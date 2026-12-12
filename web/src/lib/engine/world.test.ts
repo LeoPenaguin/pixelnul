@@ -229,6 +229,11 @@ describe('rendering', () => {
     world.reload()
     await frames()
     expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThan(calls)
+    world.reload({ x: 0, y: 0 }) // a refused pixel: its chunk again
+    await vi.waitFor(async () => {
+      await frames()
+      expect(rgbAt(canvas, 210, 150)).toEqual([0, 0, 0])
+    })
   })
 
   test('chunks sticking out of the world are clipped at its edge', async () => {
